@@ -7,6 +7,6 @@ Głosowy asystent po polsku z postacią androida 3D. Jeden kod w `src/`, cztery 
 - `@capacitor/local-notifications` musi zostać w wersji 8: dziewiątka wymaga AGP 9, a projekt ma AGP 8.13.
 - Proste rzeczy działają bez AI. Niczego, co zużywa tokeny, nie uruchamiaj w aplikacji samoczynnie.
 - Repozytorium jest publiczne: żadnych kluczy, haseł ani danych właściciela w kodzie i commitach.
-- Notatki, nagrania i klucze użytkownika zostają w jego urządzeniu. Zmiana formatu `localStorage` musi czytać stare dane.
+- Notatki, nagrania i klucze użytkownika zostają w jego urządzeniu. Wyjątek: po dobrowolnym zalogowaniu kontem Google teksty notatek, listy, przypomnienia i tematy idą na jego Dysk; klucze i nagrania nigdy. Zmiana formatu `localStorage` musi czytać stare dane.
 - Nowa umiejętność to plik w `src/skills/`, wpis w `src/skills/index.js` i test. Zobacz `/nowa-umiejetnosc`.
 - Przed commitem uruchom `npm run check`. Czego nie sprawdzono na prawdziwym urządzeniu, zapisz w `docs/STATUS.md`.

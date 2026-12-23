@@ -2,7 +2,7 @@
 import { store } from './settings.js';
 const KEEP = 100;
 export const redact = s => String(s)
-  .replace(/\b(sk-ant-|AIza|ya29\.|Bearer\s+)[\w.~+/-]+/g, '[klucz]')
+  .replace(/(?<!\w)(?<!:)(sk-ant-|AIza|GOCSPX-|1\/\/|ya29\.|Bearer\s+)[\w.~+/-]+/g, '[klucz]')
   .replace(/\b[0-9a-f]{64}\b/gi, '[klucz]')
   .replace(/(https?:\/\/[^\s?#"']+)[?#][^\s"')]*/g, '$1?…')
   .replace(/([a-z]+:\/\/)[^/\s:@]+:[^/\s@]+@/gi, '$1')

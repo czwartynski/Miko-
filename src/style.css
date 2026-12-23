@@ -68,7 +68,7 @@ input[type=range] { display: block; width: 100%; height: 36px; accent-color: var
 .check { display: flex; align-items: center; justify-content: space-between; flex-direction: row-reverse; gap: 14px; min-height: 48px; font-size: 16px; color: var(--ink); }
 .check input { appearance: none; width: 48px; height: 28px; flex: none; margin: 0; border-radius: 14px; background: var(--line); position: relative; cursor: pointer; transition: background .2s; } .check input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0005; transition: translate .2s; } .check input:checked { background: var(--accent); } .check input:checked::after { translate: 20px 0; }
 .tabs { padding: 4px; gap: 4px; border-radius: 16px; background: var(--field); } .tabs button { min-height: 44px; border-radius: 12px; background: none; color: var(--soft); } .row.tabs [aria-pressed=true] { background: var(--raise); color: var(--ink); }
-fieldset { border: 0; padding: 0 0 18px; margin: 0; } fieldset + fieldset { border-top: 1px solid var(--line); padding-top: 18px; } legend { float: left; width: 100%; font-size: 17px; font-weight: 650; padding: 0; } legend + * { clear: both; } code { overflow-wrap: anywhere; font-size: 13px; color: var(--ink); }
+fieldset { border: 0; padding: 0 0 18px; margin: 0; } fieldset + fieldset { border-top: 1px solid var(--line); padding-top: 18px; } legend { float: left; width: 100%; font-size: 17px; font-weight: 650; padding: 0; } legend { margin-bottom: 8px; } legend ~ * { clear: both; } code { overflow-wrap: anywhere; font-size: 13px; color: var(--ink); }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
 
 /* ---- menu i motywy */
@@ -98,3 +98,4 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
   main { grid-area: 2 / 2; align-content: end; } #captions { max-height: 34dvh; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+#acc-pin { display: block; width: 100%; min-height: 60px; font: 700 28px/1.2 ui-monospace, monospace; letter-spacing: .06em; user-select: all; }

@@ -215,3 +215,31 @@ test('tłumacz i werdykt antywirusów', async () => {
   assert.equal(safeName('Umowa Jan Kowalski.PDF'), 'plik.pdf');
   const { redact } = await import('../src/log.js'); assert.ok(!redact('klucz ' + 'a1'.repeat(32)).includes('a1a1'));
 });
+test('synchronizacja: trzy urządzenia, losowe zmiany, nic nie ginie', async () => {
+  const { merge } = await import('../src/merge.js'); let now = 1000, seed = 7; const rnd = n => (seed = (seed * 16807) % 2147483647) % n;
+  const dev = () => ({ data: {}, meta: {} });
+  const apply = (d, r) => { for (const c of r.apply) if (c.value === null) delete d.data[c.key]; else d.data[c.key] = c.value; for (const l of r.losers) d.data[`N:k${now}${rnd(1e6)}`] = { ...l.value }; d.meta = r.meta; };
+  const sync = (d, cloud, lost, stale) => { const r = merge(d.data, d.meta, stale && cloud.old ? cloud.old : cloud.items, now++); apply(d, r); if (r.push && !lost) { cloud.old = cloud.items; cloud.items = r.items; } };
+  const a = dev(), b = dev(), cloud = { items: {} };
+  a.data = { 'N:1': { text: 'a' }, 'L:mleko': { o: 1, d: 0 } }; b.data = { 'N:2': { text: 'b' }, 'L:mleko': { o: 1, d: 0 } };
+  sync(a, cloud); sync(b, cloud); sync(a, cloud); assert.deepEqual(a.data, b.data); assert.equal(Object.keys(a.data).length, 3);
+  delete a.data['N:2']; sync(a, cloud); sync(b, cloud); assert.ok(!('N:2' in b.data), 'usunięcie');
+  a.data['N:1'] = { text: 'a z telefonu' }; b.data['N:1'] = { text: 'a z komputera' }; sync(a, cloud); sync(b, cloud); sync(b, cloud); sync(a, cloud);
+  assert.deepEqual(a.data, b.data); assert.deepEqual(Object.values(a.data).map(v => v.text).filter(Boolean).sort(), ['a z komputera', 'a z telefonu']);
+  delete a.data['N:1']; b.data['N:1'] = { text: 'jednak ważne' }; sync(a, cloud); sync(b, cloud); sync(a, cloud); assert.equal(a.data['N:1'].text, 'jednak ważne', 'edycja wygrywa z usunięciem');
+  b.data['N:9'] = { text: 'zgubiony zapis' }; sync(b, cloud, true); sync(a, cloud); sync(b, cloud); sync(a, cloud); assert.equal(a.data['N:9'].text, 'zgubiony zapis');
+  { const x = dev(), y = dev(), c = { items: {} }; x.data['N:1'] = { text: '1' }; sync(x, c); sync(y, c); y.data['N:1'] = { text: '2' }; sync(y, c); sync(x, c); sync(y, c); assert.deepEqual(x.data, { 'N:1': { text: '2' } }, 'zwykła edycja nie robi kopii'); assert.deepEqual(y.data, x.data); }
+  for (let round = 0; round < 2000; round++) { // każda napisana treść, której nikt nie usunął, musi przetrwać
+    const ds = [dev(), dev(), dev()], c = { items: {} }, wrote = new Set(), dead = new Set();
+    for (let i = 0; i < 30; i++) {
+      const d = ds[rnd(3)], keys = Object.keys(d.data), what = rnd(6);
+      if (what === 0 || !keys.length) { d.data[`N:${round}-${i}`] = { text: `t${i}` }; wrote.add(`t${i}`); }
+      else if (what === 1) { const k = keys[rnd(keys.length)]; dead.add(d.data[k].text); d.data[k] = { text: `t${i}` }; wrote.add(`t${i}`); }
+      else if (what === 2) { const k = keys[rnd(keys.length)]; dead.add(d.data[k].text); delete d.data[k]; }
+      else sync(d, c, rnd(5) === 0, rnd(4) === 0);
+    }
+    for (let i = 0; i < 5; i++) for (const d of ds) sync(d, c);
+    assert.deepEqual(ds[0].data, ds[1].data); assert.deepEqual(ds[1].data, ds[2].data);
+    const left = new Set(Object.values(ds[0].data).map(v => v.text)); for (const t of wrote) if (!dead.has(t)) assert.ok(left.has(t), `runda ${round}: zginęło ${t}`);
+  }
+});

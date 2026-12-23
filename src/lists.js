@@ -32,5 +32,5 @@ export function createLists() {
     $('list-new').value = ''; $('list-new').focus(); paint();
   };
   $('list-clear').onclick = () => { setDone(list, []); paint(); };
-  return { open(which) { if (which) list = which; paint(); if (!$('dlg-lists').open) $('dlg-lists').showModal(); } };
+  return { refresh: paint, open(which) { if (which) list = which; paint(); if (!$('dlg-lists').open) $('dlg-lists').showModal(); } };
 }

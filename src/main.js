@@ -3,7 +3,7 @@ import { createAndroid } from './android.js';
 import { createLipsync } from './lipsync.js';
 import { createHearing } from './voice-in.js';
 import { createSpeaker, polishVoices, sentenceSplitter } from './voice-out.js';
-import { settings, saveSettings } from './settings.js';
+import { settings, saveSettings, store } from './settings.js';
 import { findSkills } from './skills/index.js';
 import { watchAlarms } from './skills/alarm.js';
 import { aiAvailable, askAI, clearHistory, explainError, getHistory, remember, translateText, useClaudeSample } from './brain.js';
@@ -16,6 +16,8 @@ import { addNote } from './notes-store.js';
 import { extractOffer, offerRequest, wantsOffer } from './offer.js';
 import { applyTheme, showThemes } from './themes.js';
 import { createTranslator } from './translate.js';
+import { account, configured, signedIn, signIn, signOut } from './account.js';
+import { createSync } from './sync.js';
 import { createSafety } from './safety.js';
 import { createReminders } from './reminders-view.js';
 import { markDone, snooze, watchReminders } from './reminders.js';
@@ -292,8 +294,33 @@ $('photo').onchange = async e => {
   try { const blob = await fileToJpeg(f); viaVoice = false; ask($('text').value || 'Co widzisz na tym zdjęciu?', blob); $('text').value = ''; } catch { show('', 'Nie umiem otworzyć tego zdjęcia.'); }
 };
 
+// ---- konto Google (opcjonalne): wspólne dane na kilku urządzeniach
+let login = null, syncNote = '';
+const sync = isClaudeHost ? null : createSync({
+  always: Boolean(desktop), onState: t => { syncNote = t; showAccount(); },
+  onChange: () => { notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); },
+});
+function showAccount() {
+  const inside = signedIn(), at = store.get('synced');
+  $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia i tematy są wspólne na telefonie i komputerze.';
+  $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = $('acc-code').hidden = !login; $('acc-setup').hidden = inside;
+}
+$('acc-in').onclick = async () => {
+  if (!configured()) { $('acc-setup').open = true; syncNote = 'Najpierw wklej identyfikator i hasło klienta, instrukcja jest poniżej.'; showAccount(); return; }
+  const ctl = login = new AbortController(); syncNote = ''; $('acc-pin').textContent = ''; showAccount();
+  try {
+    const ok = await signIn({ signal: ctl.signal, onCode: ({ code, url }) => { if (login !== ctl) return; $('acc-pin').textContent = code; $('acc-link').href = /^https:\/\/(www\.)?google\.com\//.test(url) ? url : 'https://www.google.com/device'; } });
+    if (login !== ctl) return; login = null; if (ok) sync.run();
+  } catch (e) { if (login !== ctl) return; login = null; syncNote = e instanceof TypeError ? 'Nie mogę połączyć się z internetem.' : e.message; }
+  showAccount();
+};
+$('acc-cancel').onclick = () => { login?.abort(); login = null; showAccount(); };
+$('acc-out').onclick = () => { signOut(); syncNote = 'Wylogowany. Dane zostają w tym urządzeniu.'; showAccount(); };
+$('acc-sync').onclick = () => sync.run();
+$('acc-pin').onclick = () => navigator.clipboard.writeText($('acc-pin').textContent).catch(() => {});
+
 // ---- ustawienia
-const FIELDS = ['agentName', 'userName', 'city', 'voice', 'rate', 'handsFree', 'aiEnabled', 'provider', 'apiKey', 'model', 'geminiKey', 'geminiModel', 'vtKey', 'googleClientId'];
+const FIELDS = ['agentName', 'userName', 'city', 'voice', 'rate', 'handsFree', 'aiEnabled', 'provider', 'apiKey', 'model', 'geminiKey', 'geminiModel', 'vtKey', 'googleSyncId', 'googleSyncSecret', 'googleClientId'];
 function applyName() { $('name').textContent = settings.agentName; }
 function showProvider() { for (const b of document.querySelectorAll('[data-provider]')) b.hidden = b.dataset.provider !== settings.provider && !(desktop && b.dataset.provider === 'gemini'); }
 async function loadGeminiModels() {
@@ -313,7 +340,7 @@ $('btn-settings').onclick = () => {
   $('voice').replaceChildren(new Option(voices.length ? 'Automatyczny' : 'Brak polskiego głosu w systemie', ''), ...voices.map(v => new Option(v.name, v.voiceURI)));
   $('voice-row').hidden = isClaudeHost || isNative;
   document.querySelectorAll('.standalone').forEach(e => { e.hidden = isClaudeHost; });
-  $('vt').hidden = !canScan; $('google').hidden = isClaudeHost || isNative || Boolean(desktop); $('gemini-voice').hidden = !desktop;
+  $('vt').hidden = !canScan; $('account').hidden = isClaudeHost; if (!isClaudeHost) showAccount(); $('google').hidden = isClaudeHost || isNative || Boolean(desktop); $('gemini-voice').hidden = !desktop;
   for (const f of FIELDS) { const el = $(f); if (el.type === 'checkbox') el.checked = settings[f]; else el.value = settings[f]; }
   $('redirect').textContent = redirectUri();
   $('google-state').textContent = googleReady() ? 'Połączony, tylko do odczytu.' : 'Niepołączony. Potrzebny jest darmowy identyfikator z Google Cloud, instrukcja jest w pliku README.';

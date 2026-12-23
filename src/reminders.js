@@ -28,21 +28,38 @@ const slots = ({ times, days, monthday }) => times.flatMap(t => {
 });
 const newId = () => Math.floor(Math.random() * 2 ** 31);
 async function cancelNative(r) {
+  if (r.nids && !r.nids.length) return;
   await (await native()).LocalNotifications.cancel({ notifications: (r.nids ?? [r.id]).map(id => ({ id })) });
+}
+async function schedule(r, ask = true) {
+  const { LocalNotifications: N } = await native();
+  if ((await (ask ? N.requestPermissions() : N.checkPermissions())).display !== 'granted') throw new Error('Bez zgody na powiadomienia nie mogę przypominać. Włącz je dla Mika w ustawieniach telefonu.');
+  await N.createChannel({ id: 'przypomnienia', name: 'Przypomnienia', importance: 5, visibility: 0, vibration: true });
+  const plan = r.repeat ? slots(r.repeat).map(on => ({ on, allowWhileIdle: true })) : [{ at: new Date(r.at), allowWhileIdle: true }];
+  const nids = plan.map((_, i) => i ? newId() : r.id);
+  await N.schedule({ notifications: plan.map((schedule, i) => ({ id: nids[i], title: 'Miko przypomina', body: r.text, channelId: 'przypomnienia', actionTypeId: 'przypomnienie', schedule, extra: { noteId: r.noteId, rid: r.id } })) });
+  return nids;
 }
 export async function addReminder({ at, text, noteId, repeat }) {
   const r = { id: newId(), at: repeat ? nextAt(repeat) : at, text, noteId, repeat };
   if (!r.at) throw new Error('Nie znalazłem żadnego terminu dla tego przypomnienia.');
-  if (isNative) {
-    const { LocalNotifications: N } = await native();
-    if ((await N.requestPermissions()).display !== 'granted') throw new Error('Bez zgody na powiadomienia nie mogę przypominać. Włącz je dla Mika w ustawieniach telefonu.');
-    await N.createChannel({ id: 'przypomnienia', name: 'Przypomnienia', importance: 5, visibility: 0, vibration: true });
-    const plan = repeat ? slots(repeat).map(on => ({ on, allowWhileIdle: true })) : [{ at: new Date(at), allowWhileIdle: true }];
-    r.nids = plan.map((_, i) => i ? newId() : r.id);
-    await N.schedule({ notifications: plan.map((schedule, i) => ({ id: r.nids[i], title: 'Miko przypomina', body: text, channelId: 'przypomnienia', actionTypeId: 'przypomnienie', schedule, extra: { noteId, rid: r.id } })) });
-  } else if (!desktop && globalThis.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});
+  if (isNative) r.nids = await schedule(r);
+  else if (!desktop && globalThis.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});
   save([...allReminders().filter(x => x.repeat || !isNative || x.at > Date.now()), r]);
   return r;
+}
+// Przypomnienie z innego urządzenia. Zapisuję je także bez zgody na powiadomienia, żeby nie zniknęło wszędzie; nids: [] znaczy „jeszcze nie ustawione”.
+export async function putReminder(r) {
+  const next = { ...r, at: r.repeat ? nextAt(r.repeat) : r.at }; if (!(next.at > Date.now())) return;
+  const old = allReminders().find(x => x.id === r.id);
+  if (isNative) {
+    const same = old?.nids?.length && ['at', 'text', 'noteId'].every(k => (r.repeat && k === 'at') || old[k] === r[k]) && JSON.stringify(old.repeat) === JSON.stringify(r.repeat);
+    if (same) next.nids = old.nids; else { if (old) await cancelNative(old); try { next.nids = await schedule(next); } catch (e) { console.warn(e); next.nids = []; } }
+  }
+  save([...allReminders().filter(x => x.id !== r.id), next]);
+}
+export async function retryNative() {
+  if (isNative) for (const r of allReminders().filter(x => x.nids && !x.nids.length)) { try { const nids = await schedule(r, false); patch(r.id, { nids }); } catch { return; } }
 }
 export async function removeReminder(id) {
   const r = allReminders().find(x => x.id === id); if (!r) return;

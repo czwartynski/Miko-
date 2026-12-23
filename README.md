@@ -37,7 +37,27 @@ Ikona aparatu włącza podgląd na żywo. Miko dostaje jedną klatkę dopiero wt
 
 ### Agenci
 
-Miko dobiera specjalistę do pytania, a kolor oczu pokazuje, kto odpowiada. Możesz też przypiąć jednego na stałe (ikona osób u góry): Kompan, Planista, Reporter, Badacz, Pisarz, Nauczyciel, Kucharz. Nowy agent to jeden wpis w `src/agents.js`: instrukcja, dozwolone umiejętności, szukanie w sieci i słowa, po których się włącza.
+Miko dobiera specjalistę do pytania, a kolor oczu pokazuje, kto odpowiada. Możesz też przypiąć jednego na stałe (Menu → Agenci AI): Kompan, Planista, Reporter, Badacz, Handlowiec, Pisarz, Strażnik, Nauczyciel, Kucharz. Nowy agent to jeden wpis w `src/agents.js`: instrukcja, dozwolone umiejętności, szukanie w sieci i słowa, po których się włącza.
+
+## Konto Google: wspólne dane na telefonie i komputerze
+
+Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia i tematy są wspólne. Klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w ukrytym folderze aplikacji na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.appdata`).
+
+Konfiguracja, raz:
+
+1. W console.cloud.google.com utwórz projekt i włącz **Google Drive API**.
+2. Skonfiguruj ekran zgody dla użytkowników zewnętrznych i opublikuj aplikację. W trybie testowym logowanie wygasa po 7 dniach.
+3. Utwórz identyfikator klienta OAuth typu „Telewizory i urządzenia z ograniczonym wprowadzaniem”.
+4. W Miku: Ustawienia → Konto Google → Jednorazowa konfiguracja. Wklej identyfikator i hasło klienta, na każdym urządzeniu te same.
+5. Wybierz „Zaloguj kontem Google” i wpisz pokazany kod na google.com/device.
+
+Synchronizacja rusza po zmianie, po otwarciu Mika i co 3 minuty, gdy działa. Przypomnienie dodane na komputerze trafi do telefonu dopiero, gdy otworzysz tam Mika. Gdy zmienisz tę samą notatkę w dwóch miejscach, zostaną obie wersje.
+
+## Bezpieczeństwo
+
+- Podejrzany SMS, mail lub link: ocena w urządzeniu, bez AI (`src/scam.js`). W APK i na komputerze także lista ostrzeżeń CERT Polska, pobierana dopiero przy sprawdzaniu linku. Sprawdzany adres nie jest nigdzie wysyłany.
+- Pliki w VirusTotal (APK i komputer, własny darmowy klucz): najpierw sam odcisk SHA-256, cały plik dopiero po potwierdzeniu i bez prawdziwej nazwy.
+- Miko nie jest antywirusem, a brak ostrzeżenia nie jest gwarancją.
 
 ## Kalendarz Google w PWA
 
@@ -61,6 +81,8 @@ export default {
 };
 ```
 
+- `src/themes.js` motywy, `src/reminders-view.js` okno przypomnień, `src/translate.js` tłumacz tekstów i nagrań
+- `src/account.js`, `src/sync.js`, `src/merge.js` konto Google i łączenie danych z kilku urządzeń
 - `src/android.js` wygląd i animacja postaci
 - `src/notebook.js`, `src/notes-store.js`, `src/offer.js` notatnik z dyktowaniem i nagraniami (`src/recorder.js`) i agent Handlowiec, który z luźnego tekstu robi ofertę
 - `src/reminders.js`, `src/skills/reminder.js` przypomnienia: w APK jako powiadomienia telefonu, w PWA przy otwartej aplikacji

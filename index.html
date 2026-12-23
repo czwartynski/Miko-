@@ -140,6 +140,13 @@
 <dialog id="dlg-settings">
   <form method="dialog"><h2>Ustawienia</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <fieldset><legend>Wygląd</legend><div id="themes" role="group" aria-label="Motyw"></div></fieldset>
+  <fieldset id="account"><legend>Konto Google</legend><p id="acc-state" role="status"></p>
+    <div id="acc-code" class="verdict" role="status"><p>Otwórz stronę Google, zaloguj się i wpisz tam ten kod:</p><button type="button" id="acc-pin" aria-label="Kod, dotknij, aby skopiować"></button><p><a id="acc-link" href="https://www.google.com/device" target="_blank" rel="noopener">Otwórz google.com/device</a></p></div>
+    <button type="button" class="plain primary" id="acc-in">Zaloguj kontem Google</button>
+    <div class="row"><button type="button" id="acc-sync">Synchronizuj teraz</button><button type="button" id="acc-out">Wyloguj</button><button type="button" id="acc-cancel">Anuluj logowanie</button></div>
+    <details id="acc-setup"><summary>Jednorazowa konfiguracja</summary>
+      <p>Wejdź na console.cloud.google.com, załóż projekt i włącz Google Drive API. W ekranie zgody wybierz użytkowników zewnętrznych i opublikuj aplikację. Potem utwórz identyfikator klienta OAuth typu „Telewizory i urządzenia z ograniczonym wprowadzaniem” i wklej go tutaj, na każdym urządzeniu ten sam.</p>
+      <label>Identyfikator klienta<input id="googleSyncId" autocomplete="off" placeholder="...apps.googleusercontent.com"></label><label>Hasło klienta<input id="googleSyncSecret" type="password" autocomplete="off"></label></details></fieldset>
   <fieldset><legend>Asystent</legend>
     <label>Imię asystenta<input id="agentName" maxlength="20"></label>
     <label>Twoje imię<input id="userName" maxlength="30" autocomplete="given-name"></label>

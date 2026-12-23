@@ -31,7 +31,7 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, o
     $('note-share').hidden = !navigator.share; $('note-offer2').hidden = n.kind === 'oferta' || (n.audio && /^Nagranie, \d+:\d\d$/.test(n.text));
     const d = new Date(Date.now() + 864e5); $('note-when').value = `${localDate(d)}T09:00`;
     view(true);
-    if (n.audio) getAudio(id).then(b => { if (editing !== id) return; if (!b) throw new Error('brak'); $('note-audio').src = URL.createObjectURL(b); $('note-audio').hidden = false; }).catch(() => { $('note-saved').textContent = 'Nie znalazłem nagrania do tej notatki.'; });
+    if (n.audio) getAudio(id).then(b => { if (editing !== id) return; if (!b) throw new Error('brak'); $('note-audio').src = URL.createObjectURL(b); $('note-audio').hidden = false; }).catch(() => { $('note-saved').textContent = 'Nagrania do tej notatki nie ma w tym urządzeniu.'; });
   }
   function silence() { const a = $('note-audio'); a.pause(); if (a.src) URL.revokeObjectURL(a.src); a.removeAttribute('src'); a.hidden = true; }
   function view(one) { silence(); $('note-list-view').hidden = one; $('note-edit-view').hidden = !one; $('note-back').hidden = !one; $('dlg-notes').scrollTop = 0; if (!one) { editing = null; list(); } }
@@ -120,7 +120,7 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, o
   paint();
 
   return {
-    open, dictate, stop,
+    open, dictate, stop, refresh() { if (!editing) list(); },
     get dictating() { return on; },
     // wołane przez słuch zamiast zwykłej rozmowy
     partial(t) { if (/^Zapisuję słowa/.test(t)) return info('Zapisuję słowa.'); box.value = join(t); box.scrollTop = 1e6; },
