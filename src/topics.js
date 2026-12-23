@@ -32,7 +32,7 @@ export function createTopics({ summarize, aiReady }) {
   const info = t => { $('topics-info').textContent = t; };
   const links = items => items.length ? items.map(n => el('a', { href: n.url, target: '_blank', rel: 'noopener' }, n.title, el('small', { textContent: n.source ?? '' }))) : [el('p', { textContent: 'Brak świeżych wiadomości.' })];
   function block(name, data, own) {
-    const x = el('button', { type: 'button', textContent: own ? 'Usuń' : 'Śledź' });
+    const x = el('button', { type: 'button', className: 'mini', textContent: own ? 'Usuń' : 'Śledź' });
     x.setAttribute('aria-label', `${own ? 'Usuń' : 'Śledź'} temat ${name}`);
     x.onclick = () => { if (own) removeTopic(name); else { addTopic(name); const c = found(); c[name] = data; store.set('topics-found', c); extra = null; } paint(); };
     const when = data && new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(data.at);

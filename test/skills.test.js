@@ -172,3 +172,46 @@ test('proste zadania i listy', async () => {
   for (const q of ['Ile to jest 12 razy 7?', 'policz 15% z 240', 'Ile kosztuje euro?', 'Ile to 5 kilometrów w milach']) assert.notEqual(first(q)?.[0], 'zadania_matematyczne', q);
   assert.deepEqual(first('Moje listy'), ['listy', { action: 'open' }]); assert.equal(first('Pokaż listę zakupów')[1].action, 'list');
 });
+test('przypomnienia cykliczne', async () => {
+  const { parseRepeat, describeRepeat, default: s } = await import('../src/skills/reminder.js'); const { nextAt } = await import('../src/reminders.js');
+  const now = new Date(2026, 11, 23, 14, 0); // środa
+  const c = (q, repeat, text) => { const r = parseRepeat(q, now); assert.deepEqual(r?.repeat, repeat, q); assert.equal(r.text, text, q); };
+  c('Przypominaj mi codziennie o 8 i 20 o lekach', { times: ['08:00', '20:00'] }, 'o lekach');
+  c('Przypominaj mi o 8 o lekach', { times: ['08:00'] }, 'o lekach');
+  c('Przypominaj mi codziennie rano i wieczorem, żebym wziął tabletkę', { times: ['08:00', '20:00'] }, 'wziął tabletkę');
+  c('Przypomnij mi w każdy poniedziałek o 9 o fakturach', { days: [1], times: ['09:00'] }, 'o fakturach');
+  c('Przypominaj mi we wtorki i czwartki o 17:30 o treningu', { days: [2, 4], times: ['17:30'] }, 'o treningu');
+  c('Przypominaj mi w dni robocze o ósmej trzydzieści wziąć 2 tabletki', { days: [1, 2, 3, 4, 5], times: ['08:30'] }, 'wziąć 2 tabletki');
+  c('Przypominaj mi co 8 godzin od teraz o antybiotyku', { times: ['07:00', '15:00', '23:00'] }, 'od teraz o antybiotyku');
+  c('Przypominaj mi co 12 godzin o 7 o antybiotyku', { times: ['07:00', '19:00'] }, 'o antybiotyku');
+  c('Przypominaj mi co miesiąc 10 o 12 o czynszu', { monthday: 10, times: ['12:00'] }, 'o czynszu');
+  c('Przypominaj mi co tydzień w niedzielę podlać kwiaty', { days: [0], times: ['09:00'] }, 'podlać kwiaty');
+  assert.equal(parseRepeat('Przypomnij mi w piątek o 10 zadzwonić do klienta', now), null);
+  assert.equal(parseRepeat('Przypominaj mi o lekach', now).action, 'ask'); assert.equal(parseRepeat('Przypominaj mi co drugi dzień o 8 o lekach', now).action, 'unsupported');
+  assert.equal(nextAt({ times: ['08:00', '20:00'] }, now.getTime()), new Date(2026, 11, 23, 20).getTime());
+  assert.equal(nextAt({ times: ['09:00'], days: [1] }, now.getTime()), new Date(2026, 11, 28, 9).getTime());
+  assert.equal(nextAt({ times: ['09:00'], monthday: 31 }, new Date(2027, 1, 1).getTime()), new Date(2027, 2, 31, 9).getTime());
+  assert.equal(describeRepeat({ times: ['08:00', '20:00'] }), 'codziennie o 8:00 i 20:00'); assert.equal(describeRepeat({ times: ['17:30'], days: [2, 4] }), 'we wtorki i czwartki o 17:30');
+  const run = (q) => s.run(s.match(q), {});
+  await run('Przypominaj mi codziennie o 8 o lekach'); await run('Przypominaj mi co miesiąc 10 o czynszu');
+  assert.match((await run('Usuń przypomnienie o lekach')).say, /Usunąłem: o lekach/); assert.match((await run('Pokaż przypomnienia')).say, /Masz 1 .*czynszu/);
+});
+test('oszustwa', async () => {
+  const { checkText } = await import('../src/scam.js'); const level = t => checkText(t).level;
+  for (const t of ['InPost: Twoja paczka została wstrzymana. Dopłać 1,50 zł: https://inpost-doplata.click/pl', 'Twoje konto mBank zostało zablokowane, zaloguj się tutaj http://mbank-pl.top', 'Mamo, telefon mi się zepsuł, to mój nowy numer. Podaj kod BLIK', 'Zainstaluj AnyDesk, konsultant pomoże odzyskać środki', 'https://a11egro.pl.xyz/oferta', 'PGE: w dniu jutrzejszym nastąpi odłączenie energii, zaległość 6,20 zł, kliknij https://pge-platnosc.info'])
+    assert.equal(level(t), 'bad', t);
+  for (const t of ['Cześć, będę o 18, kupić coś?', 'InPost: paczka czeka w paczkomacie WAW123, kod odbioru 123456. https://inpost.pl/sledzenie', 'https://www.allegro.pl/oferta/123', 'Dzień dobry, w załączniku faktura za grudzień', 'https://info.mobywatel.gov.pl/', 'Wykonawca: malowanie, kontakt jan@firma.com.pl']) assert.equal(level(t), 'ok', t);
+  assert.equal(first('Czy to oszustwo: dopłać do paczki https://dpd-pl.top')[0], 'kontrola_oszustwa'); assert.deepEqual(first('Sprawdź podejrzany SMS'), ['kontrola_oszustwa', { open: true }]);
+  assert.deepEqual(first('Sprawdź załącznik'), ['kontrola_oszustwa', { open: true }]);
+  assert.equal(pickAgent('Dostałem dziwny mail, chyba phishing', '').id, 'straznik');
+});
+test('tłumacz i werdykt antywirusów', async () => {
+  const t = q => { const r = first(q); return r?.[0] === 'tlumacz' ? r[1] : null; };
+  assert.deepEqual(t('Przetłumacz na angielski: dzień dobry'), { lang: 'en-GB', text: 'dzień dobry' });
+  assert.deepEqual(t('Przetłumacz zapraszam na obiad na niemiecki'), { lang: 'de-DE', text: 'zapraszam na obiad' });
+  assert.deepEqual(t('Przetłumacz to na polski'), { lang: 'pl-PL', text: '' }); assert.deepEqual(t('Otwórz tłumacza'), {}); assert.equal(t('Jaka jest pogoda'), null);
+  const { verdict, safeName } = await import('../src/vt.js');
+  assert.equal(verdict({ malicious: 12, undetected: 50 }).level, 'bad'); assert.equal(verdict({ malicious: 1, undetected: 60 }).level, 'warn'); assert.equal(verdict({ undetected: 60 }).level, 'ok'); assert.equal(verdict({}).level, 'warn');
+  assert.equal(safeName('Umowa Jan Kowalski.PDF'), 'plik.pdf');
+  const { redact } = await import('../src/log.js'); assert.ok(!redact('klucz ' + 'a1'.repeat(32)).includes('a1a1'));
+});

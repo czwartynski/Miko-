@@ -21,7 +21,7 @@ export default {
     return {
       hi: { say: `Cześć${who}! W czym pomóc?`, gesture: 'wave' },
       who: { say: `Jestem ${settings.agentName}, Twój osobisty asystent.`, gesture: 'wave' },
-      help: { say: 'Sprawdzę pogodę, kalendarz, kurs waluty albo hasło w Wikipedii. Policzę, rozwiążę równanie, poprowadzę listę zakupów, zapiszę notatkę i przypomnę o sprawach.' },
+      help: { say: 'Sprawdzę pogodę, kalendarz, kurs waluty albo hasło w Wikipedii. Policzę, rozwiążę równanie, poprowadzę listę zakupów i notatki, przypomnę o lekach i sprawdzę, czy wiadomość to nie oszustwo.' },
       thanks: { say: pick(['Cała przyjemność po mojej stronie!', 'Nie ma za co!']), gesture: 'happy' },
       joke: { say: pick(JOKES), gesture: 'happy' },
       coin: { say: pick(['Wypadł orzeł.', 'Wypadła reszka.']) },

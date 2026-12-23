@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('mikoDesktop', {
   platform: process.platform,
   fetchText: url => ipcRenderer.invoke('fetch-text', url),
+  vt: req => ipcRenderer.invoke('vt', req),
   notify: text => ipcRenderer.send('notify', text),
   onProblem: f => ipcRenderer.on('problem', (_, t) => f(t)),
   onVisible: f => ipcRenderer.on('visible', (_, v) => f(v)),

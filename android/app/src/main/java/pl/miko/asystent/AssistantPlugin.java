@@ -83,8 +83,8 @@ public class AssistantPlugin extends Plugin {
 
     private void sayNow(PluginCall call) {
         if (!ttsReady) { call.reject("Brak syntezatora mowy w telefonie."); return; }
-        int lang = tts.setLanguage(new Locale("pl", "PL"));
-        if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) { call.reject("Brak polskiego głosu w telefonie."); return; }
+        int lang = tts.setLanguage(Locale.forLanguageTag(call.getString("lang", "pl-PL")));
+        if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) { call.reject("Brak głosu dla tego języka w telefonie."); return; }
         tts.setSpeechRate(call.getFloat("rate", 1f));
         String id = "u" + (++counter);
         speaking.put(id, call);

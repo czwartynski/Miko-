@@ -1,5 +1,5 @@
 // Okno notatnika: pisanie, dyktowanie, zamiana na ofertę, lista i edycja zapisanych tekstów.
-import { addReminder, removeReminder, upcoming } from './reminders.js';
+import { addReminder } from './reminders.js';
 import { when } from './skills/reminder.js';
 import { localDate } from './skills/util.js';
 import { settings, saveSettings, store } from './settings.js';
@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, props) => Object.assign(document.createElement(tag), props);
 const END = /[\s,.]*\b(koniec|zakończ|zapisz) (notatki|notatkę|dyktowania|dyktowanie)[\s.!]*$/iu;
 
-export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, record = true, both = false, persistent = false, noMic }) {
+export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, openTranslator, record = true, both = false, persistent = false, noMic }) {
   let editing = null, on = false, base = '', quiet = 0, side = null, tape = null, clock = 0;
   const box = $('note-new'), info = t => { $('note-info').textContent = t; };
   const draft = () => store.set('draft', box.value);
@@ -18,12 +18,7 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, r
 
   // ---- lista i edycja
   function list() {
-    const notes = allNotes().reverse(), rem = upcoming();
-    $('reminders').replaceChildren(...rem.map(r => {
-      const p = el('p', { textContent: `${when(r.at)}: ${r.text}` }), x = el('button', { type: 'button', textContent: 'Usuń' });
-      x.onclick = () => removeReminder(r.id).then(list, e => info(e.message)); p.append(x); return p;
-    }));
-    $('reminders-box').hidden = !rem.length;
+    const notes = allNotes().reverse();
     $('notes').replaceChildren(...(notes.length ? notes.map(n => {
       const b = el('button', { type: 'button' }), rest = n.text.trim().split('\n').slice(1).join(' ').trim();
       b.append(el('b', { textContent: titleOf(n) }), el('span', { textContent: [new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(n.at), n.audio && 'z nagraniem', rest].filter(Boolean).join(', ') }));
@@ -56,6 +51,12 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, r
   };
   $('note-share').onclick = () => navigator.share({ text: $('note-text').value }).catch(() => {});
   $('note-del').onclick = () => { if ($('note-del').textContent === 'Usuń') { $('note-del').textContent = 'Na pewno usunąć?'; return; } if (guard(() => removeNote(editing))) view(false); };
+  $('note-tr').onclick = async () => {
+    const n = allNotes().find(x => x.id === editing); if (!n) return;
+    if (!n.audio || !/^Nagranie, \d+:\d\d$/.test(n.text.trim())) { $('dlg-notes').close(); openTranslator({ text: n.text }); return; }
+    const blob = await getAudio(n.id).catch(() => null); if (!blob) { $('note-saved').textContent = 'Nie znalazłem nagrania do tej notatki.'; return; }
+    $('dlg-notes').close(); openTranslator({ blob, name: n.text.trim() });
+  };
   $('note-offer2').onclick = () => offer($('note-text').value);
   $('offerFrom').onchange = e => saveSettings({ offerFrom: e.target.value.trim() });
 

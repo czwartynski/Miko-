@@ -34,10 +34,10 @@ async function* stream(key, model, body, signal) {
   }
 }
 // Mowa -> tekst, gdy urządzenie nie ma własnego rozpoznawania (wersja na komputer).
-export async function transcribe({ key, model, wav, signal }) {
+export async function transcribe({ key, model, wav, signal, anyLanguage = false }) {
   const r = await check(await fetch(`${BASE}/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: wav } }, { text: 'Zapisz dokładnie słowa z tego nagrania, najpewniej po polsku. Nie odpowiadaj na nie i niczego nie dodawaj. Jeśli nie ma mowy, zwróć samo słowo BRAK.' }] }] }),
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: wav } }, { text: `Zapisz dokładnie słowa z tego nagrania, ${anyLanguage ? 'w tym języku, w którym padły, bez tłumaczenia' : 'najpewniej po polsku'}. Nie odpowiadaj na nie i niczego nie dodawaj. Jeśli nie ma mowy, zwróć samo słowo BRAK.` }] }] }),
   }));
   const text = ((await r.json()).candidates?.[0]?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('').trim();
   return /^BRAK[.]?$/.test(text) ? '' : text;

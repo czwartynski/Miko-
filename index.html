@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Miko, osobisty asystent</title>
-<meta name="claude:search" content="Głosowy osobisty asystent w postaci renderowanego w 3D, przyjaznego androida o imieniu Miko. Mówisz lub piszesz po polsku, a on odpowiada głosem, rusza ustami i gestykuluje. Sprawdza pogodę, kalendarz, wiadomości i kursy walut, liczy, ustawia budzik i minutnik. Ciemnomorskie tło z żółtym słońcem. Voice assistant, robot avatar, chatbot.">
+<meta name="claude:search" content="Głosowy osobisty asystent w postaci renderowanego w 3D, przyjaznego androida o imieniu Miko. Mówisz lub piszesz po polsku, a on odpowiada głosem, rusza ustami i gestykuluje. Sprawdza pogodę, kalendarz, wiadomości i kursy walut, liczy, ustawia budzik i minutnik. Sześć motywów kolorystycznych, do tego notatnik, listy, przypomnienia o lekach, tematy wiadomości i sprawdzanie podejrzanych wiadomości. Voice assistant, robot avatar, chatbot.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#0d4f54">
+<meta name="theme-color" content="#12636a">
 <meta name="description" content="Android, z którym porozmawiasz po polsku.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,15 +22,9 @@
 <canvas id="stage" role="img" aria-label="Android, Twój asystent"></canvas>
 
 <header>
-  <h1 id="name">Miko</h1>
-  <p id="status" role="status">Gotowy do rozmowy</p>
-  <nav>
-    <button class="icon" id="btn-mute" aria-pressed="false" aria-label="Wycisz głos"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
-    <button class="icon" id="btn-notes" aria-label="Notatnik"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 20zM9.5 11.5h6m-6 4h4"/></svg></button>
-    <button class="icon" id="btn-agents" aria-label="Agenci AI"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 5.2a3.5 3.5 0 0 1 0 6.6M18.5 14a6.5 6.5 0 0 1 3 5.5"/></svg></button>
-    <button class="icon" id="btn-history" aria-label="Historia rozmowy"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-    <button class="icon" id="btn-settings" aria-label="Ustawienia"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
-  </nav>
+  <div class="who"><h1 id="name">Miko</h1><p id="status" role="status">Gotowy do rozmowy</p></div>
+  <button class="icon" id="btn-mute" aria-pressed="false" aria-label="Wycisz głos"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+  <button class="icon" id="btn-menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></button>
 </header>
 
 <main>
@@ -49,16 +43,67 @@
   </form>
 </main>
 
-<dialog id="dlg-history"><form method="dialog"><h2>Rozmowa</h2><button aria-label="Zamknij" class="close">Zamknij</button></form><div id="log"></div><button class="plain" id="btn-clear">Wyczyść historię</button></dialog>
+<dialog id="dlg-menu"><form method="dialog"><h2>Menu</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form><div id="menu">
+  <button type="button" id="btn-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500h7.500L19 8v11.500a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM9.500 12.500h6m-6 4h4"/></svg>Notatnik</button>
+  <button type="button" id="btn-lists"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 1.500 1.500L8.500 5.500M4 16.500 5.500 18l3-3M12.500 7H20m-7.500 9.500H20"/></svg>Listy</button>
+  <button type="button" id="btn-rem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg>Przypomnienia</button>
+  <button type="button" id="btn-topics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h12.500v13H5.500A1.500 1.500 0 0 1 4 17zM16.500 9H20v8a1.500 1.500 0 0 1-3 0M7 9h6.500M7 12.500h6.500M7 16h3.500"/></svg>Tematy</button>
+  <button type="button" id="btn-tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6h10M8.500 3.500V6c0 4-2 7-5 8.500M5.500 9.500c1 2.500 3 4.500 6 5M11.500 20.500l4.500-10 4.500 10M13 17.500h6"/></svg>Tłumacz</button>
+  <button type="button" id="btn-safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.500 7 2.500v5.500c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6zM9 12l2.200 2.200L15.200 10"/></svg>Bezpieczeństwo</button>
+  <button type="button" id="btn-agents"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 19.500a6.500 6.500 0 0 1 13 0M16 5.200a3.500 3.500 0 0 1 0 6.600M18.500 14a6.500 6.500 0 0 1 3 5.500"/></svg>Agenci AI</button>
+  <button type="button" id="btn-history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 5.500h15v11h-8l-4.500 3.500v-3.500H4.500z"/></svg>Rozmowa</button>
+  <button type="button" id="btn-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></svg>Ustawienia</button>
+</div></dialog>
+
+<dialog id="dlg-rem">
+  <form method="dialog"><h2>Przypomnienia</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <form id="rem-form">
+    <label>O czym przypomnieć?<input id="rem-text" type="text" autocomplete="off" placeholder="np. tabletka na ciśnienie"></label>
+    <label>Kiedy<select id="rem-kind"><option value="daily">Codziennie</option><option value="days">W wybrane dni tygodnia</option><option value="month">Co miesiąc</option><option value="once">Jeden raz</option></select></label>
+    <div id="rem-days" role="group" aria-label="Dni tygodnia"></div>
+    <label id="rem-date-row">Data<input id="rem-date" type="date"></label>
+    <label id="rem-month-row">Dzień miesiąca<input id="rem-month" type="number" min="1" max="31" inputmode="numeric"></label>
+    <label for="rem-text">Godziny</label><div id="rem-times"></div>
+    <p id="rem-info" role="status"></p>
+    <div class="row"><button type="submit" class="primary" id="rem-save">Dodaj przypomnienie</button><button type="button" id="rem-cancel" hidden>Anuluj</button></div>
+  </form>
+  <div id="reminders"></div>
+</dialog>
+
+<dialog id="dlg-tr">
+  <form method="dialog"><h2>Tłumacz</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <label>Tekst do przetłumaczenia<textarea id="tr-text" rows="5" placeholder="Wpisz, wklej albo podyktuj"></textarea></label>
+  <p id="tr-tape"></p>
+  <div class="row"><button type="button" id="tr-mic">Dyktuj</button><button type="button" id="tr-file">Wybierz nagranie</button></div><input id="tr-pick" type="file" accept="audio/*,.opus,.m4a,.ogg" hidden>
+  <label>Na język<select id="tr-lang"></select></label>
+  <button type="button" class="plain primary" id="tr-go">Przetłumacz</button>
+  <p id="tr-info" role="status"></p>
+  <div id="tr-result" hidden><label>Tłumaczenie<textarea id="tr-out" rows="6"></textarea></label>
+    <div class="row"><button type="button" id="tr-say">Przeczytaj</button><button type="button" id="tr-copy">Kopiuj</button><button type="button" id="tr-save">Zapisz w notatniku</button></div></div>
+</dialog>
+
+<dialog id="dlg-safe">
+  <form method="dialog"><h2>Bezpieczeństwo</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <label>Podejrzany SMS, mail albo link<textarea id="safe-text" rows="4" placeholder="Wklej treść, niczego w niej nie klikaj"></textarea></label>
+  <div class="row"><button type="button" class="primary" id="safe-check">Sprawdź</button><button type="button" id="safe-ai">Zapytaj AI</button></div>
+  <div id="safe-out" class="verdict" role="status" hidden></div>
+  <h3>Plik lub załącznik</h3>
+  <div id="file-box"><p>Sprawdzi go kilkadziesiąt antywirusów w VirusTotal. Najpierw pytam tylko o odcisk pliku, a całość wysyłam po Twojej zgodzie.</p><button type="button" class="plain" id="file-pick">Wybierz plik</button><input id="file-input" type="file" hidden></div>
+  <p id="file-web">W przeglądarce nie mogę tego zrobić sam. Użyj aplikacji na Androida lub komputer albo wejdź na <a href="https://www.virustotal.com/gui/home/upload" target="_blank" rel="noopener">virustotal.com</a>.</p>
+  <div id="file-out" class="verdict" role="status" hidden></div>
+  <h3>Ostrzeżenia CERT Polska</h3><p id="safe-info" role="status"></p><div id="safe-news" class="news"></div>
+  <label class="check" id="safe-daily"><input id="alertsDaily" type="checkbox">Sprawdzaj raz dziennie i ostrzegaj</label>
+</dialog>
+
+<dialog id="dlg-history"><form method="dialog"><h2>Rozmowa</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form><div id="log"></div><button class="plain" id="btn-clear">Wyczyść historię</button></dialog>
 
 <dialog id="dlg-notes">
-  <form method="dialog"><h2>Notatnik</h2><button type="button" class="close" id="note-back" hidden>Wróć</button><button class="close" id="note-close">Zamknij</button></form>
+  <form method="dialog"><h2>Notatnik</h2><button type="button" class="close" id="note-back" aria-label="Wróć" hidden><svg viewBox="0 0 24 24"><path d="M14.5 6 8.500 12l6 6"/></svg></button><button class="close" id="note-close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <div id="note-list-view">
     <label>Nowa notatka albo materiał na ofertę<textarea id="note-new" rows="5" placeholder="Wklej rozmowę z klientem, napisz albo podyktuj"></textarea></label>
     <p id="note-info" role="status"></p>
-    <div class="row"><button type="button" id="note-mic" aria-pressed="false">Dyktuj</button><button type="button" id="note-rec" aria-pressed="false">Nagraj</button><button type="button" id="note-save">Zapisz notatkę</button><button type="button" id="note-offer">Zrób ofertę</button></div>
+    <div class="row"><button type="button" id="note-mic" aria-pressed="false">Dyktuj</button><button type="button" id="note-rec" aria-pressed="false">Nagraj</button><button type="button" id="note-save">Zapisz notatkę</button><button type="button" id="note-offer" class="primary">Zrób ofertę</button></div>
     <details><summary>Moje dane do ofert</summary><label>Nazwa, telefon, e-mail, stałe warunki<textarea id="offerFrom" rows="3"></textarea></label></details>
-    <section id="reminders-box" hidden><h3>Przypomnienia</h3><div id="reminders"></div></section>
     <h3>Zapisane</h3>
     <div id="notes"></div>
   </div>
@@ -66,34 +111,35 @@
     <audio id="note-audio" controls hidden aria-label="Nagranie"></audio>
     <textarea id="note-text" rows="14" aria-label="Treść notatki"></textarea>
     <p id="note-saved" role="status"></p>
-    <div class="row"><button type="button" id="note-copy">Kopiuj</button><button type="button" id="note-share">Udostępnij</button><button type="button" id="note-offer2">Zrób ofertę</button><button type="button" id="note-del">Usuń</button></div>
+    <div class="row"><button type="button" id="note-copy" class="primary">Kopiuj</button><button type="button" id="note-share">Udostępnij</button><button type="button" id="note-tr">Przetłumacz</button><button type="button" id="note-offer2">Zrób ofertę</button><button type="button" id="note-del">Usuń</button></div>
     <label>Przypomnij mi o tym<input id="note-when" type="datetime-local"></label>
     <div class="row"><button type="button" id="note-remind">Ustaw przypomnienie</button></div>
   </div>
 </dialog>
 
 <dialog id="dlg-lists">
-  <form method="dialog"><h2>Moje listy</h2><button class="close">Zamknij</button></form>
+  <form method="dialog"><h2>Moje listy</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <div class="row tabs"><button type="button" id="tab-zakupy" aria-pressed="true">Zakupy</button><button type="button" id="tab-zadania" aria-pressed="false">Zadania</button></div>
-  <form id="list-form"><label>Dopisz<input id="list-new" type="text" enterkeyhint="done" autocomplete="off"></label><div class="row"><button type="submit">Dodaj</button></div></form>
+  <form id="list-form"><label>Dopisz<input id="list-new" type="text" enterkeyhint="done" autocomplete="off"></label><div class="row"><button type="submit" class="primary">Dodaj</button></div></form>
   <div id="list-items"></div>
   <button type="button" class="plain" id="list-clear" hidden>Usuń odhaczone</button>
 </dialog>
 
 <dialog id="dlg-topics">
-  <form method="dialog"><h2>Moje tematy</h2><button class="close">Zamknij</button></form>
+  <form method="dialog"><h2>Moje tematy</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <form id="topics-form"><label>Czego szukać?<input id="topics-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="np. fotowoltaika, Tarnów, żużel"></label>
-    <div class="row"><button type="submit" id="topics-go">Wyszukaj</button><button type="button" id="topics-add">Śledź</button></div></form>
+    <div class="row"><button type="submit" id="topics-go" class="primary">Wyszukaj</button><button type="button" id="topics-add">Śledź</button></div></form>
   <p id="topics-info" role="status"></p>
   <div class="row"><button type="button" id="topics-refresh">Odśwież wszystkie</button><button type="button" id="topics-ai">Wybierz najciekawsze z AI</button></div>
   <label class="check" id="topics-daily"><input id="topicsDaily" type="checkbox">Odświeżaj raz dziennie, bez AI</label>
-  <div id="topics-list"></div>
+  <div id="topics-list" class="news"></div>
 </dialog>
 
-<dialog id="dlg-agents"><form method="dialog"><h2>Agenci AI</h2><button class="close">Zamknij</button></form><p id="agents-note">Agenci potrzebują modułu AI. Włączysz go w ustawieniach.</p><div id="agents"></div></dialog>
+<dialog id="dlg-agents"><form method="dialog"><h2>Agenci AI</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form><p id="agents-note">Agenci potrzebują modułu AI. Włączysz go w ustawieniach.</p><div id="agents"></div></dialog>
 
 <dialog id="dlg-settings">
-  <form method="dialog"><h2>Ustawienia</h2><button class="close">Gotowe</button></form>
+  <form method="dialog"><h2>Ustawienia</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <fieldset><legend>Wygląd</legend><div id="themes" role="group" aria-label="Motyw"></div></fieldset>
   <fieldset><legend>Asystent</legend>
     <label>Imię asystenta<input id="agentName" maxlength="20"></label>
     <label>Twoje imię<input id="userName" maxlength="30" autocomplete="given-name"></label>
@@ -115,6 +161,7 @@
       <p>Klucz zostaje tylko w tym urządzeniu. Pytania i zdjęcia trafiają do wybranego dostawcy, a koszty obciążają Twoje konto u niego.</p>
     </div>
   </fieldset>
+  <fieldset id="vt"><legend>Sprawdzanie plików</legend><label>Klucz VirusTotal<input id="vtKey" type="password" autocomplete="off"></label><p>Darmowy klucz dostaniesz po założeniu konta na virustotal.com. Służy do użytku prywatnego i ma dzienny limit.</p></fieldset>
   <fieldset id="google"><legend>Kalendarz Google</legend>
     <p id="google-state"></p>
     <label>Identyfikator klienta Google<input id="googleClientId" autocomplete="off" placeholder="...apps.googleusercontent.com"></label>
@@ -124,11 +171,11 @@
   <fieldset><legend>Pomoc</legend><button type="button" class="plain" id="btn-log">Dziennik błędów</button></fieldset>
 </dialog>
 
-<dialog id="dlg-log"><form method="dialog"><h2>Dziennik błędów</h2><button class="close">Zamknij</button></form>
+<dialog id="dlg-log"><form method="dialog"><h2>Dziennik błędów</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <p>Zostaje tylko w tym urządzeniu. Nie zapisuję kluczy ani rozmów, ale przejrzyj go przed wysłaniem.</p>
-  <div class="row"><button type="button" id="log-copy">Kopiuj</button><button type="button" id="log-clear">Wyczyść</button></div><pre id="log-text" tabindex="0"></pre></dialog>
+  <div class="row"><button type="button" id="log-copy" class="primary">Kopiuj</button><button type="button" id="log-clear">Wyczyść</button></div><pre id="log-text" tabindex="0"></pre></dialog>
 
-<dialog id="dlg-alarm"><h2 id="alarm-text"></h2><button class="plain" id="alarm-note" hidden>Pokaż notatkę</button><button id="alarm-stop">Wyłącz</button></dialog>
+<dialog id="dlg-alarm"><h2 id="alarm-text"></h2><button class="plain primary" id="alarm-stop">Wyłącz</button><button class="plain" id="alarm-snooze">Odłóż o 10 minut</button><button class="plain" id="alarm-note">Pokaż notatkę</button></dialog>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

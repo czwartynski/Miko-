@@ -3,7 +3,8 @@ import { settings } from './settings.js';
 
 export const polishVoices = () => (globalThis.speechSynthesis?.getVoices() ?? []).filter(v => /^pl/i.test(v.lang));
 
-function pickVoice() {
+function pickVoice(lang) {
+  if (!/^pl/.test(lang)) { const own = (globalThis.speechSynthesis?.getVoices() ?? []).filter(v => v.lang.slice(0, 2).toLowerCase() === lang.slice(0, 2)); return own.find(v => v.lang.replace('_', '-') === lang) ?? own[0] ?? null; }
   const list = polishVoices();
   return list.find(v => v.voiceURI === settings.voice)
     ?? list.find(v => /natural|enhanced|premium|google/i.test(v.name)) ?? list[0] ?? null;
@@ -12,12 +13,12 @@ function pickVoice() {
 export function createSpeaker({ lipsync, onStart, onIdle }) {
   let claude = null, native = null, queue = [], busy = false, open = false, gen = 0, muted = false;
 
-  const browserSay = text => new Promise(done => {
+  const browserSay = (text, lang = 'pl-PL') => new Promise(done => {
     const synth = globalThis.speechSynthesis;
     if (!synth) return done(false);
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'pl-PL'; u.rate = settings.rate;
-    const v = pickVoice(); if (v) u.voice = v;
+    u.lang = lang; u.rate = settings.rate;
+    const v = pickVoice(lang); if (v) u.voice = v; else if (!/^pl/.test(lang) && synth.getVoices().length) return done(false);
     let started = false;
     // Gdy system nie ma głosu, zdarzenia mogą nigdy nie nadejść.
     let guard = setTimeout(() => finish(false), 4000);
@@ -32,17 +33,17 @@ export function createSpeaker({ lipsync, onStart, onIdle }) {
     synth.speak(u); synth.resume();
   });
 
-  const claudeSay = async text => {
+  const claudeSay = async (text, lang = 'pl-PL') => {
     const off = claude.onState(e => { if (e.state === 'speaking') lipsync.start(text); });
-    try { await claude.speak(text.slice(0, 2000), { language: 'pl', rate: Math.min(1.5, Math.max(0.7, settings.rate)) }); lipsync.stop(true); return true; }
+    try { await claude.speak(text.slice(0, 2000), { language: lang.slice(0, 2), rate: Math.min(1.5, Math.max(0.7, settings.rate)) }); lipsync.stop(true); return true; }
     catch (e) { lipsync.stop(); if (e?.code === 'not_granted') claude = null; return false; }
     finally { typeof off === 'function' && off(); }
   };
 
-  const nativeSay = async text => {
+  const nativeSay = async (text, lang = 'pl-PL') => {
     const a = await native.addListener('speakStart', () => lipsync.start(text));
     const b = await native.addListener('speakRange', e => lipsync.sync(e.start));
-    try { await native.speak({ text, rate: settings.rate, lang: 'pl-PL' }); lipsync.stop(true); return true; }
+    try { await native.speak({ text, rate: settings.rate, lang }); lipsync.stop(true); return true; }
     catch { lipsync.stop(); return false; }
     finally { a.remove(); b.remove(); }
   };
@@ -71,6 +72,17 @@ export function createSpeaker({ lipsync, onStart, onIdle }) {
       if (this.unlocked || !globalThis.speechSynthesis) return;
       this.unlocked = true;
       const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
+    },
+    // Czyta wskazany tekst w podanym języku, także gdy Miko jest wyciszony, bo to wyraźna prośba. Zwraca false, gdy brak głosu.
+    async say(text, lang) {
+      this.stop(); const mine = gen, parts = [];
+      for (const s of text.match(/[^.!?…\n]+[.!?…]*/g) ?? []) if (/[\p{L}\d]/u.test(s)) { if (parts.length && parts.at(-1).length + s.length < 180) parts[parts.length - 1] += s; else parts.push(s.trim()); }
+      for (const p of parts) {
+        onStart(); const ok = await (claude ? claudeSay(p, lang) : native ? nativeSay(p, lang) : browserSay(p, lang));
+        if (mine !== gen) return true;
+        if (!ok) { onIdle(); return false; }
+      }
+      onIdle(); return true;
     },
     begin() { this.stop(); open = true; },
     push(text) { const t = text.trim(); if (/[\p{L}\d]/u.test(t)) { queue.push(t); pump(); } },

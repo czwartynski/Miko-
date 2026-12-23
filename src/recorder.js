@@ -1,10 +1,19 @@
 // Nagrania notatek: dźwięk trzymany w IndexedDB pod identyfikatorem notatki, tylko w tym urządzeniu.
-// Nagranie -> WAV 16 kHz mono (base64), taki format przyjmuje Gemini.
-export async function toWav(blob) {
+// Nagranie -> WAV 16 kHz mono (base64), taki format przyjmuje Gemini. Długie nagrania idą w częściach po 5 minut.
+async function samples(blob) {
   const ctx = new OfflineAudioContext(1, 1, 16000), src = await ctx.decodeAudioData(await blob.arrayBuffer());
   const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(src.duration * 16000)), 16000), node = off.createBufferSource();
   node.buffer = src; node.connect(off.destination); node.start();
-  const pcm = (await off.startRendering()).getChannelData(0), v = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  return (await off.startRendering()).getChannelData(0);
+}
+export const toWav = async blob => wav(await samples(blob));
+export async function toWavs(blob, seconds = 300) {
+  const pcm = await samples(blob), out = [];
+  for (let i = 0; i < pcm.length; i += seconds * 16000) out.push(wav(pcm.subarray(i, i + seconds * 16000)));
+  return out;
+}
+function wav(pcm) {
+  const v = new DataView(new ArrayBuffer(44 + pcm.length * 2));
   const s = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
   s(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, pcm.length * 2, true);
   for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);

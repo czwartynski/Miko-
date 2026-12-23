@@ -2,7 +2,7 @@
 const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, protocol, net, ipcMain, shell, session, systemPreferences } = require('electron');
 const path = require('node:path'), { pathToFileURL } = require('node:url');
 const MAC = process.platform === 'darwin', ROOT = path.join(__dirname, 'app'), ORIGIN = 'app://miko';
-const FEEDS = ['www.polsatnews.pl', 'tvn24.pl', 'www.rmf24.pl', 'news.google.com']; // tylko te adresy strona może czytać z pominięciem CORS
+const FEEDS = ['www.polsatnews.pl', 'tvn24.pl', 'www.rmf24.pl', 'news.google.com', 'cert.pl', 'hole.cert.pl']; // tylko te adresy strona może czytać z pominięciem CORS
 let win = null, tray = null, quitting = false;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
@@ -45,6 +45,8 @@ function menu() {
     { label: 'Mów do Mika', click: () => show('listen') },
     { label: 'Nowa notatka', click: () => show('note') },
     { label: 'Moje listy', click: () => show('lists') },
+    { label: 'Przypomnienia', click: () => show('rem') },
+    { label: 'Sprawdź podejrzaną wiadomość', click: () => show('safe') },
     { label: 'Moje tematy', click: () => show('topics') },
     { type: 'separator' },
     { label: 'Uruchamiaj razem z komputerem', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },
@@ -72,13 +74,20 @@ app.whenReady().then(() => {
   ipcMain.handle('fetch-text', async (e, url) => {
     const u = new URL(url);
     if (!own(e.senderFrame?.url) || u.protocol !== 'https:' || !FEEDS.includes(u.hostname)) throw new Error('niedozwolony adres');
-    const r = await net.fetch(u.href, { signal: AbortSignal.timeout(9000), credentials: 'omit' });
+    const r = await net.fetch(u.href, { signal: AbortSignal.timeout(u.hostname === 'hole.cert.pl' ? 30000 : 9000), credentials: 'omit' });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return r.text();
   });
+  // VirusTotal: tylko trzy znane ścieżki, plik wskazuje użytkownik w oknie.
+  ipcMain.handle('vt', async (e, { path: p, key, name, bytes }) => {
+    if (!own(e.senderFrame?.url) || !/^\/(files|files\/[0-9a-f]{64}|analyses\/[\w=-]+)$/.test(p) || Boolean(bytes) !== (p === '/files')) throw new Error('niedozwolone zapytanie');
+    let body; if (bytes) { body = new FormData(); body.append('file', new Blob([bytes]), String(name).replace(/[^\w.]/g, '')); }
+    const r = await net.fetch(`https://www.virustotal.com/api/v3${p}`, { method: body ? 'POST' : 'GET', headers: { 'x-apikey': String(key), accept: 'application/json' }, body, credentials: 'omit', signal: AbortSignal.timeout(body ? 180000 : 15000) });
+    return { status: r.status, data: await r.text() };
+  });
   ipcMain.on('notify', (e, text) => {
     if (win.isVisible() && win.isFocused()) return;
-    const n = new Notification({ title: 'Miko przypomina', body: String(text).slice(0, 300) }); n.on('click', () => show()); n.show();
+    const n = new Notification({ title: 'Miko', body: String(text).slice(0, 300) }); n.on('click', () => show()); n.show();
   });
   if (!MAC) Menu.setApplicationMenu(null);
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icons', MAC ? 'trayTemplate.png' : 'tray.png')));

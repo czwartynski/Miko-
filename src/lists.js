@@ -10,7 +10,7 @@ export const setDone = (list, a) => store.set(`done-${list}`, a.slice(-50));
 export function createLists() {
   let list = 'zakupy';
   function row(text, i, ticked) {
-    const box = el('input', { type: 'checkbox', checked: ticked }), x = el('button', { type: 'button', textContent: 'Usuń' });
+    const box = el('input', { type: 'checkbox', checked: ticked }), x = el('button', { type: 'button', className: 'mini', textContent: 'Usuń' });
     x.setAttribute('aria-label', `Usuń: ${text}`);
     const without = a => a.filter((_, k) => k !== i);
     box.onchange = () => { if (ticked) { setDone(list, without(done(list))); setItems(list, [...items(list), text]); } else { setItems(list, without(items(list))); setDone(list, [...done(list), text]); } paint(); };
