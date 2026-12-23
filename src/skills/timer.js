@@ -5,18 +5,17 @@ export const human = s => s % 3600 === 0 ? `${s / 3600} ${plural(s / 3600, 'godz
 let timers = [];
 export default {
   name: 'minutnik',
-  description: isNative ? 'Ustawia minutnik w systemowej aplikacji Zegar.' : 'Ustawia minutnik lub przypomnienie. Działa tylko, dopóki aplikacja jest otwarta na ekranie.',
-  inputSchema: { type: 'object', properties: { seconds: { type: 'integer' }, label: { type: 'string', description: 'o czym przypomnieć' } }, required: ['seconds'], additionalProperties: false },
+  description: isNative ? 'Ustawia minutnik w systemowej aplikacji Zegar.' : 'Ustawia minutnik. Działa tylko, dopóki aplikacja jest otwarta na ekranie.',
+  inputSchema: { type: 'object', properties: { seconds: { type: 'integer' }, label: { type: 'string', description: 'nazwa minutnika' } }, required: ['seconds'], additionalProperties: false },
   match(text) {
     const t = norm(text);
-    if (/(anuluj|wylacz|zatrzymaj|usun).*(minutnik|timer|przypomn)/.test(t)) return { cancel: true };
-    if (!/minutnik|timer|przypomnij|odlicz|stoper/.test(t)) return null;
+    if (/(anuluj|wylacz|zatrzymaj|usun).*(minutnik|timer)/.test(t)) return { cancel: true };
+    if (!/minutnik|timer|odlicz|stoper/.test(t)) return null;
     const m = t.match(/(\d+)\s*(sek|min|godz)/), w = Object.keys(WORDS).reverse().find(k => t.includes(k));
     if (!m && !w) return null;
     const unit = m?.[2] ?? (w === 'pol godziny' ? 'min' : t.match(/sek|min|godz/)?.[0] ?? 'min');
     const seconds = (m ? Number(m[1]) : WORDS[w]) * { sek: 1, min: 60, godz: 3600 }[unit];
-    const label = text.match(/przypomnij(?: mi)?.*?(?:żeby|o|że)\s+(?!\d)(.+?)(?:\s+za\s+.*)?[.!?]*$/i)?.[1];
-    return { seconds, label };
+    return { seconds };
   },
   async run({ seconds, label, cancel }, ctx) {
     if (cancel && isNative) { await Assistant.showTimers(); return { say: 'Otwieram minutniki w telefonie.' }; }

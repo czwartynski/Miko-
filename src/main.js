@@ -10,6 +10,10 @@ import { agents, byId, pickAgent } from './agents.js';
 import { connectHost, hostCalendar, isClaudeHost } from './claude-host.js';
 import { connectGoogle, disconnectGoogle, finishGoogleLogin, googleReady, redirectUri } from './google.js';
 import { createCamera, fileToJpeg } from './camera.js';
+import { createNotebook } from './notebook.js';
+import { addNote } from './notes-store.js';
+import { extractOffer, offerRequest, wantsOffer } from './offer.js';
+import { watchReminders } from './reminders.js';
 import { listModels } from './gemini.js';
 import { isNative, Assistant } from './native.js';
 
@@ -29,7 +33,7 @@ function setState(s) {
 const plain = s => s.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
 
 function show(you, reply, links = []) {
-  if (you !== null) $('you').textContent = you;
+  if (you !== null) $('you').textContent = you.length > 140 ? `${you.slice(0, 137)}…` : you;
   $('reply').textContent = plain(reply);
   $('links').replaceChildren(...links.filter(l => /^https?:\/\//.test(l.url)).map(l => {
     const a = Object.assign(document.createElement('a'), { href: l.url, target: '_blank', rel: 'noopener', textContent: l.title || l.url });
@@ -45,11 +49,12 @@ const speaker = createSpeaker({
   onIdle: () => { if (state === 'listening') return; setState('idle'); if (settings.handsFree && viaVoice && !document.hidden) listen(); },
 });
 const hearing = createHearing({
-  onPartial: t => { $('you').textContent = t; },
-  onDone: t => { if (t) ask(t); else { viaVoice = false; setState('idle'); show('', 'Nic nie usłyszałem. Dotknij mikrofonu, gdy zechcesz porozmawiać.'); } },
+  onPartial: t => { if (notebook.dictating) return notebook.partial(t); $('you').textContent = t; },
+  onDone: t => { if (notebook.dictating) return notebook.done(t); if (t) ask(t); else { viaVoice = false; setState('idle'); show('', 'Nic nie usłyszałem. Dotknij mikrofonu, gdy zechcesz porozmawiać.'); } },
   onError: why => {
-    viaVoice = false; setState('idle');
-    show('', { denied: 'Nie mam dostępu do mikrofonu. Zezwól na niego w ustawieniach albo napisz do mnie.', network: 'Rozpoznawanie mowy potrzebuje internetu.', nomic: 'Nie widzę mikrofonu. Napisz do mnie.' }[why]);
+    const message = { denied: 'Nie mam dostępu do mikrofonu. Zezwól na niego w ustawieniach albo napisz do mnie.', network: 'Rozpoznawanie mowy potrzebuje internetu.', nomic: 'Nie widzę mikrofonu. Napisz do mnie.' }[why];
+    if (notebook.dictating) return notebook.failed(message);
+    viaVoice = false; setState('idle'); show('', message);
   },
 });
 if (isNative) { hearing.useNative(Assistant); speaker.useNative(Assistant); }
@@ -60,7 +65,15 @@ function listen() {
   $('text').focus();
   show(null, 'Tu nie mam dostępu do mikrofonu. Użyj mikrofonu na klawiaturze telefonu albo napisz.');
 }
+const notebook = createNotebook({
+  hearing, beforeDictation: () => interrupt(), aiReady: aiAvailable,
+  record: !isClaudeHost, persistent: isNative,
+  // Na telefonach mikrofon zwykle nie obsłuży naraz nagrywania i rozpoznawania mowy.
+  both: !isNative && !isClaudeHost && !matchMedia('(pointer: coarse)').matches,
+  makeOffer: text => { viaVoice = false; ask(offerRequest(text), null, 'oferta'); },
+});
 function interrupt() {
+  notebook.stop();
   turn++; abort?.abort(); abort = null; viaVoice = false; hearing.abort(); speaker.stop(); setState('idle');
 }
 
@@ -75,23 +88,36 @@ function answer(you, r) {
 let wake = null;
 const ctx = {
   announce: text => ring(text),
+  openNotebook: () => notebook.open(),
   move: (list, view) => android?.perform(list, view),
   async keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { /* nieobsługiwane */ } },
 };
 
-async function ask(text, photo = null) {
+async function ask(text, photo = null, agentId = null) {
   text = text.trim(); if (!text) return;
+  if (/^(nowa notatka|(po)?dyktuj(ę|e)? notatk[ęe]|(chcę |chce )?podyktować notatkę|nagraj notatkę|zrób notatkę|notatka głosowa)[.!]?$/i.test(text)) return notebook.dictate();
   if (/^(włącz|otwórz|uruchom|pokaż) (aparat|kamerę)|^co widzisz\??$/i.test(text) && !camera.on && !photo) return openCamera();
   if (/^(wyłącz|zamknij) (aparat|kamerę)/i.test(text)) { closeCamera(); return answer(text, { say: 'Aparat wyłączony.' }); }
   abort?.abort(); hearing.abort(); speaker.stop();
   const mine = ++turn, ctl = abort = new AbortController();
   setState('thinking'); show(text, '');
   const ai = aiAvailable();
+  const direct = findSkills(text).find(m => typeof m.skill.direct === 'function' ? m.skill.direct(m.input) : m.skill.direct);
+  if (direct && !agentId && !photo) {
+    try { const r = await direct.skill.run(direct.input, ctx); if (mine === turn) { remember(text, r.say); answer(text, r); } }
+    catch (e) { console.warn(e); if (mine === turn) answer(text, { say: explainError(e) }); }
+    return;
+  }
+  if (!agentId && wantsOffer(text)) agentId = 'oferta';
   try {
     const image = photo ?? await camera.capture();
     if (image) {
       if (!ai) throw new Error('Do analizy obrazu potrzebuję włączonego modułu AI. Ustawisz go w ustawieniach.');
       return await converse(text, mine, ctl, undefined, image);
+    }
+    if (agentId) {
+      if (ai) return await converse(text, mine, ctl, undefined, undefined, agentId);
+      addNote(text); return answer(text, { say: 'Do ułożenia oferty potrzebuję modułu AI. Na razie zapisałem Twój tekst w notatniku.' });
     }
     const found = findSkills(text).filter(m => !(ai && m.skill.local));
     const { skill, input } = found[0] ?? {};
@@ -117,19 +143,27 @@ async function ask(text, photo = null) {
     answer(text, { say }); viaVoice = false;
   }
 }
-async function converse(text, mine, ctl, extra, image) {
+async function converse(text, mine, ctl, extra, image, agentId) {
   let whole = '';
-  const agent = pickAgent(text, settings.agent);
+  const agent = pickAgent(text, agentId ?? settings.agent);
   android?.setGlow(agent.color); $('status').textContent = agent.id === 'rozmowa' ? 'Myślę' : `Myśli ${agent.name}`;
   speaker.begin();
   const split = sentenceSplitter(s => speaker.push(plain(s)));
   const r = await askAI(text, { signal: ctl.signal, ctx, extra, image, agent, hostCalendar, onText: d => {
     if (mine !== turn) return;
-    whole += d; $('reply').textContent = plain(whole); $('captions').scrollTop = 1e6; split.push(d);
+    whole += d; $('reply').textContent = plain(whole); $('captions').scrollTop = 1e6; if (!agent.offer) split.push(d);
   } });
   if (mine !== turn) return;
+  const offer = agent.offer ? extractOffer(plain(r.text)) : null;
+  let note = null, trouble = '';
+  if (offer) try { note = addNote(offer, 'oferta'); } catch (e) { trouble = e.message; }
+  // Oferty nie czytam na głos w całości.
+  if (agent.offer) split.push(!offer ? r.text : note ? 'Oferta gotowa. Zapisałem ją w notatniku, sprawdź ją przed wysłaniem.' : `Oferta gotowa. ${trouble}`);
   split.flush(); speaker.end();
-  show(text, r.text, r.links); if (agent.copy) offerCopy(plain(r.text)); remember(text, plain(r.text));
+  show(text, offer ?? r.text, r.links); $('captions').scrollTop = 0;
+  if (agent.copy && (!agent.offer || offer)) offerCopy(offer ?? plain(r.text));
+  if (note) $('links').append(Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Otwórz w notatniku', onclick: () => notebook.open(note.id) }));
+  remember(text, offer ?? plain(r.text));
 }
 
 // ---- aparat
@@ -166,8 +200,8 @@ function applyAgent() { const a = byId(settings.agent); android?.setGlow(a?.colo
 
 // ---- budzik w aplikacji
 let bell = 0, audio = null;
-function ring(text) {
-  interrupt(); $('alarm-text').textContent = text; if (!$('dlg-alarm').open) $('dlg-alarm').showModal();
+function ring(text, noteId) {
+  interrupt(); $('alarm-text').textContent = text; $('alarm-note').hidden = !noteId; $('alarm-note').onclick = () => { $('dlg-alarm').close(); notebook.open(noteId); }; if (!$('dlg-alarm').open) $('dlg-alarm').showModal();
   android?.gesture('wave');
   const beep = () => {
     if (!audio) return;
@@ -182,7 +216,8 @@ function ring(text) {
 }
 $('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
 $('alarm-stop').onclick = () => $('dlg-alarm').close();
-watchAlarms(ring);
+watchAlarms(text => ring(text));
+watchReminders({ onDue: ring, onOpen: (noteId, text) => { if (noteId) notebook.open(noteId); else show('', text); } }).catch(console.warn);
 
 // ---- ekran
 $('btn-mic').onclick = () => {
@@ -197,6 +232,7 @@ $('btn-history').onclick = () => {
   $('log').replaceChildren(...(items.length ? items : [Object.assign(document.createElement('p'), { textContent: 'Jeszcze nie rozmawialiśmy.' })]));
   $('dlg-history').showModal(); $('dlg-history').scrollTop = 1e6;
 };
+$('btn-notes').onclick = () => notebook.open();
 $('btn-agents').onclick = showAgents;
 $('btn-clear').onclick = () => { clearHistory(); $('dlg-history').close(); };
 $('stage').onclick = () => android?.gesture(['wave', 'happy', 'nod'][Math.floor(Math.random() * 3)]);
@@ -204,9 +240,9 @@ addEventListener('pointerdown', () => {
   if (!isClaudeHost && !isNative) speaker.unlock();
   audio ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); audio.resume?.().catch(() => {});
 }, { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (camera.on) closeCamera(); hearing.abort(); if (state === 'listening') setState('idle'); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (camera.on) closeCamera(); notebook.stop(); hearing.abort(); if (state === 'listening') setState('idle'); } });
 
-const CHIPS = ['Co mnie dziś czeka?', 'Zatańcz', 'Jaka jest dziś pogoda?', 'Co mam dziś w kalendarzu?', 'Co nowego na świecie?', 'Ile kosztuje euro?', 'Pokaż listę zakupów', 'Ustaw minutnik na 5 minut', 'Zrób mi prasówkę', 'Która godzina w Tokio?'];
+const CHIPS = ['Co mnie dziś czeka?', 'Zatańcz', 'Nowa notatka', 'Jaka jest dziś pogoda?', 'Co mam dziś w kalendarzu?', 'Co nowego na świecie?', 'Ile kosztuje euro?', 'Pokaż listę zakupów', 'Pokaż przypomnienia', 'Ustaw minutnik na 5 minut', 'Zrób mi prasówkę', 'Która godzina w Tokio?'];
 const chips = list => $('chips').replaceChildren(...list.map(t =>
   Object.assign(document.createElement('button'), { type: 'button', textContent: t, onclick: () => { viaVoice = false; ask(t); } })));
 chips(CHIPS);

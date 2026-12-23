@@ -62,6 +62,8 @@ export default {
 ```
 
 - `src/android.js` wygląd i animacja postaci
+- `src/notebook.js`, `src/notes-store.js`, `src/offer.js` notatnik z dyktowaniem i nagraniami (`src/recorder.js`) i agent Handlowiec, który z luźnego tekstu robi ofertę
+- `src/reminders.js`, `src/skills/reminder.js` przypomnienia: w APK jako powiadomienia telefonu, w PWA przy otwartej aplikacji
 - `src/moves.js` ruchy na życzenie („pomachaj”, „podnieś lewą nogę”, „zatańcz”, „ukłoń się”, „pokaż się cały”)
 - `src/lipsync.js` ruch ust z tekstu
 - `src/voice-in.js`, `src/voice-out.js` słuch i głos

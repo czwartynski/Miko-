@@ -18,7 +18,7 @@ test('polecenia trafiają do właściwej umiejętności', () => {
     'Co mam dziś w kalendarzu?': 'kalendarz_google', 'Jakie mam spotkania jutro?': 'kalendarz_google', 'Co mam w piątek?': 'kalendarz_google',
     'Ile kosztuje euro?': 'kurs_waluty', 'Kurs dolara': 'kurs_waluty', 'ile to 100 euro': 'kurs_waluty',
     'Ile to jest 12 razy 7?': 'kalkulator', 'policz 15% z 240': 'kalkulator', '2+2': 'kalkulator',
-    'Obudź mnie o 7': 'budzik', 'ustaw budzik na 6:30': 'budzik', 'Ustaw minutnik na 5 minut': 'minutnik', 'przypomnij mi za 10 minut o praniu': 'minutnik',
+    'Obudź mnie o 7': 'budzik', 'ustaw budzik na 6:30': 'budzik', 'Ustaw minutnik na 5 minut': 'minutnik', 'przypomnij mi za 10 minut o praniu': 'przypomnienia',
     'Zapisz, że trzeba kupić mleko': 'notatki', 'Przeczytaj moje notatki': 'notatki',
     'Co nowego na świecie?': 'wiadomosci', 'Pokaż wiadomości': 'wiadomosci', 'Kto to był Mikołaj Kopernik?': 'wikipedia', 'Cześć!': 'rozmowa', 'Opowiedz dowcip': 'rozmowa',
   };
@@ -36,7 +36,7 @@ test('szczegóły poleceń', () => {
   assert.equal(first('Ile to 1 500,50 euro')[1].amount, 1500.5);
   assert.equal(first('Ustaw minutnik na 5 minut')[1].seconds, 300);
   assert.equal(first('odlicz pół godziny')[1].seconds, 1800);
-  assert.equal(first('przypomnij mi za 10 minut o praniu')[1].label, 'praniu');
+  assert.equal(first('przypomnij mi za 10 minut o praniu')[1].text, 'o praniu');
   assert.equal(first('Zapisz, że trzeba kupić mleko')[1].text, 'trzeba kupić mleko');
 });
 test('odmiana miast', () => {
@@ -111,10 +111,40 @@ test('ruchy na prośbę', async () => {
   const cases = { 'Pomachaj': ['wave'], 'Miko, pomachaj lewą ręką': ['waveLeft'], 'Podnieś ręce': ['armsUp'], 'Podnieś lewą rękę': ['leftArmUp'], 'Podnieś prawą nogę': ['rightLegUp'], 'Czy możesz zatańczyć?': null, 'Zatańcz!': ['dance'], 'Ukłoń się': ['bow'], 'Podskocz i klaśnij': ['jump', 'clap'], 'Zrób przysiad': ['squat'], 'Obróć się': ['spin'], 'Jak zatańczyć walca?': null, 'Przypomnij mi za 10 minut o przysiadach': null };
   for (const [q, m] of Object.entries(cases)) if (m) assert.deepEqual(first(q), ['ruch', { moves: m }], q);
   assert.deepEqual(first('Czy możesz zatańczyć?')[1].moves, ['dance']);
-  assert.notEqual(first('Jak zatańczyć walca?')?.[0], 'ruch'); assert.equal(first('Przypomnij mi za 10 minut o przysiadach')[0], 'minutnik');
+  assert.notEqual(first('Jak zatańczyć walca?')?.[0], 'ruch'); assert.equal(first('Przypomnij mi za 10 minut o przysiadach')[0], 'przypomnienia');
   assert.deepEqual([...move.inputSchema.properties.moves.items.enum].sort(), Object.keys(MOVES).sort());
   for (const [n, m] of Object.entries(MOVES)) for (let t = 0; t <= m.time; t += 0.1) {
     const p = { y: 0, turn: 0, lean: 0, bow: 0, sway: 0, hx: 0, hy: 0, hz: null, happy: 0, L: {}, R: {}, lL: { hx: 0, hz: 0, k: 0 }, lR: { hx: 0, hz: 0, k: 0 } }; m.pose(p, t);
     assert.ok(!JSON.stringify(p, (k, v) => typeof v === 'number' && !Number.isFinite(v) ? 'NaN!' : v).includes('NaN!'), n);
   }
+});
+test('notatnik i oferty', async () => {
+  const { wantsOffer, extractOffer } = await import('../src/offer.js'); const { pickAgent } = await import('../src/agents.js');
+  for (const q of ['Zrób ofertę: malowanie dwóch pokoi, 1800 zł', 'Przerób tę rozmowę na ofertę', 'Napisz mi ofertę']) { assert.ok(wantsOffer(q), q); assert.equal(pickAgent(q, '').id, 'oferta'); }
+  for (const q of ['Znajdź oferty pracy', 'Napisz odpowiedź na ofertę', 'Zapisz, że mam wysłać ofertę']) assert.ok(!wantsOffer(q), q);
+  assert.equal(extractOffer('Liczę sumę. \nOferta: Malowanie\nCena: 1800 zł'), 'Oferta: Malowanie\nCena: 1800 zł');
+  assert.equal(extractOffer('Czego ma dotyczyć oferta?'), null);
+  const { allNotes, addNote } = await import('../src/notes-store.js'); const notes = (await import('../src/skills/notes.js')).default;
+  addNote('Mleko'); addNote('Oferta: Malowanie\n1800 zł', 'oferta'); notes.run({ action: 'clear' }, {});
+  assert.deepEqual(allNotes().map(n => n.kind), ['oferta']);
+  assert.deepEqual(first('Otwórz notatnik'), ['notatki', { action: 'open' }]);
+});
+test('przypomnienia', async () => {
+  const { parseReminder } = await import('../src/skills/reminder.js'); const now = new Date(2026, 11, 23, 14, 0); // środa
+  const c = (q, at, text) => { const r = parseReminder(q, now); assert.equal(r?.at, at, q); assert.equal(r.text, text, q); };
+  c('Przypomnij mi w piątek o 10 zadzwonić do klienta', '2026-12-25T10:00', 'zadzwonić do klienta');
+  c('Przypomnij mi, żebym jutro o 8:30 wysłał ofertę.', '2026-12-24T08:30', 'wysłał ofertę');
+  c('przypomnij mi za 10 minut o praniu', '2026-12-23T14:10', 'o praniu');
+  c('Przypomnij mi za godzinę wyłączyć piekarnik', '2026-12-23T15:00', 'wyłączyć piekarnik');
+  c('Przypomnij mi o osiemnastej trzydzieści o treningu', '2026-12-23T18:30', 'o treningu');
+  c('Przypomnij mi jutro wieczorem podlać kwiaty', '2026-12-24T19:00', 'podlać kwiaty');
+  c('Przypomnij mi 5 stycznia o fakturze', '2027-01-05T09:00', 'o fakturze');
+  c('Przypomnij mi za tydzień o przeglądzie auta', '2026-12-30T09:00', 'o przeglądzie auta');
+  c('Przypomnij mi jutro kupić 3 chleby', '2026-12-24T09:00', 'kupić 3 chleby');
+  c('Ustaw przypomnienie na 20: leki', '2026-12-23T20:00', 'leki');
+  c('Miko, przypomnij mi o 7 o lekach', '2026-12-24T07:00', 'o lekach');
+  assert.equal(parseReminder('Przypomnij mi o mleku', now).action, 'ask');
+  assert.equal(parseReminder('Przypomnij mi, kto napisał Lalkę', now), null);
+  assert.equal(parseReminder('Przypomnij mi dziś o 10 o spotkaniu', now).action, 'past');
+  assert.equal(first('Pokaż przypomnienia')[1].action, 'list');
 });
