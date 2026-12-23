@@ -106,3 +106,15 @@ test('schematy dla Gemini', async () => {
   const { declaration } = await import('../src/gemini.js'); const { skills } = await import('../src/skills/index.js');
   for (const s of skills.filter(x => !x.local)) { const d = declaration(s); assert.ok(!JSON.stringify(d).includes('additionalProperties')); if (d.parameters) assert.ok(Object.keys(d.parameters.properties).length); }
 });
+test('ruchy na prośbę', async () => {
+  const { MOVES } = await import('../src/moves.js'); const move = (await import('../src/skills/move.js')).default;
+  const cases = { 'Pomachaj': ['wave'], 'Miko, pomachaj lewą ręką': ['waveLeft'], 'Podnieś ręce': ['armsUp'], 'Podnieś lewą rękę': ['leftArmUp'], 'Podnieś prawą nogę': ['rightLegUp'], 'Czy możesz zatańczyć?': null, 'Zatańcz!': ['dance'], 'Ukłoń się': ['bow'], 'Podskocz i klaśnij': ['jump', 'clap'], 'Zrób przysiad': ['squat'], 'Obróć się': ['spin'], 'Jak zatańczyć walca?': null, 'Przypomnij mi za 10 minut o przysiadach': null };
+  for (const [q, m] of Object.entries(cases)) if (m) assert.deepEqual(first(q), ['ruch', { moves: m }], q);
+  assert.deepEqual(first('Czy możesz zatańczyć?')[1].moves, ['dance']);
+  assert.notEqual(first('Jak zatańczyć walca?')?.[0], 'ruch'); assert.equal(first('Przypomnij mi za 10 minut o przysiadach')[0], 'minutnik');
+  assert.deepEqual([...move.inputSchema.properties.moves.items.enum].sort(), Object.keys(MOVES).sort());
+  for (const [n, m] of Object.entries(MOVES)) for (let t = 0; t <= m.time; t += 0.1) {
+    const p = { y: 0, turn: 0, lean: 0, bow: 0, sway: 0, hx: 0, hy: 0, hz: null, happy: 0, L: {}, R: {}, lL: { hx: 0, hz: 0, k: 0 }, lR: { hx: 0, hz: 0, k: 0 } }; m.pose(p, t);
+    assert.ok(!JSON.stringify(p, (k, v) => typeof v === 'number' && !Number.isFinite(v) ? 'NaN!' : v).includes('NaN!'), n);
+  }
+});

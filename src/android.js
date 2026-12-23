@@ -2,6 +2,7 @@
 // oczy i usta rysujemy na płótnie 2D i nakładamy na wygiętą szybkę.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MOVES } from './moves.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const HEAD = { a: 0.60, b: 0.50, c: 0.50, n: 2.6 };
@@ -60,7 +61,7 @@ export function createAndroid(canvas) {
   key.position.set(-2.2, 3.4, 4);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.9, near: 1, far: 9 });
+  Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -3.4, near: 1, far: 12 });
   key.shadow.radius = 5; key.shadow.normalBias = 0.02;
   const rimL = new THREE.DirectionalLight('#ff8a66', 2.6); rimL.position.set(3, 1.2, -2.2);
   const rimR = new THREE.DirectionalLight('#7fe9dc', 2.0); rimR.position.set(-3, 1.5, -2.4);
@@ -171,8 +172,27 @@ export function createAndroid(canvas) {
   }
   const arms = { L: makeArm(1), R: makeArm(-1) };
 
+  // ---- nogi
+  function makeLeg(s) {
+    const hip = group(root, s * 0.17, -1.93, 0);
+    add(hip, new THREE.SphereGeometry(0.115, 36, 24), accent);
+    add(hip, new THREE.CapsuleGeometry(0.088, 0.17, 10, 28), shell, 0, -0.19, 0);
+    const knee = group(hip, 0, -0.36, 0);
+    add(knee, new THREE.SphereGeometry(0.082, 28, 20), joint);
+    add(knee, new THREE.CapsuleGeometry(0.098, 0.14, 12, 32), shell, 0, -0.2, 0);
+    const cuff = add(knee, new THREE.TorusGeometry(0.09, 0.012, 12, 40), accent, 0, -0.285, 0); cuff.rotation.x = Math.PI / 2;
+    const foot = group(knee, 0, -0.36, 0);
+    add(foot, new THREE.SphereGeometry(0.062, 24, 16), joint);
+    add(foot, new RoundedBoxGeometry(0.2, 0.12, 0.34, 8, 0.055), shell, 0, -0.06, 0.055);
+    add(foot, new RoundedBoxGeometry(0.21, 0.04, 0.35, 6, 0.018), joint, 0, -0.115, 0.055);
+    return { s, hip, knee, foot };
+  }
+  const legs = { lL: makeLeg(1), lR: makeLeg(-1) };
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.5, 48), new THREE.ShadowMaterial({ opacity: 0.28 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -2.785; floor.receiveShadow = true; scene.add(floor);
+
   // ---- stan i animacja
-  let accentGlow = null, state = 'idle', gesture = null, gestureT = 0;
+  let accentGlow = null, state = 'idle', gesture = null, gestureT = 0, queue = [], asked = false, fullView = false, farUntil = 0, near = 6, wide = 10;
   let mouthTarget = { open: 0, wide: 0.5 };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cur = {};
@@ -242,6 +262,25 @@ export function createAndroid(canvas) {
   function frame(t, dt) {
     const m = reduced ? 0.25 : 1;
     const speak = state === 'speaking', listen = state === 'listening', think = state === 'thinking';
+    const now = t;
+    // ruch na życzenie i kolejka następnych
+    if (gesture) {
+      gestureT += dt;
+      if (gestureT > MOVES[gesture].time) { if (MOVES[gesture].full) farUntil = t + 1; gesture = queue.shift() ?? null; gestureT = 0; if (!gesture) asked = false; }
+    }
+    const P = { y: 0, turn: 0, lean: 0, bow: 0, sway: 0, hx: 0, hy: 0, hz: null, happy: 0, lL: { hx: 0, hz: 0, k: 0 }, lR: { hx: 0, hz: 0, k: 0 } };
+    for (const k of ['L', 'R']) {
+      const ph = k === 'L' ? 0 : 1.9;
+      const v = P[k] = { sx: 0.02 + m * Math.sin(t * 1.25 + ph) * 0.02, sz: 0.17, el: -0.28, ez: 0, tw: 0, curl: 0.32 };
+      if (speak) {
+        const g = m * (0.5 + 0.5 * Math.sin(t * 1.15 + ph));
+        Object.assign(v, { sx: -0.15 - g * 0.28, sz: 0.2 + g * 0.1, el: -0.75 - g * 0.8 - m * Math.sin(t * 2.7 + ph) * 0.12, tw: -0.35 * g, curl: 0.16 });
+      }
+      if (listen) Object.assign(v, k === 'L' ? { sx: -0.35, sz: 0.12, el: -1.15, curl: 0.4 } : { sx: -0.3, sz: 0.12, el: -1.05, curl: 0.4 });
+      if (think) Object.assign(v, k === 'R' ? { sx: -0.72, sz: 0.02, el: -2.05, tw: 0.55, curl: 0.95 } : { sx: -0.28, sz: 0.06, el: -1.35, tw: 0.75, curl: 0.35 });
+    }
+    if (gesture) MOVES[gesture].pose(P, gestureT);
+    const rate = gesture ? 10 : 6;
     // mruganie i wzrok
     if (t > blinkAt) { blink = 1; blinkAt = t + 1.8 + Math.random() * 3.6; }
     blink = Math.max(0, blink - dt * 7.5);
@@ -253,39 +292,39 @@ export function createAndroid(canvas) {
     damp('eyeH', listen ? 1.13 : think ? 0.72 : 1, 9, dt); damp('eyeW', listen ? 1.1 : 1, 9, dt);
     damp('brow', listen ? 0.9 : think ? 1 : speak ? 0.35 + 0.35 * Math.sin(t * 1.3) : 0, 7, dt);
     damp('browTilt', think ? 1 : 0, 6, dt);
-    damp('happy', gesture === 'wave' || gesture === 'happy' ? 1 : 0, 10, dt);
+    damp('happy', P.happy, 10, dt);
     damp('smile', think ? 0.12 : state === 'error' ? -0.25 : listen ? 0.6 : 0.85, 7, dt);
     damp('open', speak ? mouthTarget.open : 0, 24, dt); damp('wide', speak ? mouthTarget.wide : 0.5, 20, dt);
     // głowa
-    head.rotation.y = damp('hy', lx * 0.2 + m * Math.sin(t * 0.55) * 0.05, 4, dt);
-    head.rotation.x = damp('hx', -ly * 0.1 + (listen ? 0.07 : 0) + (speak ? m * Math.sin(t * 3.1) * 0.035 + cur.open * 0.03 : 0) + (gesture === 'nod' ? Math.sin(gestureT * 9) * 0.14 : 0), 7, dt);
-    head.rotation.z = damp('hz', listen ? 0.13 : think ? -0.1 : gesture === 'wave' ? 0.12 : m * Math.sin(t * 0.7) * 0.03, 4, dt);
+    head.rotation.y = damp('hy', lx * 0.2 + m * Math.sin(t * 0.55) * 0.05 + P.hy, P.hy ? 14 : 4, dt);
+    head.rotation.x = damp('hx', -ly * 0.1 + (listen ? 0.07 : 0) + (speak ? m * Math.sin(t * 3.1) * 0.035 + cur.open * 0.03 : 0) + P.hx, P.hx ? 14 : 7, dt);
+    head.rotation.z = damp('hz', P.hz ?? (listen ? 0.13 : think ? -0.1 : m * Math.sin(t * 0.7) * 0.03), gesture ? 9 : 4, dt);
     antennas.forEach((a, i) => { a.rotation.x = m * Math.sin(t * 2.1 + i) * 0.05 + (listen ? Math.sin(t * 13 + i * 2) * 0.05 * m : 0); });
     // oddech i unoszenie
-    root.position.y = m * Math.sin(t * 1.25) * 0.012;
+    torso.position.y = -1.55 + m * Math.sin(t * 1.25) * 0.012;
+    root.position.y = damp('py', P.y, 18, dt); root.position.x = damp('px', P.sway, 12, dt); root.rotation.y = P.turn;
+    torso.rotation.x = damp('bow', P.bow, 9, dt);
     torso.rotation.y = damp('ty', m * Math.sin(t * 0.45) * 0.05 + lx * 0.05, 3, dt);
-    torso.rotation.z = m * Math.sin(t * 0.6) * 0.01;
+    torso.rotation.z = m * Math.sin(t * 0.6) * 0.01 + damp('lean', P.lean, 10, dt);
     // ręce: x do przodu (ujemne), z na zewnątrz
-    if (gesture) { gestureT += dt; if (gestureT > (gesture === 'wave' ? 2.6 : 1.3)) gesture = null; }
     for (const [k, a] of Object.entries(arms)) {
-      const ph = k === 'L' ? 0 : 1.9;
-      let sx = 0.02 + m * Math.sin(t * 1.25 + ph) * 0.02, sz = 0.17, el = -0.28, ez = 0, tw = 0, curl = 0.32;
-      if (speak) {
-        const g = m * (0.5 + 0.5 * Math.sin(t * 1.15 + ph)) ;
-        sx = -0.15 - g * 0.28; sz = 0.2 + g * 0.1; el = -0.75 - g * 0.8 - m * Math.sin(t * 2.7 + ph) * 0.12; tw = -0.35 * g; curl = 0.16;
-      }
-      if (listen && k === 'L') { sx = -0.35; sz = 0.12; el = -1.15; curl = 0.4; }
-      if (listen && k === 'R') { sx = -0.3; sz = 0.12; el = -1.05; curl = 0.4; }
-      if (think && k === 'R') { sx = -0.72; sz = 0.02; el = -2.05; tw = 0.55; curl = 0.95; }
-      if (think && k === 'L') { sx = -0.28; sz = 0.06; el = -1.35; tw = 0.75; curl = 0.35; }
-      if (gesture === 'wave' && k === 'R') { sx = -0.35; sz = 0.42; el = -0.25; ez = 2.5 + Math.sin(gestureT * 9) * 0.22; curl = 0.02; }
-      const q = n => k + n;
-      a.shoulder.rotation.x = damp(q('sx'), sx, 6, dt); a.shoulder.rotation.z = a.s * damp(q('sz'), sz, 6, dt);
-      a.shoulder.rotation.y = -a.s * damp(q('tw'), tw, 6, dt);
-      a.elbow.rotation.x = damp(q('el'), el, 7, dt); a.elbow.rotation.z = a.s * damp(q('ez'), ez, 9, dt);
-      const c = damp(q('c'), curl, 7, dt);
+      const v = P[k], q = n => k + n;
+      a.shoulder.rotation.x = damp(q('sx'), v.sx, rate, dt); a.shoulder.rotation.z = a.s * damp(q('sz'), v.sz, rate, dt);
+      a.shoulder.rotation.y = -a.s * damp(q('tw'), v.tw, rate + 4, dt);
+      a.elbow.rotation.x = damp(q('el'), v.el, rate + 1, dt); a.elbow.rotation.z = a.s * damp(q('ez'), v.ez, rate + 3, dt);
+      const c = damp(q('c'), v.curl, 7, dt);
       a.fingers.forEach(([f1, f2], i) => { f1.rotation.z = -a.s * c * (1 + i * 0.08); f2.rotation.z = -a.s * c * 1.2; });
     }
+    // nogi: stopa zawsze równolegle do podłogi
+    for (const [k, l] of Object.entries(legs)) {
+      const hx = damp(k + 'hx', P[k].hx, 14, dt), kn = damp(k + 'k', P[k].k, 14, dt);
+      l.hip.rotation.x = hx; l.knee.rotation.x = kn; l.foot.rotation.x = -(hx + kn);
+      l.hip.rotation.z = l.s * damp(k + 'hz', P[k].hz, 12, dt);
+    }
+    // kadr: oddala się przy ruchach całym ciałem
+    const far = damp('far', fullView || MOVES[gesture]?.full || queue.some(g => MOVES[g].full) || now < farUntil ? 1 : 0, 3.2, dt);
+    camera.position.set(0, THREE.MathUtils.lerp(-0.44, -0.95, far), THREE.MathUtils.lerp(near, wide, far));
+    camera.lookAt(0, THREE.MathUtils.lerp(-0.46, -1.05, far), 0);
     // światło
     glowTarget.set((state === 'idle' || state === 'speaking') && accentGlow || GLOW[state] || GLOW.idle);
     glowColor.lerp(glowTarget, 1 - Math.exp(-6 * dt));
@@ -302,8 +341,8 @@ export function createAndroid(canvas) {
     // Kadr zawsze mieści głowę z antenkami, a w pionie także ręce.
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const needW = 1.72 / (2 * Math.tan(vFov / 2) * camera.aspect), needH = 2.25 / (2 * Math.tan(vFov / 2));
-    camera.position.set(0, -0.44, Math.max(needW, needH) + 0.4);
-    camera.lookAt(0, -0.46, 0);
+    near = Math.max(needW, needH) + 0.4;
+    wide = Math.max(2.35 / (2 * Math.tan(vFov / 2) * camera.aspect), 3.95 / (2 * Math.tan(vFov / 2))) + 0.4;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas);
@@ -320,6 +359,11 @@ export function createAndroid(canvas) {
     setState(s) { state = s; },
     setMouth(open, wide) { mouthTarget = { open, wide }; },
     setGlow(color) { accentGlow = color; },
-    gesture(g) { gesture = g; gestureT = 0; },
+    // Drobne gesty samego Mika nie przerywają ruchu, o który poprosił użytkownik.
+    gesture(g) { if (asked) return; gesture = g; gestureT = 0; },
+    perform(list, view) {
+      if (view) fullView = view === 'full';
+      queue = [...list]; gesture = queue.shift() ?? null; gestureT = 0; asked = Boolean(gesture);
+    },
   };
 }

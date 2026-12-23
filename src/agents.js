@@ -33,7 +33,7 @@ export const agents = [
   },
   {
     id: 'nauczyciel', name: 'Nauczyciel', about: 'Tłumaczy trudne rzeczy i uczy języków.', example: 'Wytłumacz mi, jak działa kredyt hipoteczny',
-    color: '#b8f58a', skills: ['wikipedia', 'kalkulator', 'jednostki'], web: true, effort: 'low',
+    color: '#b8f58a', skills: ['wikipedia', 'kalkulator', 'jednostki', 'ruch'], web: true, effort: 'low',
     match: /wytlumacz|wyjasnij|naucz mnie|przepytaj|quiz|jak (to )?dziala|dlaczego|przetlumacz|jak (jest|powiedziec|sie mowi) .*po (angielsku|niemiecku|hiszpansku|francusku|wlosku|ukrainsku)|po (angielsku|niemiecku|hiszpansku|francusku|wlosku)|gramatyk|cwicz/,
     prompt: 'Teraz działasz jako Nauczyciel. Tłumacz prosto, jednym przykładem z codziennego życia. Przy nauce prowadź krok po kroku: jedno pytanie naraz, potem życzliwa poprawka. Przy tłumaczeniu podaj najpierw tłumaczenie, a potem najwyżej jedną uwagę.',
   },

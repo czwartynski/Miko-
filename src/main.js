@@ -75,6 +75,7 @@ function answer(you, r) {
 let wake = null;
 const ctx = {
   announce: text => ring(text),
+  move: (list, view) => android?.perform(list, view),
   async keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { /* nieobsługiwane */ } },
 };
 
@@ -205,7 +206,7 @@ addEventListener('pointerdown', () => {
 }, { capture: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (camera.on) closeCamera(); hearing.abort(); if (state === 'listening') setState('idle'); } });
 
-const CHIPS = ['Co mnie dziś czeka?', 'Jaka jest dziś pogoda?', 'Co mam dziś w kalendarzu?', 'Co nowego na świecie?', 'Ile kosztuje euro?', 'Pokaż listę zakupów', 'Ustaw minutnik na 5 minut', 'Zrób mi prasówkę', 'Która godzina w Tokio?'];
+const CHIPS = ['Co mnie dziś czeka?', 'Zatańcz', 'Jaka jest dziś pogoda?', 'Co mam dziś w kalendarzu?', 'Co nowego na świecie?', 'Ile kosztuje euro?', 'Pokaż listę zakupów', 'Ustaw minutnik na 5 minut', 'Zrób mi prasówkę', 'Która godzina w Tokio?'];
 const chips = list => $('chips').replaceChildren(...list.map(t =>
   Object.assign(document.createElement('button'), { type: 'button', textContent: t, onclick: () => { viaVoice = false; ask(t); } })));
 chips(CHIPS);

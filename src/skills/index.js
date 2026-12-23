@@ -16,7 +16,8 @@ import lists from './lists.js';
 import units from './units.js';
 import open from './open.js';
 import briefing from './briefing.js';
+import move from './move.js';
 import smalltalk from './smalltalk.js';
 
-export const skills = [briefing, time, weather, calendar, calculator, currency, alarm, timer, lists, notes, units, open, news, wiki, smalltalk];
+export const skills = [briefing, time, weather, calendar, calculator, currency, alarm, timer, lists, notes, units, open, news, wiki, move, smalltalk];
 export const findSkills = text => skills.map(skill => ({ skill, input: skill.match(text) })).filter(m => m.input);
