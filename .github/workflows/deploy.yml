@@ -1,4 +1,4 @@
-# Po każdej zmianie w main: publikuje PWA na GitHub Pages i buduje APK (do pobrania w zakładce Actions).
+# Po każdej zmianie w main: publikuje PWA na GitHub Pages i buduje APK oraz wersje na Windows i Maca (do pobrania w zakładce Actions).
 name: PWA i APK
 on: { push: { branches: [main] }, workflow_dispatch: {} }
 permissions: { contents: read, pages: write, id-token: write }
@@ -26,3 +26,18 @@ jobs:
       - run: npm ci && npm run build && npx cap sync android && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: miko-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+  komputer:
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, cel: win }, { os: macos-latest, cel: mac }] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run ${{ matrix.cel }}
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with: { name: 'miko-${{ matrix.cel }}', path: 'desktop/out/Miko-*.*', if-no-files-found: error }

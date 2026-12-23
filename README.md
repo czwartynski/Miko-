@@ -71,3 +71,17 @@ export default {
 - `android/.../AssistantPlugin.java` funkcje natywne
 
 Źródła danych: Open-Meteo, NBP, Wikipedia, GDELT (wiadomości w PWA), RSS Polsat News, TVN24, RMF24 i Google News (wiadomości ogólne i lokalne w APK). W PWA z włączonym AI prasówkę robi Reporter, szukając w sieci.
+
+## Windows i Mac
+
+Folder `desktop/` to ta sama aplikacja w oknie Electrona. Zamknięcie okna chowa Mika do zasobnika (Windows) albo na pasek menu (Mac), a przypomnienia działają dalej. Pliki `Miko-Windows.exe` i `Miko-Mac.dmg` buduje GitHub: zakładka Actions, ostatnie uruchomienie, sekcja Artifacts. Aplikacje nie są podpisane, więc system ostrzeże przy pierwszym uruchomieniu. Mowę na tekst zamienia tam Gemini, dlatego rozmowa głosem wymaga klucza Gemini. Kalendarza Google w tej wersji nie ma.
+
+Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
+
+## Moje tematy
+
+`src/topics.js` zbiera nagłówki na wybrane hasła bez AI, więc nie zużywa tokenów. Szuka po „wyszukaj” lub dotknięciu, a raz dziennie sam tylko po włączeniu tej opcji.
+
+## Praca z Claude Code
+
+`CLAUDE.md` opisuje zasady projektu, `docs/STATUS.md` stan prac. W `.claude/` są skille `/sprawdz`, `/wydanie`, `/nowa-umiejetnosc` oraz agenci `straznik`, `recenzent` i `kronikarz`.

@@ -349,17 +349,19 @@ export function createAndroid(canvas) {
   resize();
 
   let last = performance.now();
-  renderer.setAnimationLoop(now => {
+  const loop = now => {
     const dt = Math.min(0.06, (now - last) / 1000); last = now;
     frame(now / 1000, dt);
     renderer.render(scene, camera);
-  });
+  };
+  renderer.setAnimationLoop(loop);
 
   return {
     setState(s) { state = s; },
     setMouth(open, wide) { mouthTarget = { open, wide }; },
     setGlow(color) { accentGlow = color; },
     // Drobne gesty samego Mika nie przerywają ruchu, o który poprosił użytkownik.
+    pause(off) { renderer.setAnimationLoop(off ? null : loop); },
     gesture(g) { if (asked) return; gesture = g; gestureT = 0; },
     perform(list, view) {
       if (view) fullView = view === 'full';

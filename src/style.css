@@ -1,6 +1,7 @@
 @import '@fontsource-variable/baloo-2';
 :root { --sea: #0d4f54; --deep: #083a3f; --cream: #fdf1de; --soft: #b9d9d3; --sun: #f2b04c; --coral: #ee6a48; --ink: #14292b; color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+dialog, #captions { scrollbar-width: thin; scrollbar-color: #8fa5a0 transparent; }
 html, body { height: 100%; }
 body { margin: 0; overflow: hidden; background: var(--sea); color: var(--cream); font: 17px/1.4 'Baloo 2 Variable', system-ui, sans-serif; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; }
 button, input, select { font: inherit; color: inherit; }
@@ -47,7 +48,7 @@ main { grid-row: 3; position: relative; z-index: 2; background: var(--deep); bor
 
 dialog { width: min(100vw - 24px, 520px); max-height: 86dvh; border: 0; border-radius: 26px; padding: 0 20px 22px; background: var(--cream); color: var(--ink); color-scheme: light; overflow-y: auto; }
 dialog::backdrop { background: #052a2ed0; }
-dialog > form { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; background: var(--cream); padding: 16px 0 10px; }
+dialog > form[method=dialog] { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; background: var(--cream); padding: 16px 0 10px; }
 h2 { margin: 0; font-size: 26px; line-height: 1.1; }
 .close, .plain, #alarm-stop { min-height: 46px; padding: 0 20px; border-radius: 23px; background: var(--sea); color: var(--cream); font-weight: 600; }
 .plain { width: 100%; margin-top: 10px; }
@@ -65,6 +66,9 @@ textarea { display: block; width: 100%; margin-top: 3px; border: 2px solid #c9bd
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 #notes { display: grid; gap: 8px; margin-top: 8px; } #notes button { display: grid; text-align: left; padding: 12px 14px; border-radius: 18px; background: #f3e3c8; } #notes p { margin: 0; color: #40595a; }
 #notes b { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; } #notes span { font-size: 15px; color: #40595a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#topics-info { margin: 4px 0; font-size: 15px; color: #40595a; } #topics-go { background: var(--sun) !important; color: var(--ink) !important; }
+.topic { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; } .topic h3 { margin: 0; overflow-wrap: anywhere; } .topic button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; background: #f3e3c8; color: var(--ink); }
+#topics-list p { margin: 0 0 4px; font-size: 15px; color: #40595a; } #topics-list a { display: block; padding: 8px 0; color: var(--ink); line-height: 1.3; font-weight: 550; text-decoration: none; border-top: 1px solid #dccfb4; } #topics-list small { display: block; font-size: 14px; font-weight: 400; color: #40595a; }
 #log { display: grid; gap: 10px; } #log p { margin: 0; overflow-wrap: anywhere; } #log .u { color: #4a6566; } #log .a { font-weight: 550; }
 #agents { display: grid; gap: 8px; } #agents-note { margin: 0 0 12px; font-size: 16px; }
 #agents button { display: grid; grid-template-columns: 34px 1fr; align-items: center; column-gap: 12px; text-align: left; padding: 12px 14px; border-radius: 18px; background: #f3e3c8; border: 3px solid transparent; }

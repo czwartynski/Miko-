@@ -4,3 +4,7 @@ dist
 dist-claude
 miko.apk
 miko-pwa.zip
+node_modules
+desktop/node_modules
+desktop/app
+desktop/out

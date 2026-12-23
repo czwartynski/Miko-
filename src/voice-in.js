@@ -1,8 +1,9 @@
 // Słuch. Trzy możliwości: dyktowanie claude.ai, rozpoznawanie mowy przeglądarki albo brak (wtedy zostaje klawiatura).
+import { startRecording } from './recorder.js';
 const SILENCE_MS = 1500;
 
 export function createHearing({ onPartial, onDone, onError }) {
-  let claude = null, native = null, active = null;
+  let claude = null, native = null, remote = null, active = null;
 
   function viaClaude() {
     let finals = '', partial = '', timer = 0, ended = false;
@@ -59,18 +60,39 @@ export function createHearing({ onPartial, onDone, onError }) {
     return { stop: () => native.stopListening(), abort() { clean(); native.cancelListening(); } };
   }
 
+  // Nagranie zamieniane na tekst przez Gemini; kończy je cisza po mowie.
+  function viaRemote(long) {
+    const ctl = new AbortController(); let rec = null, dead = false, ending = false, heard = 0, floor = 0.01; const begun = Date.now();
+    const finish = async () => {
+      if (dead || ending) return; ending = true;
+      try {
+        const blob = await rec?.stop(); let text = '';
+        if (heard && blob?.size) { onPartial('Zapisuję słowa…'); text = await remote.transcribe(blob, ctl.signal); }
+        if (!dead) { dead = true; active = null; onDone(text); }
+      } catch (e) { if (!dead) { dead = true; active = null; console.warn(e); onError(e?.status === 401 ? 'key' : 'network'); } }
+    };
+    const onLevel = v => {
+      const now = Date.now(); if (now - begun < 400) { floor = Math.max(floor, Math.min(v, 0.04)); return; }
+      if (v > floor * 2.2) heard = now;
+      if ((heard && now - heard > (long ? 3500 : SILENCE_MS)) || (!heard && now - begun > 9000) || now - begun > 120000) finish();
+    };
+    startRecording({ onLevel }).then(r => { rec = r; if (dead) r.stop(); else if (ending) { ending = false; finish(); } }, () => { if (!dead) { dead = true; active = null; onError('denied'); } });
+    return { stop() { heard ||= 1; finish(); }, abort() { dead = true; ctl.abort(); rec?.stop(); } };
+  }
+
   const Browser = () => globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
   let allowBrowser = true;
   return {
     useClaude(d) { claude = d; },
     useNative(n) { native = n; },
+    useRemote(r) { remote = r; allowBrowser = false; }, // { ready(), transcribe(blob, signal) }
     disableBrowser() { allowBrowser = false; },
-    get available() { return Boolean(claude || native || (allowBrowser && Browser())); },
+    get available() { return Boolean(claude || native || remote?.ready() || (allowBrowser && Browser())); },
     get active() { return Boolean(active); },
-    start() {
+    start({ long = false } = {}) {
       if (active) return true;
       if (!this.available) return false;
-      try { active = claude ? viaClaude() : native ? viaNative() : viaBrowser(Browser()); return true; }
+      try { active = claude ? viaClaude() : native ? viaNative() : remote ? viaRemote(long) : viaBrowser(Browser()); return true; }
       catch { active = null; onError('denied'); return true; }
     },
     stop() { active?.stop(); },

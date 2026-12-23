@@ -1,7 +1,7 @@
 const KEY = 'android-agent';
 const defaults = {
   agentName: 'Miko', userName: '', city: '', voice: '', rate: 1.05, handsFree: true, aiEnabled: true,
-  provider: 'claude', apiKey: '', geminiKey: '', geminiModel: 'gemini-3.8-flash', model: 'claude-opus-5-6', agent: '', offerFrom: '', googleClientId: '',
+  provider: 'claude', apiKey: '', geminiKey: '', geminiModel: 'gemini-3.8-flash', model: 'claude-opus-5-6', agent: '', offerFrom: '', topics: [], topicsDaily: false, googleClientId: '',
 };
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 export const store = {

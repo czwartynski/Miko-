@@ -1,0 +1,82 @@
+// Miko na Windows i Maca: ta sama aplikacja co PWA, a po zamknięciu okna zostaje w zasobniku (Windows) lub na pasku menu (Mac).
+const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, protocol, net, ipcMain, shell, session, systemPreferences } = require('electron');
+const path = require('node:path'), { pathToFileURL } = require('node:url');
+const MAC = process.platform === 'darwin', ROOT = path.join(__dirname, 'app'), ORIGIN = 'app://miko';
+const FEEDS = ['www.polsatnews.pl', 'tvn24.pl', 'www.rmf24.pl', 'news.google.com']; // tylko te adresy strona może czytać z pominięciem CORS
+let win = null, tray = null, quitting = false;
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => show());
+app.setAppUserModelId('pl.miko.asystent');
+
+const tell = (channel, value) => { if (win && !win.isDestroyed()) win.webContents.send(channel, value); };
+function show(command) {
+  if (!win) create();
+  if (MAC) app.dock.show();
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus(); if (command) tell('command', command);
+}
+const toggle = () => win?.isVisible() && win.isFocused() ? win.hide() : show();
+
+function create(hidden = false) {
+  win = new BrowserWindow({
+    width: 430, height: 780, minWidth: 340, minHeight: 520, show: !hidden, title: 'Miko', backgroundColor: '#0d4f54', autoHideMenuBar: true,
+    icon: path.join(ROOT, 'icon-512.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
+  });
+  win.loadURL(`${ORIGIN}/index.html`);
+  win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
+  win.on('hide', () => { tell('visible', false); if (MAC) app.dock.hide(); });
+  win.on('show', () => tell('visible', true));
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`${ORIGIN}/`)) e.preventDefault(); });
+}
+function menu() {
+  const login = app.getLoginItemSettings().openAtLogin;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Pokaż Mika', click: () => show() },
+    { label: 'Mów do Mika', click: () => show('listen') },
+    { label: 'Nowa notatka', click: () => show('note') },
+    { label: 'Moje tematy', click: () => show('topics') },
+    { type: 'separator' },
+    { label: 'Uruchamiaj razem z komputerem', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },
+    { type: 'separator' },
+    { label: 'Zakończ', click: () => { quitting = true; app.quit(); } },
+  ]));
+}
+app.on('before-quit', () => { quitting = true; });
+app.on('window-all-closed', () => {});
+app.on('activate', () => show());
+
+app.whenReady().then(() => {
+  protocol.handle('app', req => {
+    const file = path.normalize(path.join(ROOT, decodeURIComponent(new URL(req.url).pathname)));
+    return file.startsWith(ROOT + path.sep) ? net.fetch(pathToFileURL(file).toString()) : new Response('', { status: 404 });
+  });
+  const allowed = ['media', 'notifications', 'clipboard-sanitized-write', 'screen-wake-lock', 'persistent-storage'];
+  const own = u => String(u ?? '').startsWith(ORIGIN);
+  session.defaultSession.setPermissionCheckHandler((wc, p, origin) => own(origin) && allowed.includes(p));
+  session.defaultSession.setPermissionRequestHandler(async (wc, p, done, d) => {
+    if (!own(wc?.getURL()) || !allowed.includes(p)) return done(false);
+    if (MAC && p === 'media') for (const t of d.mediaTypes ?? []) if (!await systemPreferences.askForMediaAccess(t === 'video' ? 'camera' : 'microphone')) return done(false);
+    done(true);
+  });
+  ipcMain.handle('fetch-text', async (e, url) => {
+    const u = new URL(url);
+    if (!own(e.senderFrame?.url) || u.protocol !== 'https:' || !FEEDS.includes(u.hostname)) throw new Error('niedozwolony adres');
+    const r = await net.fetch(u.href, { signal: AbortSignal.timeout(9000), credentials: 'omit' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.text();
+  });
+  ipcMain.on('notify', (e, text) => {
+    if (win.isVisible() && win.isFocused()) return;
+    const n = new Notification({ title: 'Miko przypomina', body: String(text).slice(0, 300) }); n.on('click', () => show()); n.show();
+  });
+  if (!MAC) Menu.setApplicationMenu(null);
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icons', MAC ? 'trayTemplate.png' : 'tray.png')));
+  tray.setToolTip('Miko'); menu();
+  if (!MAC) tray.on('click', toggle);
+  const hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
+  create(hidden); if (hidden && MAC) app.dock.hide();
+});

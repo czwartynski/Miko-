@@ -1,0 +1,12 @@
+# Miko
+
+Głosowy asystent po polsku z postacią androida 3D. Jeden kod w `src/`, cztery miejsca działania: PWA, APK (`android/`, Capacitor), Windows i Mac (`desktop/`, Electron) oraz artefakt claude.ai (`isClaudeHost`).
+
+- Rozmawiaj z właścicielem po polsku, prosto, bez żargonu. Teksty w aplikacji też są po polsku.
+- Bez frameworka: zwykłe moduły ES, three.js, Vite. Nie dodawaj zależności bez potrzeby.
+- `@capacitor/local-notifications` musi zostać w wersji 8: dziewiątka wymaga AGP 9, a projekt ma AGP 8.13.
+- Proste rzeczy działają bez AI. Niczego, co zużywa tokeny, nie uruchamiaj w aplikacji samoczynnie.
+- Repozytorium jest publiczne: żadnych kluczy, haseł ani danych właściciela w kodzie i commitach.
+- Notatki, nagrania i klucze użytkownika zostają w jego urządzeniu. Zmiana formatu `localStorage` musi czytać stare dane.
+- Nowa umiejętność to plik w `src/skills/`, wpis w `src/skills/index.js` i test. Zobacz `/nowa-umiejetnosc`.
+- Przed commitem uruchom `npm run check`. Czego nie sprawdzono na prawdziwym urządzeniu, zapisz w `docs/STATUS.md`.

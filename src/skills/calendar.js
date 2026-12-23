@@ -1,6 +1,6 @@
 import { norm, dayOffset, dayName, addDays } from './util.js';
 import { googleEvents, googleReady } from '../google.js';
-import { isNative, Assistant } from '../native.js';
+import { isNative, desktop, Assistant } from '../native.js';
 
 export function calendarRange(input) {
   const today = addDays(new Date(), 0), from = addDays(today, input.day_offset ?? 0);
@@ -27,7 +27,8 @@ export default {
       // APK czyta kalendarz telefonu, z którym konto Google synchronizuje się samo.
       ({ events } = await Assistant.calendar({ from: from.getTime(), to: to.getTime() }));
       events = events.map(e => ({ ...e, start: e.allDay ? new Date(e.start).toISOString().slice(0, 10) : new Date(e.start).toISOString() }));
-    } else if (!googleReady()) return { say: 'Kalendarz Google nie jest jeszcze połączony. Otwórz ustawienia i wybierz „Połącz Kalendarz Google”.', data: { blad: 'niepołączony' } };
+    } else if (desktop) return { say: 'W wersji na komputer nie mam jeszcze dostępu do Kalendarza Google. Zapytaj mnie o niego w telefonie.', data: { blad: 'niedostępny' } };
+    else if (!googleReady()) return { say: 'Kalendarz Google nie jest jeszcze połączony. Otwórz ustawienia i wybierz „Połącz Kalendarz Google”.', data: { blad: 'niepołączony' } };
     else events = await googleEvents(from, to);
     const multi = (input.days ?? 1) > 1, when = multi ? 'w najbliższych dniach' : dayName(input.day_offset ?? 0);
     if (!events.length) return { say: `${when[0].toUpperCase()}${when.slice(1)} nie masz nic w kalendarzu.`, data: [] };

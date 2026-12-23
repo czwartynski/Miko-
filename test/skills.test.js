@@ -148,3 +148,9 @@ test('przypomnienia', async () => {
   assert.equal(parseReminder('Przypomnij mi dziś o 10 o spotkaniu', now).action, 'past');
   assert.equal(first('Pokaż przypomnienia')[1].action, 'list');
 });
+test('moje tematy', () => {
+  for (const q of ['Wyszukaj', 'Moje tematy', 'Pokaż moje tematy']) assert.deepEqual(first(q), ['moje_tematy', { action: 'open' }], q);
+  assert.deepEqual(first('Śledź temat żużel w Tarnowie')[1], { action: 'add', topic: 'żużel w Tarnowie' });
+  assert.deepEqual(first('Wyszukaj najciekawsze informacje o fotowoltaice')[1], { action: 'open', topic: 'fotowoltaice' });
+  assert.notEqual(first('Wyszukaj najlepszą pralkę')?.[0], 'moje_tematy');
+});

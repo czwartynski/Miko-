@@ -72,6 +72,16 @@
   </div>
 </dialog>
 
+<dialog id="dlg-topics">
+  <form method="dialog"><h2>Moje tematy</h2><button class="close">Zamknij</button></form>
+  <form id="topics-form"><label>Czego szukać?<input id="topics-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="np. fotowoltaika, Tarnów, żużel"></label>
+    <div class="row"><button type="submit" id="topics-go">Wyszukaj</button><button type="button" id="topics-add">Śledź</button></div></form>
+  <p id="topics-info" role="status"></p>
+  <div class="row"><button type="button" id="topics-refresh">Odśwież wszystkie</button><button type="button" id="topics-ai">Wybierz najciekawsze z AI</button></div>
+  <label class="check" id="topics-daily"><input id="topicsDaily" type="checkbox">Odświeżaj raz dziennie, bez AI</label>
+  <div id="topics-list"></div>
+</dialog>
+
 <dialog id="dlg-agents"><form method="dialog"><h2>Agenci AI</h2><button class="close">Zamknij</button></form><p id="agents-note">Agenci potrzebują modułu AI. Włączysz go w ustawieniach.</p><div id="agents"></div></dialog>
 
 <dialog id="dlg-settings">
@@ -91,7 +101,7 @@
     <p>Bez AI nadal działają: godzina, budzik, minutnik, kalkulator i notatki<span class="standalone">, a także pogoda, kursy walut, wiadomości i Wikipedia</span>.</p>
     <div class="standalone">
       <label>Dostawca AI<select id="provider"><option value="claude">Claude (Anthropic)</option><option value="gemini">Gemini (Google)</option></select></label>
-      <div data-provider="gemini"><label>Klucz Gemini z Google AI Studio<input id="geminiKey" type="password" autocomplete="off"></label><p id="gemini-state" role="status"></p><label>Model<select id="geminiModel"></select></label></div>
+      <div data-provider="gemini"><label>Klucz Gemini z Google AI Studio<input id="geminiKey" type="password" autocomplete="off"></label><p id="gemini-state" role="status"></p><p id="gemini-voice" hidden>Na komputerze ten klucz zamienia też Twoją mowę na tekst, także gdy rozmawiasz z Claude.</p><label>Model<select id="geminiModel"></select></label></div>
       <div data-provider="claude"><label>Klucz API Anthropic<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
       <label>Model<select id="model"><option value="claude-opus-5-6">Opus 5.6, najmądrzejszy</option><option value="claude-sonnet-5-6">Sonnet 5.6, tańszy</option><option value="claude-haiku-5-5">Haiku 5.5, najtańszy</option></select></label></div>
       <p>Klucz zostaje tylko w tym urządzeniu. Pytania i zdjęcia trafiają do wybranego dostawcy, a koszty obciążają Twoje konto u niego.</p>

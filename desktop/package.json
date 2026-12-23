@@ -1,0 +1,32 @@
+{
+  "name": "miko",
+  "productName": "Miko",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Miko, osobisty asystent",
+  "author": "Miko",
+  "main": "main.cjs",
+  "scripts": {
+    "app": "node copy.cjs",
+    "start": "npm run app && electron .",
+    "win": "npm run app && electron-builder --win --publish never",
+    "mac": "npm run app && electron-builder --mac --publish never"
+  },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "pl.miko.asystent",
+    "files": ["main.cjs", "preload.cjs", "icons/**", "app/**"],
+    "directories": { "output": "out" },
+    "icon": "app/icon-512.png",
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Miko-Windows.${ext}" },
+    "nsis": { "oneClick": true, "perMachine": false, "language": "1045" },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }], "artifactName": "Miko-Mac.${ext}",
+      "category": "public.app-category.productivity", "identity": "-", "hardenedRuntime": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Miko słucha poleceń, dyktowania i nagrywa notatki głosowe.",
+        "NSCameraUsageDescription": "Miko opisuje to, co pokażesz mu w kamerze."
+      }
+    }
+  }
+}

@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, props) => Object.assign(document.createElement(tag), props);
 const END = /[\s,.]*\b(koniec|zakończ|zapisz) (notatki|notatkę|dyktowania|dyktowanie)[\s.!]*$/iu;
 
-export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, record = true, both = false, persistent = false }) {
+export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, record = true, both = false, persistent = false, noMic }) {
   let editing = null, on = false, base = '', quiet = 0, side = null, tape = null, clock = 0;
   const box = $('note-new'), info = t => { $('note-info').textContent = t; };
   const draft = () => store.set('draft', box.value);
@@ -79,11 +79,11 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, r
   function paint() { $('note-mic').textContent = on ? 'Zakończ i zapisz' : 'Dyktuj'; $('note-mic').setAttribute('aria-pressed', on); $('note-offer').hidden = Boolean(tape); $('note-save').hidden = on || Boolean(tape); $('note-rec').hidden = on || !record || !canRecord(); $('note-mic').hidden = Boolean(tape); $('note-rec').textContent = tape ? 'Zakończ nagranie' : 'Nagraj'; $('note-rec').setAttribute('aria-pressed', Boolean(tape)); }
   function dictate() {
     beforeDictation(); open();
-    if (!hearing.available) { info('Tu nie mam dostępu do mikrofonu. Użyj mikrofonu na klawiaturze telefonu.'); box.focus(); return; }
+    if (!hearing.available) { info(noMic); box.focus(); return; }
     on = true; quiet = 0; base = box.value.trim(); paint(); next();
     side = both && canRecord() ? startRecording().catch(() => null) : null; // dźwięk obok tekstu, gdy urządzenie to umie
   }
-  function next() { info('Słucham. Powiedz „koniec notatki”, gdy skończysz.'); hearing.start(); }
+  function next() { info('Słucham. Powiedz „koniec notatki”, gdy skończysz.'); hearing.start({ long: true }); }
   const join = t => [base, t].filter(Boolean).join(' ');
   async function keep(note, blob) {
     try { await putAudio(note.id, blob); markAudio(note.id); navigator.storage?.persist?.().catch(() => {}); if (!editing) list(); }
@@ -122,7 +122,7 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, r
     open, dictate, stop,
     get dictating() { return on; },
     // wołane przez słuch zamiast zwykłej rozmowy
-    partial(t) { box.value = join(t); box.scrollTop = 1e6; },
+    partial(t) { if (/^Zapisuję słowa/.test(t)) return info('Zapisuję słowa.'); box.value = join(t); box.scrollTop = 1e6; },
     done(t) {
       base = join(t && t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.')); box.value = base; draft(); box.scrollTop = 1e6;
       quiet = t ? 0 : quiet + 1;

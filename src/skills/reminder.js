@@ -1,6 +1,6 @@
 import { norm, dayOffset, addDays, localDate, plural } from './util.js';
 import { parseTime } from './alarm.js';
-import { isNative } from '../native.js';
+import { isNative, desktop } from '../native.js';
 import { addReminder, removeReminder, upcoming } from '../reminders.js';
 import { allNotes, titleOf } from '../notes-store.js';
 
@@ -58,7 +58,7 @@ export const when = ms => {
 export default {
   name: 'przypomnienia',
   direct: true, // gotowe polecenie wykonuje się od razu, bez pytania AI
-  description: isNative ? 'Ustawia, pokazuje i kasuje przypomnienia, które przyjdą jako powiadomienie telefonu.' : 'Ustawia, pokazuje i kasuje przypomnienia. Zadziałają tylko przy otwartej aplikacji.',
+  description: isNative ? 'Ustawia, pokazuje i kasuje przypomnienia, które przyjdą jako powiadomienie telefonu.' : 'Ustawia, pokazuje i kasuje przypomnienia. Zadziałają tylko przy włączonej aplikacji.',
   inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['add', 'list', 'clear'] }, text: { type: 'string', description: 'o czym przypomnieć' }, at: { type: 'string', description: 'czas lokalny, format RRRR-MM-DDTGG:MM' } }, required: ['action'], additionalProperties: false },
   match(text) {
     const t = norm(text);
@@ -80,6 +80,6 @@ export default {
     if (note) text = titleOf(note);
     await addReminder({ at: ms, text: text || 'miałem Ci o czymś przypomnieć', noteId: note?.id }); ctx.keepAwake?.();
     const label = text ? `${/^(o|do|w|na) /i.test(text) ? ' ' : ': '}${text}` : '';
-    return { say: `Przypomnę ${when(ms)}${label}.${vague ? ' Bez podanej godziny wybrałem dziewiątą.' : ''}${isNative ? '' : ' Zadziała tylko, gdy będę otwarty.'}`, gesture: 'nod' };
+    return { say: `Przypomnę ${when(ms)}${label}.${vague ? ' Bez podanej godziny wybrałem dziewiątą.' : ''}${isNative ? '' : desktop ? ' Nie wyłączaj mnie, mogę siedzieć schowany przy zegarze.' : ' Zadziała tylko, gdy będę otwarty.'}`, gesture: 'nod' };
   },
 };

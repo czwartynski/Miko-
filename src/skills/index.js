@@ -19,7 +19,8 @@ import open from './open.js';
 import briefing from './briefing.js';
 import move from './move.js';
 import reminder from './reminder.js';
+import topics from './topics.js';
 import smalltalk from './smalltalk.js';
 
-export const skills = [reminder, briefing, time, weather, calendar, calculator, currency, alarm, timer, lists, notes, units, open, news, wiki, move, smalltalk];
+export const skills = [reminder, topics, briefing, time, weather, calendar, calculator, currency, alarm, timer, lists, notes, units, open, news, wiki, move, smalltalk];
 export const findSkills = text => skills.map(skill => ({ skill, input: skill.match(text) })).filter(m => m.input);
