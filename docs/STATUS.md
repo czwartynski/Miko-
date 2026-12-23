@@ -5,6 +5,8 @@
 - Notatnik: dyktowanie, nagrania z odsłuchem, oferty z luźnej rozmowy
 - Przypomnienia, także do notatek i ofert
 - Moje tematy: wiadomości na żądanie, bez AI
+- Dziennik błędów w ustawieniach
+- Ekran list zakupów i zadań, równania, rabaty, VAT, średnia bez AI
 - Windows i Mac: okno, zasobnik, autostart
 
 ## Do zrobienia

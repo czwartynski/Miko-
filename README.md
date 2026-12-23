@@ -82,6 +82,14 @@ Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
 
 `src/topics.js` zbiera nagłówki na wybrane hasła bez AI, więc nie zużywa tokenów. Szuka po „wyszukaj” lub dotknięciu, a raz dziennie sam tylko po włączeniu tej opcji.
 
+## Listy i proste zadania
+
+`src/lists.js` to ekran zakupów i zadań, wspólny z poleceniami głosowymi. `src/skills/solve.js` rozwiązuje równania z x, liczy rabaty, VAT i średnią bez AI.
+
+## Dziennik błędów
+
+Ustawienia, „Dziennik błędów”: ostatnie 100 wpisów (`src/log.js`), do podejrzenia, skopiowania i wyczyszczenia. Klucze, parametry adresów, e-maile i długie cytaty są usuwane przed zapisem.
+
 ## Praca z Claude Code
 
 `CLAUDE.md` opisuje zasady projektu, `docs/STATUS.md` stan prac. W `.claude/` są skille `/sprawdz`, `/wydanie`, `/nowa-umiejetnosc` oraz agenci `straznik`, `recenzent` i `kronikarz`.

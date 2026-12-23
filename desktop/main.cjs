@@ -11,6 +11,7 @@ app.on('second-instance', () => show());
 app.setAppUserModelId('pl.miko.asystent');
 
 const tell = (channel, value) => { if (win && !win.isDestroyed()) win.webContents.send(channel, value); };
+process.on('uncaughtException', e => { console.error(e); tell('problem', `${e.name}: ${e.message}`); });
 function show(command) {
   if (!win) create();
   if (MAC) app.dock.show();
@@ -29,6 +30,11 @@ function create(hidden = false) {
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
   win.on('hide', () => { tell('visible', false); if (MAC) app.dock.hide(); });
   win.on('show', () => tell('visible', true));
+  let crashes = 0;
+  win.webContents.on('render-process-gone', (_, d) => {
+    if (quitting || crashes++ > 2) return;
+    win.webContents.once('did-finish-load', () => tell('problem', `Okno zamknęło się awaryjnie: ${d.reason}`)); win.reload();
+  });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`${ORIGIN}/`)) e.preventDefault(); });
 }
@@ -38,6 +44,7 @@ function menu() {
     { label: 'Pokaż Mika', click: () => show() },
     { label: 'Mów do Mika', click: () => show('listen') },
     { label: 'Nowa notatka', click: () => show('note') },
+    { label: 'Moje listy', click: () => show('lists') },
     { label: 'Moje tematy', click: () => show('topics') },
     { type: 'separator' },
     { label: 'Uruchamiaj razem z komputerem', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },

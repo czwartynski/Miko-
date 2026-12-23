@@ -154,3 +154,21 @@ test('moje tematy', () => {
   assert.deepEqual(first('Wyszukaj najciekawsze informacje o fotowoltaice')[1], { action: 'open', topic: 'fotowoltaice' });
   assert.notEqual(first('Wyszukaj najlepszą pralkę')?.[0], 'moje_tematy');
 });
+test('dziennik błędów nie zapisuje kluczy ani treści', async () => {
+  const { log, entries, redact } = await import('../src/log.js');
+  const s = redact('GET https://x.pl/v1/a?key=AIzaTajny ya29.abc sk-ant-xyz jan@firma.pl "Klient z Krakowa chce dwa pokoje za 1800"');
+  assert.ok(!/Tajny|abc|xyz|jan@|Krakowa/.test(s), s);
+  for (let i = 0; i < 130; i++) log('błąd', `nr ${i}`); log('błąd', 'nr 129');
+  assert.equal(entries().length, 100); assert.equal(entries().at(-1).n, 2);
+  log('błąd', { tajne: 'rozmowa' }); assert.equal(entries().at(-1).text, '[obiekt]');
+});
+test('proste zadania i listy', async () => {
+  const { solve, default: s } = await import('../src/skills/solve.js');
+  assert.deepEqual(solve('2x+5=15'), [5]); assert.deepEqual(solve('x^2-5x+6=0'), [2, 3]); assert.deepEqual(solve('3(x-2)=x+4'), [5]); assert.deepEqual(solve('x^2+1=0'), []); assert.deepEqual(solve('x=x+1'), []); assert.equal(solve('2x=x+x'), 'all'); assert.throws(() => solve('x^3=8'));
+  const say = q => { const m = first(q); assert.equal(m?.[0], 'zadania_matematyczne', q); return s.run(m[1]).say.replace(/\u00a0/g, ' '); };
+  assert.match(say('Rozwiąż równanie 2x + 5 = 15'), /x równa się 5/); assert.match(say('2 x plus 3 równa się 9'), /równa się 3/);
+  assert.match(say('Ile to 250 zł po rabacie 20%'), /200 zł/); assert.match(say('Ile to brutto z 1000 zł'), /1230 zł/); assert.match(say('ile to 1000 netto brutto'), /1230 zł/);
+  assert.match(say('ile to netto z 1230'), /Netto to 1000 zł/); assert.match(say('średnia z 4, 5 i 3'), /to 4\./);
+  for (const q of ['Ile to jest 12 razy 7?', 'policz 15% z 240', 'Ile kosztuje euro?', 'Ile to 5 kilometrów w milach']) assert.notEqual(first(q)?.[0], 'zadania_matematyczne', q);
+  assert.deepEqual(first('Moje listy'), ['listy', { action: 'open' }]); assert.equal(first('Pokaż listę zakupów')[1].action, 'list');
+});

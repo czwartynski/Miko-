@@ -17,6 +17,16 @@ const CASES = [['Ile to 12 razy 12', /144/], ['Zapisz: klient z Krakowa', /Zapis
       console.log('ok', q);
     }
     await p.click('#btn-notes'); assert.equal(await p.locator('#notes button').count(), 2); assert.equal(await p.locator('#reminders p').count(), 1);
+    await p.click('#note-close');
+    await p.evaluate(() => { setTimeout(() => { throw new Error('próbna awaria https://x.pl/a?key=tajne sk-ant-abc123def'); }); console.warn(Object.assign(new Error('limit'), { status: 429 })); }); await p.waitForTimeout(100); errors.splice(0, errors.length, ...errors.filter(e => !/próbna awaria/.test(e)));
+    for (const q of ['Dodaj masło do listy zakupów', 'Moje listy']) { await p.fill('#text', q); await p.press('#text', 'Enter'); await p.waitForTimeout(150); }
+    await p.fill('#list-new', 'mleko, chleb'); await p.press('#list-new', 'Enter'); await p.click('.item input >> nth=0');
+    assert.deepEqual(await p.locator('.item span').allTextContents(), ['mleko', 'chleb', 'masło']); assert.equal(await p.locator('.ticked').count(), 1); console.log('ok lista zakupów');
+    if (process.env.SHOT2) await p.screenshot({ path: process.env.SHOT2 });
+    await p.click('#dlg-lists .close');
+    await p.click('#btn-settings'); await p.click('#btn-log'); const text = await p.textContent('#log-text');
+    assert.match(text, /próbna awaria/); assert.match(text, /\(429\) limit/); assert.doesNotMatch(text, /tajne|abc123/); console.log('ok dziennik błędów');
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
     assert.equal(await p.isVisible('#stage'), true, 'postać się nie narysowała'); assert.deepEqual(errors, []);
     console.log('Próba w przeglądarce przeszła.');
   } catch (e) { console.error('BŁĄD', e.message); process.exitCode = 1; }

@@ -72,6 +72,14 @@
   </div>
 </dialog>
 
+<dialog id="dlg-lists">
+  <form method="dialog"><h2>Moje listy</h2><button class="close">Zamknij</button></form>
+  <div class="row tabs"><button type="button" id="tab-zakupy" aria-pressed="true">Zakupy</button><button type="button" id="tab-zadania" aria-pressed="false">Zadania</button></div>
+  <form id="list-form"><label>Dopisz<input id="list-new" type="text" enterkeyhint="done" autocomplete="off"></label><div class="row"><button type="submit">Dodaj</button></div></form>
+  <div id="list-items"></div>
+  <button type="button" class="plain" id="list-clear" hidden>Usuń odhaczone</button>
+</dialog>
+
 <dialog id="dlg-topics">
   <form method="dialog"><h2>Moje tematy</h2><button class="close">Zamknij</button></form>
   <form id="topics-form"><label>Czego szukać?<input id="topics-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="np. fotowoltaika, Tarnów, żużel"></label>
@@ -113,7 +121,12 @@
     <p>W Google Cloud wpisz ten adres przekierowania: <code id="redirect"></code></p>
     <button type="button" class="plain" id="btn-google">Połącz Kalendarz Google</button>
   </fieldset>
+  <fieldset><legend>Pomoc</legend><button type="button" class="plain" id="btn-log">Dziennik błędów</button></fieldset>
 </dialog>
+
+<dialog id="dlg-log"><form method="dialog"><h2>Dziennik błędów</h2><button class="close">Zamknij</button></form>
+  <p>Zostaje tylko w tym urządzeniu. Nie zapisuję kluczy ani rozmów, ale przejrzyj go przed wysłaniem.</p>
+  <div class="row"><button type="button" id="log-copy">Kopiuj</button><button type="button" id="log-clear">Wyczyść</button></div><pre id="log-text" tabindex="0"></pre></dialog>
 
 <dialog id="dlg-alarm"><h2 id="alarm-text"></h2><button class="plain" id="alarm-note" hidden>Pokaż notatkę</button><button id="alarm-stop">Wyłącz</button></dialog>
 <script type="module" src="./src/main.js"></script>
