@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Miko, osobisty asystent</title>
+<meta name="claude:search" content="Głosowy osobisty asystent w postaci renderowanego w 3D, przyjaznego androida o imieniu Miko. Mówisz lub piszesz po polsku, a on odpowiada głosem, rusza ustami i gestykuluje. Sprawdza pogodę, kalendarz, wiadomości i kursy walut, liczy, ustawia budzik i minutnik. Ciemnomorskie tło z żółtym słońcem. Voice assistant, robot avatar, chatbot.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0d4f54">
+<meta name="description" content="Android, z którym porozmawiasz po polsku.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Miko">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body data-state="idle">
+<div class="sun" aria-hidden="true"></div>
+<video id="cam" playsinline muted aria-label="Podgląd z aparatu"></video>
+<button class="icon" id="btn-flip" aria-label="Zmień aparat"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4.5L20 8M20 4v4h-4M20 13a8 8 0 0 1-14 4.5L4 16M4 20v-4h4"/></svg></button>
+<canvas id="stage" role="img" aria-label="Android, Twój asystent"></canvas>
+
+<header>
+  <h1 id="name">Miko</h1>
+  <p id="status" role="status">Gotowy do rozmowy</p>
+  <nav>
+    <button class="icon" id="btn-mute" aria-pressed="false" aria-label="Wycisz głos"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+    <button class="icon" id="btn-agents" aria-label="Agenci AI"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 5.2a3.5 3.5 0 0 1 0 6.6M18.5 14a6.5 6.5 0 0 1 3 5.5"/></svg></button>
+    <button class="icon" id="btn-history" aria-label="Historia rozmowy"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button class="icon" id="btn-settings" aria-label="Ustawienia"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+  </nav>
+</header>
+
+<main>
+  <div id="captions" aria-live="polite">
+    <p id="you"></p>
+    <p id="reply">Cześć! Dotknij mikrofonu i zapytaj mnie o coś.</p>
+    <div id="links"></div>
+  </div>
+  <div id="chips"></div>
+  <form id="ask">
+    <input id="text" type="text" autocomplete="off" enterkeyhint="send" placeholder="Napisz do mnie" aria-label="Wiadomość">
+    <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+    <button type="button" id="btn-cam" aria-pressed="false" aria-label="Aparat"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+    <button type="submit" id="btn-send" aria-label="Wyślij"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+    <button type="button" id="btn-mic" aria-label="Mów"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+  </form>
+</main>
+
+<dialog id="dlg-history"><form method="dialog"><h2>Rozmowa</h2><button aria-label="Zamknij" class="close">Zamknij</button></form><div id="log"></div><button class="plain" id="btn-clear">Wyczyść historię</button></dialog>
+
+<dialog id="dlg-agents"><form method="dialog"><h2>Agenci AI</h2><button class="close">Zamknij</button></form><p id="agents-note">Agenci potrzebują modułu AI. Włączysz go w ustawieniach.</p><div id="agents"></div></dialog>
+
+<dialog id="dlg-settings">
+  <form method="dialog"><h2>Ustawienia</h2><button class="close">Gotowe</button></form>
+  <fieldset><legend>Asystent</legend>
+    <label>Imię asystenta<input id="agentName" maxlength="20"></label>
+    <label>Twoje imię<input id="userName" maxlength="30" autocomplete="given-name"></label>
+    <label>Twoje miasto (do pogody)<input id="city" maxlength="60" placeholder="np. Kraków"></label>
+  </fieldset>
+  <fieldset><legend>Głos</legend>
+    <label id="voice-row">Głos<select id="voice"></select></label>
+    <label>Tempo mowy<input id="rate" type="range" min="0.7" max="1.4" step="0.05"></label>
+    <label class="check"><input id="handsFree" type="checkbox">Po odpowiedzi słuchaj dalej</label>
+  </fieldset>
+  <fieldset><legend>Moduł AI</legend>
+    <label class="check"><input id="aiEnabled" type="checkbox">Swobodna rozmowa, agenci i aparat</label>
+    <p>Bez AI nadal działają: godzina, budzik, minutnik, kalkulator i notatki<span class="standalone">, a także pogoda, kursy walut, wiadomości i Wikipedia</span>.</p>
+    <div class="standalone">
+      <label>Dostawca AI<select id="provider"><option value="claude">Claude (Anthropic)</option><option value="gemini">Gemini (Google)</option></select></label>
+      <div data-provider="gemini"><label>Klucz Gemini z Google AI Studio<input id="geminiKey" type="password" autocomplete="off"></label><p id="gemini-state" role="status"></p><label>Model<select id="geminiModel"></select></label></div>
+      <div data-provider="claude"><label>Klucz API Anthropic<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <label>Model<select id="model"><option value="claude-opus-5-6">Opus 5.6, najmądrzejszy</option><option value="claude-sonnet-5-6">Sonnet 5.6, tańszy</option><option value="claude-haiku-5-5">Haiku 5.5, najtańszy</option></select></label></div>
+      <p>Klucz zostaje tylko w tym urządzeniu. Pytania i zdjęcia trafiają do wybranego dostawcy, a koszty obciążają Twoje konto u niego.</p>
+    </div>
+  </fieldset>
+  <fieldset id="google"><legend>Kalendarz Google</legend>
+    <p id="google-state"></p>
+    <label>Identyfikator klienta Google<input id="googleClientId" autocomplete="off" placeholder="...apps.googleusercontent.com"></label>
+    <p>W Google Cloud wpisz ten adres przekierowania: <code id="redirect"></code></p>
+    <button type="button" class="plain" id="btn-google">Połącz Kalendarz Google</button>
+  </fieldset>
+</dialog>
+
+<dialog id="dlg-alarm"><h2 id="alarm-text"></h2><button id="alarm-stop">Wyłącz</button></dialog>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

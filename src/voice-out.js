@@ -1,0 +1,100 @@
+// Głos. Kolejka zdań: agent zaczyna mówić, zanim cała odpowiedź będzie gotowa.
+import { settings } from './settings.js';
+
+export const polishVoices = () => (globalThis.speechSynthesis?.getVoices() ?? []).filter(v => /^pl/i.test(v.lang));
+
+function pickVoice() {
+  const list = polishVoices();
+  return list.find(v => v.voiceURI === settings.voice)
+    ?? list.find(v => /natural|enhanced|premium|google/i.test(v.name)) ?? list[0] ?? null;
+}
+
+export function createSpeaker({ lipsync, onStart, onIdle }) {
+  let claude = null, native = null, queue = [], busy = false, open = false, gen = 0, muted = false;
+
+  const browserSay = text => new Promise(done => {
+    const synth = globalThis.speechSynthesis;
+    if (!synth) return done(false);
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'pl-PL'; u.rate = settings.rate;
+    const v = pickVoice(); if (v) u.voice = v;
+    let started = false;
+    // Gdy system nie ma głosu, zdarzenia mogą nigdy nie nadejść.
+    let guard = setTimeout(() => finish(false), 4000);
+    const finish = ok => { clearTimeout(guard); lipsync.stop(ok); done(ok); };
+    u.onstart = () => {
+      started = true; clearTimeout(guard);
+      guard = setTimeout(() => finish(false), 6000 + text.length * 160);
+      lipsync.start(text);
+    };
+    u.onboundary = e => lipsync.sync(e.charIndex);
+    u.onend = () => finish(started); u.onerror = () => finish(false);
+    synth.speak(u); synth.resume();
+  });
+
+  const claudeSay = async text => {
+    const off = claude.onState(e => { if (e.state === 'speaking') lipsync.start(text); });
+    try { await claude.speak(text.slice(0, 2000), { language: 'pl', rate: Math.min(1.5, Math.max(0.7, settings.rate)) }); lipsync.stop(true); return true; }
+    catch (e) { lipsync.stop(); if (e?.code === 'not_granted') claude = null; return false; }
+    finally { typeof off === 'function' && off(); }
+  };
+
+  const nativeSay = async text => {
+    const a = await native.addListener('speakStart', () => lipsync.start(text));
+    const b = await native.addListener('speakRange', e => lipsync.sync(e.start));
+    try { await native.speak({ text, rate: settings.rate, lang: 'pl-PL' }); lipsync.stop(true); return true; }
+    catch { lipsync.stop(); return false; }
+    finally { a.remove(); b.remove(); }
+  };
+
+  async function pump() {
+    if (busy) return;
+    busy = true; const mine = gen;
+    while (queue.length && mine === gen) {
+      const text = queue.shift();
+      onStart();
+      if (muted) continue;
+      const ok = await (claude ? claudeSay(text) : native ? nativeSay(text) : browserSay(text));
+      if (!ok && mine === gen) await new Promise(r => setTimeout(r, 250));
+    }
+    if (mine !== gen) return;
+    busy = false;
+    if (!open) onIdle();
+  }
+
+  return {
+    useClaude(t) { claude = t; },
+    useNative(n) { native = n; },
+    set muted(v) { muted = v; if (v) this.stop(); }, get muted() { return muted; },
+    // iPhone pozwala mówić dopiero po dotknięciu ekranu.
+    unlock() {
+      if (this.unlocked || !globalThis.speechSynthesis) return;
+      this.unlocked = true;
+      const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
+    },
+    begin() { this.stop(); open = true; },
+    push(text) { const t = text.trim(); if (/[\p{L}\d]/u.test(t)) { queue.push(t); pump(); } },
+    end() { open = false; if (!busy && !queue.length) onIdle(); },
+    stop() { gen++; queue = []; busy = false; open = false; globalThis.speechSynthesis?.cancel(); claude?.stop()?.catch?.(() => {}); native?.stopSpeaking(); lipsync.stop(); },
+  };
+}
+
+// Dzieli napływający tekst na zdania. Zwraca { push(delta), flush() }.
+export function sentenceSplitter(emit) {
+  let buf = '';
+  const ABBR = /(?:^|\s)(?:np|m\.in|tzn|tzw|ok|godz|ul|dr|prof|św|nr|itp|itd|\d+)\.$/i;
+  return {
+    push(delta) {
+      buf += delta;
+      const re = /[.!?…]+["”)]*\s+|\n+/g;
+      let m, from = 0;
+      while ((m = re.exec(buf))) {
+        const end = m.index + m[0].length, s = buf.slice(from, end).trim();
+        if (s.length < 12 || ABBR.test(s)) continue;
+        emit(s); from = end;
+      }
+      buf = buf.slice(from);
+    },
+    flush() { if (buf.trim()) emit(buf.trim()); buf = ''; },
+  };
+}

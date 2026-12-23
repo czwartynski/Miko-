@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.localStorage = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; }, removeItem(k) { delete this.d[k]; } };
+const { findSkills } = await import('../src/skills/index.js');
+const { calc } = await import('../src/skills/calculator.js');
+const { cityCandidates } = await import('../src/skills/weather.js');
+const { parseTime, alarmDate } = await import('../src/skills/alarm.js');
+const { visemes } = await import('../src/lipsync.js');
+const { sentenceSplitter } = await import('../src/voice-out.js');
+const { calendarArgs } = await import('../src/claude-host.js');
+const { pickAgent } = await import('../src/agents.js');
+const first = t => { const m = findSkills(t)[0]; return m && [m.skill.name, m.input]; };
+
+test('polecenia trafiają do właściwej umiejętności', () => {
+  const cases = {
+    'Która jest godzina?': 'data_i_godzina', 'która godzina w Tokio': 'data_i_godzina', 'Jaki dziś dzień?': 'data_i_godzina', 'Ile dni do świąt?': 'data_i_godzina',
+    'Jaka jest dziś pogoda?': 'pogoda', 'Czy jutro będzie padać w Krakowie?': 'pogoda', 'Czy potrzebuję parasola?': 'pogoda',
+    'Co mam dziś w kalendarzu?': 'kalendarz_google', 'Jakie mam spotkania jutro?': 'kalendarz_google', 'Co mam w piątek?': 'kalendarz_google',
+    'Ile kosztuje euro?': 'kurs_waluty', 'Kurs dolara': 'kurs_waluty', 'ile to 100 euro': 'kurs_waluty',
+    'Ile to jest 12 razy 7?': 'kalkulator', 'policz 15% z 240': 'kalkulator', '2+2': 'kalkulator',
+    'Obudź mnie o 7': 'budzik', 'ustaw budzik na 6:30': 'budzik', 'Ustaw minutnik na 5 minut': 'minutnik', 'przypomnij mi za 10 minut o praniu': 'minutnik',
+    'Zapisz, że trzeba kupić mleko': 'notatki', 'Przeczytaj moje notatki': 'notatki',
+    'Co nowego na świecie?': 'wiadomosci', 'Pokaż wiadomości': 'wiadomosci', 'Kto to był Mikołaj Kopernik?': 'wikipedia', 'Cześć!': 'rozmowa', 'Opowiedz dowcip': 'rozmowa',
+  };
+  for (const [q, name] of Object.entries(cases)) assert.equal(first(q)?.[0], name, q);
+});
+test('zwykła rozmowa nie jest przechwytywana', () => {
+  for (const q of ['Doradź mi prezent dla mamy', 'Napisz wiersz o morzu', 'Dlaczego niebo jest niebieskie?', 'która godzina w Nairobi', 'Zaproponuj obiad na 4 osoby']) assert.equal(first(q), undefined, q);
+});
+test('szczegóły poleceń', () => {
+  assert.deepEqual(first('Czy jutro będzie padać w Krakowie?')[1], { city: 'Krakowie', day_offset: 1 });
+  assert.equal(first('Jaka pogoda w Gdańsku jutro?')[1].city, 'Gdańsku');
+  assert.equal(first('Jaka pogoda w piątek?')[1].city, undefined);
+  assert.equal(first('Jaka pogoda będzie w weekend w Zakopanem?')[1].city, 'Zakopanem');
+  assert.equal(first('ile to 100 euro')[1].amount, 100);
+  assert.equal(first('Ile to 1 500,50 euro')[1].amount, 1500.5);
+  assert.equal(first('Ustaw minutnik na 5 minut')[1].seconds, 300);
+  assert.equal(first('odlicz pół godziny')[1].seconds, 1800);
+  assert.equal(first('przypomnij mi za 10 minut o praniu')[1].label, 'praniu');
+  assert.equal(first('Zapisz, że trzeba kupić mleko')[1].text, 'trzeba kupić mleko');
+});
+test('odmiana miast', () => {
+  for (const [loc, nom] of Object.entries({ Krakowie: 'Kraków', Warszawie: 'Warszawa', Gdańsku: 'Gdańsk', Poznaniu: 'Poznań', Wrocławiu: 'Wrocław', Rzeszowie: 'Rzeszów', Lublinie: 'Lublin', Toruniu: 'Toruń', Szczecinie: 'Szczecin', Bydgoszczy: 'Bydgoszcz', Katowicach: 'Katowice', Olsztynie: 'Olsztyn', Opolu: 'Opole', Radomiu: 'Radom', Łodzi: 'Łódź', Częstochowie: 'Częstochowa', Sosnowcu: 'Sosnowiec', Kaliszu: 'Kalisz', Tarnowie: 'Tarnów' }))
+    assert.ok(cityCandidates(loc).includes(nom), `${loc}: ${cityCandidates(loc)}`);
+});
+test('kalkulator', () => {
+  assert.equal(calc('2+2*3'), 8); assert.equal(calc('(1+2)*-3'), -9); assert.equal(calc('15/100*240'), 36); assert.equal(calc('2^3^2'), 512); assert.equal(calc('1,5*2'), 3); assert.equal(calc('10-2-3'), 5);
+  assert.throws(() => calc('2+')); assert.throws(() => calc('alert(1)')); assert.throws(() => calc('(2'));
+  assert.equal(calc(first('policz 15% z 240')[1].expression), 36);
+  assert.equal(calc(first('Ile to jest 12 razy 7?')[1].expression), 84);
+});
+test('godziny budzika', () => {
+  const t = (s, h, m) => assert.deepEqual(parseTime(s), { hour: h, minute: m }, s);
+  t('obudź mnie o 7', 7, 0); t('ustaw budzik na 6:30', 6, 30); t('obudź mnie o siódmej', 7, 0); t('obudź mnie o siódmej trzydzieści', 7, 30);
+  t('budzik na wpół do ósmej', 7, 30); t('budzik na ósmą wieczorem', 20, 0); t('budzik na 8 wieczorem', 20, 0); t('budzik na dwudziestą pierwszą', 21, 0); t('obudź mnie jutro o 7:15', 7, 15);
+  assert.equal(parseTime('ustaw budzik'), null); assert.equal(parseTime('budzik na 27'), null);
+  const now = new Date(2026, 0, 31, 22, 0);
+  assert.equal(alarmDate({ hour: 7, minute: 0 }, now).getTime(), new Date(2026, 1, 1, 7, 0).getTime());
+  assert.equal(alarmDate({ hour: 23, minute: 0, tomorrow: true }, now).getTime(), new Date(2026, 1, 1, 23, 0).getTime());
+});
+test('ruch ust i dzielenie na zdania', () => {
+  assert.equal(visemes('sz').length, 1); assert.equal(visemes('mama')[0].shape[0], 0);
+  const out = [], s = sentenceSplitter(x => out.push(x));
+  for (const d of 'Dziś jest ładnie i ciepło. Weź np. lekką kurtkę! Miłego'.match(/.{1,5}/g)) s.push(d); s.flush();
+  assert.deepEqual(out, ['Dziś jest ładnie i ciepło.', 'Weź np. lekką kurtkę!', 'Miłego']);
+});
+test('argumenty kalendarza ze schematu', () => {
+  const a = new Date(0), b = new Date(1e6);
+  assert.deepEqual(calendarArgs({ properties: { timeMin: {}, timeMax: {}, q: {} } }, a, b), { timeMin: a.toISOString(), timeMax: b.toISOString() });
+  assert.deepEqual(calendarArgs({ properties: { startTime: {}, endTime: {}, calendarId: {} }, required: ['calendarId'] }, a, b), { startTime: a.toISOString(), endTime: b.toISOString(), calendarId: 'primary' });
+});
+test('nowe umiejętności', () => {
+  assert.deepEqual(first('Dodaj mleko, chleb i masło do listy zakupów'), ['listy', { list: 'zakupy', action: 'add', items: ['mleko', 'chleb', 'masło'] }]);
+  assert.deepEqual(first('Dopisz do zadań zadzwonić do mamy')[1], { list: 'zadania', action: 'add', items: ['zadzwonić do mamy'] });
+  assert.equal(first('Pokaż listę zakupów')[1].action, 'list');
+  assert.equal(first('Jakie mam zadania?')[1].action, 'list');
+  assert.deepEqual(first('Odhacz mleko z listy zakupów')[1], { list: 'zakupy', action: 'done', items: ['mleko'] });
+  assert.equal(first('Co mnie dziś czeka?')[0], 'skrot_dnia');
+  assert.deepEqual(first('Nawiguj do Zakopanego')[1], { app: 'mapy', query: 'Zakopanego' });
+  assert.deepEqual(first('Włącz jazz na youtube')[1], { app: 'youtube', query: 'jazz' });
+  assert.equal(first('ile to 5 mil w kilometrach')[0], 'jednostki');
+  assert.equal(first('ile to 100 euro')[0], 'kurs_waluty');
+});
+test('listy i jednostki liczą poprawnie', async () => {
+  const run = async t => { const m = findSkills(t)[0]; return (await m.skill.run(m.input, {})).say; };
+  await run('Dodaj mleko i chleb do listy zakupów');
+  assert.match(await run('Pokaż listę zakupów'), /2 pozycje: mleko, chleb/);
+  assert.match(await run('Odhacz mleko z listy zakupów'), /Zostało 1/);
+  assert.equal(await run('ile to 5 mil w kilometrach'), 'To 8,05 km.');
+  assert.equal(await run('100 fahrenheita na celsjusza'), 'To 37,78 stopni Celsjusza.');
+});
+test('dobór agenta', () => {
+  const cases = { 'Zaplanuj mi jutrzejszy dzień': 'plan', 'Porównaj pompę ciepła i piec gazowy': 'badacz', 'Napisz życzenia świąteczne dla sąsiadów': 'pisarz', 'Wytłumacz mi, jak działa kredyt': 'nauczyciel', 'Dlaczego niebo jest niebieskie?': 'nauczyciel', 'Co ugotować z kurczaka i ryżu?': 'kucharz', 'Zapytaj badacza o nowe telefony': 'badacz', 'Co robić w deszczowy wieczór?': 'rozmowa' };
+  for (const [q, id] of Object.entries(cases)) assert.equal(pickAgent(q).id, id, q);
+  pickAgent('Napisz życzenia dla babci'); assert.equal(pickAgent('Krócej i weselej').id, 'pisarz');
+  assert.equal(pickAgent('Napisz wiersz', 'kucharz').id, 'kucharz');
+});
+test('wiadomości lokalne i prasówka', () => {
+  assert.equal(first('Wiadomości z Krakowa')[1].city, 'Krakowa');
+  assert.equal(first('Lokalne wiadomości')[1].local, true);
+  assert.equal(first('Wiadomości ze Świata')[1].city, undefined);
+  assert.equal(first('Zrób mi prasówkę')[1].press, true);
+  assert.equal(pickAgent('Zrób mi prasówkę').id, 'prasa');
+});
+test('schematy dla Gemini', async () => {
+  const { declaration } = await import('../src/gemini.js'); const { skills } = await import('../src/skills/index.js');
+  for (const s of skills.filter(x => !x.local)) { const d = declaration(s); assert.ok(!JSON.stringify(d).includes('additionalProperties')); if (d.parameters) assert.ok(Object.keys(d.parameters.properties).length); }
+});

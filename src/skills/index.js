@@ -1,0 +1,22 @@
+// Rejestr umiejętności. Nowa umiejętność = nowy plik + jeden wpis tutaj:
+//   name, description, inputSchema  -> tak widzi ją Claude (narzędzie)
+//   match(text) -> dane wejściowe albo null (szybka ścieżka, działa bez AI)
+//   run(input, ctx) -> { say, data?, links?, gesture? }
+import time from './time.js';
+import weather from './weather.js';
+import calendar from './calendar.js';
+import calculator from './calculator.js';
+import currency from './currency.js';
+import alarm from './alarm.js';
+import news from './news.js';
+import timer from './timer.js';
+import notes from './notes.js';
+import wiki from './wiki.js';
+import lists from './lists.js';
+import units from './units.js';
+import open from './open.js';
+import briefing from './briefing.js';
+import smalltalk from './smalltalk.js';
+
+export const skills = [briefing, time, weather, calendar, calculator, currency, alarm, timer, lists, notes, units, open, news, wiki, smalltalk];
+export const findSkills = text => skills.map(skill => ({ skill, input: skill.match(text) })).filter(m => m.input);

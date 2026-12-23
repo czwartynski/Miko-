@@ -1,0 +1,267 @@
+import { createAndroid } from './android.js';
+import { createLipsync } from './lipsync.js';
+import { createHearing } from './voice-in.js';
+import { createSpeaker, polishVoices, sentenceSplitter } from './voice-out.js';
+import { settings, saveSettings } from './settings.js';
+import { findSkills } from './skills/index.js';
+import { watchAlarms } from './skills/alarm.js';
+import { aiAvailable, askAI, clearHistory, explainError, getHistory, remember, useClaudeSample } from './brain.js';
+import { agents, byId, pickAgent } from './agents.js';
+import { connectHost, hostCalendar, isClaudeHost } from './claude-host.js';
+import { connectGoogle, disconnectGoogle, finishGoogleLogin, googleReady, redirectUri } from './google.js';
+import { createCamera, fileToJpeg } from './camera.js';
+import { listModels } from './gemini.js';
+import { isNative, Assistant } from './native.js';
+
+const $ = id => document.getElementById(id);
+const STATUS = { idle: 'Gotowy do rozmowy', listening: 'Słucham', thinking: 'Myślę', speaking: 'Mówię', error: 'Mam kłopot' };
+let state = 'idle', android = null, abort = null, viaVoice = false, turn = 0;
+
+try { android = createAndroid($('stage')); }
+catch (e) { console.error(e); $('stage').hidden = true; } // telefon bez WebGL: zostaje rozmowa
+
+function setState(s) {
+  state = s; document.body.dataset.state = s;
+  $('status').textContent = STATUS[s];
+  $('btn-mic').setAttribute('aria-label', s === 'idle' || s === 'error' ? 'Mów' : 'Przerwij');
+  android?.setState(s);
+}
+const plain = s => s.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+
+function show(you, reply, links = []) {
+  if (you !== null) $('you').textContent = you;
+  $('reply').textContent = plain(reply);
+  $('links').replaceChildren(...links.filter(l => /^https?:\/\//.test(l.url)).map(l => {
+    const a = Object.assign(document.createElement('a'), { href: l.url, target: '_blank', rel: 'noopener', textContent: l.title || l.url });
+    return a;
+  }));
+}
+
+// ---- głos i słuch
+const lipsync = createLipsync((o, w) => android?.setMouth(o, w));
+const speaker = createSpeaker({
+  lipsync,
+  onStart: () => { if (state !== 'speaking') setState('speaking'); },
+  onIdle: () => { if (state === 'listening') return; setState('idle'); if (settings.handsFree && viaVoice && !document.hidden) listen(); },
+});
+const hearing = createHearing({
+  onPartial: t => { $('you').textContent = t; },
+  onDone: t => { if (t) ask(t); else { viaVoice = false; setState('idle'); show('', 'Nic nie usłyszałem. Dotknij mikrofonu, gdy zechcesz porozmawiać.'); } },
+  onError: why => {
+    viaVoice = false; setState('idle');
+    show('', { denied: 'Nie mam dostępu do mikrofonu. Zezwól na niego w ustawieniach albo napisz do mnie.', network: 'Rozpoznawanie mowy potrzebuje internetu.', nomic: 'Nie widzę mikrofonu. Napisz do mnie.' }[why]);
+  },
+});
+if (isNative) { hearing.useNative(Assistant); speaker.useNative(Assistant); }
+
+function listen() {
+  speaker.stop();
+  if (hearing.start()) { viaVoice = true; setState('listening'); android?.gesture(null); show('', 'Słucham…'); return; }
+  $('text').focus();
+  show(null, 'Tu nie mam dostępu do mikrofonu. Użyj mikrofonu na klawiaturze telefonu albo napisz.');
+}
+function interrupt() {
+  turn++; abort?.abort(); abort = null; viaVoice = false; hearing.abort(); speaker.stop(); setState('idle');
+}
+
+// ---- rozmowa
+function answer(you, r) {
+  show(you, r.say, r.links);
+  if (r.gesture) android?.gesture(r.gesture);
+  speaker.begin();
+  const split = sentenceSplitter(s => speaker.push(plain(s)));
+  split.push(r.say); split.flush(); speaker.end();
+}
+let wake = null;
+const ctx = {
+  announce: text => ring(text),
+  async keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { /* nieobsługiwane */ } },
+};
+
+async function ask(text, photo = null) {
+  text = text.trim(); if (!text) return;
+  if (/^(włącz|otwórz|uruchom|pokaż) (aparat|kamerę)|^co widzisz\??$/i.test(text) && !camera.on && !photo) return openCamera();
+  if (/^(wyłącz|zamknij) (aparat|kamerę)/i.test(text)) { closeCamera(); return answer(text, { say: 'Aparat wyłączony.' }); }
+  abort?.abort(); hearing.abort(); speaker.stop();
+  const mine = ++turn, ctl = abort = new AbortController();
+  setState('thinking'); show(text, '');
+  const ai = aiAvailable();
+  try {
+    const image = photo ?? await camera.capture();
+    if (image) {
+      if (!ai) throw new Error('Do analizy obrazu potrzebuję włączonego modułu AI. Ustawisz go w ustawieniach.');
+      return await converse(text, mine, ctl, undefined, image);
+    }
+    const found = findSkills(text).filter(m => !(ai && m.skill.local));
+    const { skill, input } = found[0] ?? {};
+    const short = text.split(/\s+/).length <= 10;
+    // Kalendarz na claude.ai idzie przez konektor, a odpowiedź układa Claude.
+    if (isClaudeHost && skill?.name === 'kalendarz_google' && !input.write) {
+      if (!ai) throw new Error('Do kalendarza potrzebuję tu włączonego modułu AI.');
+      return await converse(text, mine, ctl, await hostCalendar(input));
+    }
+    const blocked = isClaudeHost && skill?.online && !input.write; // na claude.ai strona nie sięga do sieci
+    const better = ai && skill?.viaAI; // AI znajdzie to lepiej
+    if (skill && !blocked && !better && (!ai || (found.length === 1 && short))) {
+      const r = await skill.run(input, ctx);
+      if (mine !== turn) return;
+      remember(text, r.say); return answer(text, r);
+    }
+    if (ai) return await converse(text, mine, ctl);
+    answer(text, { say: blocked ? 'Do tego potrzebuję tu włączonego modułu AI.' : `Tego bez modułu AI nie wiem. ${isClaudeHost ? 'Włącz go' : 'Możesz go włączyć'} w ustawieniach, a na razie zapytaj o pogodę, godzinę albo kurs euro.` });
+  } catch (e) {
+    if (mine !== turn || e?.name === 'AbortError' || e?.name === 'APIUserAbortError') return;
+    console.warn(e);
+    const say = explainError(e);
+    answer(text, { say }); viaVoice = false;
+  }
+}
+async function converse(text, mine, ctl, extra, image) {
+  let whole = '';
+  const agent = pickAgent(text, settings.agent);
+  android?.setGlow(agent.color); $('status').textContent = agent.id === 'rozmowa' ? 'Myślę' : `Myśli ${agent.name}`;
+  speaker.begin();
+  const split = sentenceSplitter(s => speaker.push(plain(s)));
+  const r = await askAI(text, { signal: ctl.signal, ctx, extra, image, agent, hostCalendar, onText: d => {
+    if (mine !== turn) return;
+    whole += d; $('reply').textContent = plain(whole); $('captions').scrollTop = 1e6; split.push(d);
+  } });
+  if (mine !== turn) return;
+  split.flush(); speaker.end();
+  show(text, r.text, r.links); if (agent.copy) offerCopy(plain(r.text)); remember(text, plain(r.text));
+}
+
+// ---- aparat
+const camera = createCamera($('cam'));
+const VIEW_CHIPS = ['Co widzisz?', 'Przeczytaj tekst', 'Przetłumacz to na polski', 'Co to za roślina?', 'Co z tego ugotować?'];
+async function openCamera() {
+  try { await camera.start(); }
+  catch (e) { console.warn(e); $('photo').click(); if (state === 'thinking') setState('idle'); show('', 'Podgląd na żywo jest tu niedostępny. Zrób albo wybierz zdjęcie.'); return; }
+  document.body.classList.add('cam'); $('btn-cam').setAttribute('aria-pressed', 'true'); chips(VIEW_CHIPS);
+  answer('', { say: aiAvailable() ? 'Widzę. O co chcesz zapytać?' : 'Podgląd działa, ale do analizy obrazu włącz moduł AI w ustawieniach.' });
+}
+function closeCamera() { camera.stop(); document.body.classList.remove('cam'); $('btn-cam').setAttribute('aria-pressed', 'false'); chips(CHIPS); }
+
+function offerCopy(text) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Kopiuj tekst' });
+  b.onclick = () => navigator.clipboard.writeText(text).then(() => { b.textContent = 'Skopiowane'; }, () => { b.textContent = 'Nie udało się skopiować'; });
+  $('links').append(b);
+}
+// ---- agenci
+function showAgents() {
+  const auto = { id: '', name: 'Automatycznie', about: 'Miko sam dobiera specjalistę do pytania.', color: '#0d4f54' };
+  $('agents').replaceChildren(...[auto, ...agents].map(a => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', settings.agent === a.id);
+    const dot = document.createElement('i'); dot.style.background = a.color;
+    const t = Object.assign(document.createElement('b'), { textContent: a.name }), d = Object.assign(document.createElement('span'), { textContent: a.example ? `${a.about} „${a.example}”` : a.about });
+    b.append(dot, t, d);
+    b.onclick = () => { saveSettings({ agent: a.id }); applyAgent(); $('dlg-agents').close(); };
+    return b;
+  }));
+  $('agents-note').hidden = aiAvailable();
+  $('dlg-agents').showModal();
+}
+function applyAgent() { const a = byId(settings.agent); android?.setGlow(a?.color ?? null); STATUS.idle = a ? `Gotowy: ${a.name}` : 'Gotowy do rozmowy'; if (state === 'idle') $('status').textContent = STATUS.idle; }
+
+// ---- budzik w aplikacji
+let bell = 0, audio = null;
+function ring(text) {
+  interrupt(); $('alarm-text').textContent = text; if (!$('dlg-alarm').open) $('dlg-alarm').showModal();
+  android?.gesture('wave');
+  const beep = () => {
+    if (!audio) return;
+    [880, 1175, 1568].forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + i * 0.16;
+      o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.35, at + 0.02); g.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
+      o.connect(g).connect(audio.destination); o.start(at); o.stop(at + 0.32);
+    });
+    navigator.vibrate?.([200, 100, 200]);
+  };
+  clearInterval(bell); beep(); bell = setInterval(beep, 1200);
+}
+$('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
+$('alarm-stop').onclick = () => $('dlg-alarm').close();
+watchAlarms(ring);
+
+// ---- ekran
+$('btn-mic').onclick = () => {
+  if (state === 'listening') hearing.stop();
+  else if (state === 'thinking') interrupt();
+  else listen(); // także w trakcie mówienia: wejście w słowo
+};
+$('ask').onsubmit = e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; viaVoice = false; if (matchMedia('(pointer: coarse)').matches) $('text').blur(); ask(t); };
+$('btn-mute').onclick = () => { speaker.muted = !speaker.muted; $('btn-mute').setAttribute('aria-pressed', speaker.muted); if (state === 'speaking') setState('idle'); };
+$('btn-history').onclick = () => {
+  const items = getHistory().map(m => Object.assign(document.createElement('p'), { className: m.role[0], textContent: m.content }));
+  $('log').replaceChildren(...(items.length ? items : [Object.assign(document.createElement('p'), { textContent: 'Jeszcze nie rozmawialiśmy.' })]));
+  $('dlg-history').showModal(); $('dlg-history').scrollTop = 1e6;
+};
+$('btn-agents').onclick = showAgents;
+$('btn-clear').onclick = () => { clearHistory(); $('dlg-history').close(); };
+$('stage').onclick = () => android?.gesture(['wave', 'happy', 'nod'][Math.floor(Math.random() * 3)]);
+addEventListener('pointerdown', () => {
+  if (!isClaudeHost && !isNative) speaker.unlock();
+  audio ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); audio.resume?.().catch(() => {});
+}, { capture: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (camera.on) closeCamera(); hearing.abort(); if (state === 'listening') setState('idle'); } });
+
+const CHIPS = ['Co mnie dziś czeka?', 'Jaka jest dziś pogoda?', 'Co mam dziś w kalendarzu?', 'Co nowego na świecie?', 'Ile kosztuje euro?', 'Pokaż listę zakupów', 'Ustaw minutnik na 5 minut', 'Zrób mi prasówkę', 'Która godzina w Tokio?'];
+const chips = list => $('chips').replaceChildren(...list.map(t =>
+  Object.assign(document.createElement('button'), { type: 'button', textContent: t, onclick: () => { viaVoice = false; ask(t); } })));
+chips(CHIPS);
+$('btn-cam').onclick = () => { if (camera.on) closeCamera(); else openCamera(); };
+$('btn-flip').onclick = () => camera.flip().catch(() => closeCamera());
+$('photo').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const blob = await fileToJpeg(f); viaVoice = false; ask($('text').value || 'Co widzisz na tym zdjęciu?', blob); $('text').value = ''; } catch { show('', 'Nie umiem otworzyć tego zdjęcia.'); }
+};
+
+// ---- ustawienia
+const FIELDS = ['agentName', 'userName', 'city', 'voice', 'rate', 'handsFree', 'aiEnabled', 'provider', 'apiKey', 'model', 'geminiKey', 'geminiModel', 'googleClientId'];
+function applyName() { $('name').textContent = settings.agentName; }
+function showProvider() { for (const b of document.querySelectorAll('[data-provider]')) b.hidden = b.dataset.provider !== settings.provider; }
+async function loadGeminiModels() {
+  const sel = $('geminiModel'), known = [{ id: settings.geminiModel, name: settings.geminiModel }];
+  const fill = list => { sel.replaceChildren(...list.map(m => new Option(m.name, m.id))); sel.value = settings.geminiModel; };
+  fill(known); $('gemini-state').textContent = '';
+  if (!settings.geminiKey) return;
+  try {
+    const list = await listModels(settings.geminiKey);
+    fill(list.some(m => m.id === settings.geminiModel) ? list : [...known, ...list]);
+    $('gemini-state').textContent = 'Klucz działa.';
+  } catch (e) { $('gemini-state').textContent = explainError(e); }
+}
+$('btn-settings').onclick = () => {
+  showProvider(); loadGeminiModels();
+  const voices = polishVoices();
+  $('voice').replaceChildren(new Option(voices.length ? 'Automatyczny' : 'Brak polskiego głosu w systemie', ''), ...voices.map(v => new Option(v.name, v.voiceURI)));
+  $('voice-row').hidden = isClaudeHost || isNative;
+  document.querySelectorAll('.standalone').forEach(e => { e.hidden = isClaudeHost; });
+  $('google').hidden = isClaudeHost || isNative;
+  for (const f of FIELDS) { const el = $(f); if (el.type === 'checkbox') el.checked = settings[f]; else el.value = settings[f]; }
+  $('redirect').textContent = redirectUri();
+  $('google-state').textContent = googleReady() ? 'Połączony, tylko do odczytu.' : 'Niepołączony. Potrzebny jest darmowy identyfikator z Google Cloud, instrukcja jest w pliku README.';
+  $('btn-google').textContent = googleReady() ? 'Rozłącz' : 'Połącz Kalendarz Google';
+  $('dlg-settings').showModal();
+};
+for (const f of FIELDS) $(f).addEventListener('change', e => {
+  const el = e.target, v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value.trim();
+  saveSettings({ [f]: f === 'agentName' && !v ? 'Miko' : v }); applyName(); showProvider(); if (f === 'geminiKey') loadGeminiModels();
+});
+$('btn-google').onclick = () => {
+  if (googleReady()) { disconnectGoogle(); $('dlg-settings').close(); return; }
+  if (settings.googleClientId) connectGoogle(); else $('googleClientId').focus();
+};
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlg-alarm') d.close(); });
+
+// ---- start
+applyName(); setState('idle'); applyAgent();
+setTimeout(() => android?.gesture('wave'), 500);
+if (isClaudeHost) {
+  hearing.disableBrowser();
+  connectHost({ sample: useClaudeSample, dictation: d => hearing.useClaude(d), tts: t => speaker.useClaude(t) });
+} else {
+  const g = finishGoogleLogin();
+  if (g) show('', g === 'ok' ? 'Kalendarz Google połączony. Zapytaj, co masz dziś w planach.' : 'Nie udało się połączyć Kalendarza Google.');
+  if (!isNative && 'serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('./sw.js').catch(console.warn);
+}

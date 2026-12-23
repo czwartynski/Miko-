@@ -1,0 +1,10 @@
+{
+  "name": "Miko, osobisty asystent", "short_name": "Miko", "lang": "pl", "id": "./", "start_url": "./", "scope": "./",
+  "display": "standalone", "orientation": "any", "background_color": "#0d4f54", "theme_color": "#0d4f54",
+  "description": "Android, z którym porozmawiasz po polsku.",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
