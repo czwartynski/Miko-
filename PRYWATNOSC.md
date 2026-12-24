@@ -1,0 +1,30 @@
+# Polityka prywatności aplikacji Miko
+
+Miko to osobisty asystent działający na urządzeniu użytkownika. Autor nie prowadzi serwera i nie otrzymuje danych użytkowników. W aplikacji nie ma reklam ani śledzenia.
+
+## Co zostaje w urządzeniu
+Notatki, listy, przypomnienia, rozmowy, nagrania, ustawienia i klucze do usług.
+
+## Konto Google (opcjonalne)
+- Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia i śledzone tematy. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
+- Miko używa zakresu `drive.file`, więc widzi tylko pliki, które sam utworzył. Adres e-mail pokazuje w ustawieniach, żeby było wiadomo, które konto jest połączone.
+- W wersji przeglądarkowej można osobno połączyć Kalendarz Google, tylko do odczytu.
+- Dane z konta Google nie są sprzedawane ani używane do reklam lub trenowania modeli przez autora.
+- Dostęp można cofnąć na https://myaccount.google.com/connections, a plik usunąć z Dysku.
+
+## Usługi, z których korzysta użytkownik
+Gdy użytkownik zada pytanie lub włączy daną funkcję, potrzebne do tego dane trafiają bezpośrednio do wybranej usługi:
+- moduł AI: Claude (Anthropic) lub Gemini (Google), z własnym kluczem użytkownika; treść pytania, ostatnia część rozmowy, a na żądanie zdjęcie, nagranie, tekst do tłumaczenia lub wynik użytej umiejętności, np. wydarzenia z kalendarza albo pozycje list
+- rozpoznawanie mowy: usługa systemu lub przeglądarki, a na komputerze Gemini
+- pogoda, kursy walut, encyklopedia i wiadomości: nazwa miejscowości lub szukane hasło
+- VirusTotal: odcisk pliku, a cały plik dopiero po potwierdzeniu
+
+Te usługi mają własne zasady prywatności.
+
+## Usuwanie danych
+Odinstalowanie aplikacji lub wyczyszczenie jej danych usuwa wszystko z urządzenia.
+
+## Kontakt
+Zgłoszenia: https://github.com/czwartynski/Miko-/issues
+
+Ostatnia zmiana: 24 grudnia 2026
