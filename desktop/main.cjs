@@ -43,7 +43,7 @@ function create(hidden = false) {
     if (quitting || crashes++ > 2) return;
     win.webContents.once('did-finish-load', () => tell('problem', `Okno zamknęło się awaryjnie: ${d.reason}`)); win.reload();
   });
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?:\/\/|mailto:|tel:)/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?:\/\/|mailto:|tel:|sms:)/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`${ORIGIN}/`)) e.preventDefault(); });
 }
 // ---- widżet na pulpicie: małe okno z planem dnia; dane przysyła główne okno

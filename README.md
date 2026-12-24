@@ -137,6 +137,9 @@ Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
 - **Zapytaj o plik**: PDF, Word i tekst do 14 MB. Wymaga AI; plik trafia do wybranego dostawcy (`src/ask-file.js`).
 - **Oferty**: stan „wysłana” ustawia przypomnienie po czterech dniach. „Wysłałem ofertę Kowalskiemu”, „Które oferty czekają?” (`src/offers.js`).
 - **Lokalizacja**: „Miałem wypadek”, „Wyślij moją lokalizację do Anny”, „Znajdź najbliższą stację i nawiguj”. SMS zawsze wysyła użytkownik, a adres podaje system Android (`src/skills/place.js`).
+- **Parking**: „Zaparkowałem tutaj”, „Zaparkowałem na poziomie -2, miejsce 14”, „Zaprowadź mnie do auta”. Pamięta jedno, ostatnie miejsce (`src/skills/place.js`).
+- **Czas pracy**: przycisk Start i Stop, poprawianie wpisów, sumy miesięczne i kopiowanie zestawienia (`src/work.js`). Dane zostają w urządzeniu i w kopii zapasowej.
+- **Zakupy SMS-em**: „Wyślij listę zakupów do Anny” albo przycisk w oknie list (`src/skills/lists.js`).
 
 ## Mowa na komputerze i „Hej Miko”
 

@@ -38,6 +38,7 @@
 - Agent `tester` i próby `npm run proby`; agenci mają osobne modele i poziomy, żeby zużywać mniej
 - Ważne daty i urodziny z życzeniami, nawyki z odhaczaniem, szukanie we wszystkim, pytania o PDF i Word, stany ofert z przypomnieniem, cztery nowe szablony
 - Lokalizacja SMS-em, 112, najbliższe miejsca z nawigacją; generator haseł we wtyczce
+- Zapamiętane miejsce parkowania, licznik czasu pracy, lista zakupów SMS-em
 - Kopia zapasowa w jednym pliku, sprawdzanie nowej wersji
 
 ## Do zrobienia
@@ -65,6 +66,7 @@
 - GPS, adres, okno SMS, otwieranie nawigacji i urodziny z kontaktów na prawdziwym telefonie
 - Pytania o prawdziwy PDF z prawdziwym kluczem AI (sprawdzone na udawanym serwerze)
 - Wstawianie hasła na prawdziwych stronach logowania
+- Parkowanie (droga piesza w Mapach) i SMS z listą zakupów na prawdziwym telefonie; otwieranie SMS-a na Windowsie i Macu
 - Imieniny z Wikipedii (z chmury blokował je limit zapytań)
 - Widżety Androida (plan dnia i ikonka) na prawdziwym telefonie; przeciąganie ikonki na Windows i Macu
 - Zapis spotkania w prawdziwym kalendarzu telefonu

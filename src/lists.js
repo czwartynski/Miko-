@@ -1,5 +1,7 @@
 // Ekran „Moje listy”: zakupy i zadania. Te same dane czyta umiejętność głosowa (src/skills/lists.js).
 import { store } from './settings.js';
+import { sms, smsTo } from './skills/phone.js';
+import { listText } from './skills/lists.js';
 const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 export const items = list => store.get(`list-${list}`, []);
@@ -22,7 +24,7 @@ export function createLists() {
     $('list-new').placeholder = list === 'zakupy' ? 'np. mleko, chleb' : 'np. zadzwonić do klienta';
     const a = items(list), d = done(list);
     $('list-items').replaceChildren(...(a.length || d.length ? [] : [el('p', { textContent: list === 'zakupy' ? 'Lista zakupów jest pusta.' : 'Nie masz zadań.' })]), ...a.map((t, i) => row(t, i, false)), ...d.map((t, i) => row(t, i, true)));
-    $('list-clear').hidden = !d.length;
+    $('list-clear').hidden = !d.length; $('list-send').hidden = list !== 'zakupy' || !a.length; $('list-info').textContent = '';
   }
   for (const k of ['zakupy', 'zadania']) $(`tab-${k}`).onclick = () => { list = k; paint(); };
   $('list-form').onsubmit = e => {
@@ -31,6 +33,7 @@ export function createLists() {
     if (setItems(list, [...items(list), ...add]) === false) return;
     $('list-new').value = ''; $('list-new').focus(); paint();
   };
+  $('list-send').onclick = async () => { try { await sms((await smsTo())?.number, listText(items('zakupy'))); } catch (e) { $('list-info').textContent = e.message; } };
   $('list-clear').onclick = () => { setDone(list, []); paint(); };
   return { refresh: paint, open(which) { if (which) list = which; paint(); if (!$('dlg-lists').open) $('dlg-lists').showModal(); } };
 }

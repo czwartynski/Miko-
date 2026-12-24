@@ -46,6 +46,7 @@ import { setMorning, watchMorning } from './morning.js';
 import { createFind } from './find.js';
 import { createDates } from './dates-view.js';
 import { createHabits } from './habits.js';
+import { createWork } from './work.js';
 import { createAskFile } from './ask-file.js';
 import { planDates } from './important.js';
 import { createTalk, talk } from './talk.js';
@@ -194,7 +195,7 @@ const ctx = {
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
   openTranslator: o => translator.open(o),
-  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openFile: () => fileView.open(),
+  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: () => workView.open(), openFile: () => fileView.open(),
   screen: on => on ? (screenView.available && screenView.open(), screenView.available) : screenView.stop(),
   openEvent: o => eventsView.open(o),
   openSafety: () => safety.open(),
@@ -365,6 +366,7 @@ const findView = createFind({ go: w => w === 'notes' ? notebook.open() : w === '
 const datesView = createDates({ onWish: () => ask('Napisz życzenia urodzinowe') }), habitsView = createHabits(), fileView = createAskFile({ ready: aiAvailable, explain: explainError, before: () => interrupt() });
 $('btn-find').onclick = () => findView.open(); $('btn-dates').onclick = () => datesView.open(); $('btn-habits').onclick = () => habitsView.open(); $('btn-file').onclick = () => fileView.open();
 if (!talk) { planDates().catch(console.warn); setInterval(() => planDates().catch(console.warn), 6 * 36e5); }
+const workView = createWork(); $('btn-work').onclick = $('btn-work-now').onclick = () => workView.open(); $('btn-park').onclick = () => ask('Gdzie zaparkowałem?');
 $('btn-spend').onclick = () => ask('Pokaż wydatki');
 $('morning').onchange = e => setMorning(e.target.value).then(() => { $('morning-info').textContent = settings.morning ? isNative ? 'O tej godzinie przyjdzie powiadomienie.' : 'Opowiem Ci o dniu, jeśli będę wtedy włączony.' : 'Wyłączony.'; }, x => { $('morning-info').textContent = x.message; e.target.value = settings.morning; });
 $('btn-topics').hidden = isClaudeHost;

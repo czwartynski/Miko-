@@ -7,7 +7,7 @@ export function range(key, now = new Date()) {
   const y = now.getFullYear(), m = now.getMonth(), d0 = new Date(y, m, now.getDate()), week = addDays(d0, -((d0.getDay() + 6) % 7));
   return { day: [d0, addDays(d0, 1), 'dziś'], yesterday: [addDays(d0, -1), d0, 'wczoraj'], week: [week, addDays(week, 7), 'w tym tygodniu'], month: [new Date(y, m, 1), new Date(y, m + 1, 1), 'w tym miesiącu'], last: [new Date(y, m - 1, 1), new Date(y, m, 1), 'w zeszłym miesiącu'], year: [new Date(y, 0, 1), new Date(y + 1, 0, 1), 'w tym roku'] }[key];
 }
-const when = t => /wczoraj/.test(t) ? 'yesterday' : /dzis/.test(t) ? 'day' : /tydz|tygod/.test(t) ? 'week' : /(zeszl|ubiegl|poprzedni|ostatni)\w* miesi/.test(t) ? 'last' : /rok/.test(t) ? 'year' : 'month';
+export const when = t => /wczoraj/.test(t) ? 'yesterday' : /dzis/.test(t) ? 'day' : /tydz|tygod/.test(t) ? 'week' : /(zeszl|ubiegl|poprzedni|ostatni)\w* miesi/.test(t) ? 'last' : /rok/.test(t) ? 'year' : 'month';
 export default {
   name: 'wydatki', local: true, direct: true,
   description: 'Zapisuje wydatek (action add: amount, currency, what) albo podaje sumę i listę wydatków (action sum, period: day, yesterday, week, month, last, year; opcjonalnie what).',
