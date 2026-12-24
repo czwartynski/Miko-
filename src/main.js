@@ -34,7 +34,8 @@ import { createScreen, showPermissions } from './screen.js';
 import { readBill } from './summary.js';
 import { makeBackup, restoreBackup } from './backup.js';
 import { putFile } from './files.js';
-import { checkUpdate } from './update.js';
+import { checkUpdate, newer, waiting } from './update.js';
+import { setupMenu, onlyPart, markUpdate } from './menu.js';
 import { cleanNumber } from './skills/phone.js';
 import { localDate } from './skills/util.js';
 import { createWidget } from './widget.js';
@@ -89,7 +90,7 @@ function setState(s) {
 const plain = s => s.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
 
 function aiGuide(which = settings.provider) {
-  if (talk) return Assistant.openApp(); if (!$('dlg-settings').open) $('btn-settings').click();
+  if (talk) return Assistant.openApp(); if (!$('dlg-settings').open) $('btn-settings').click(); else onlyPart();
   const d = $(`how-${which}`); d.closest('[data-provider]').hidden = false; d.open = true; d.scrollIntoView({ block: 'center' });
 }
 function show(you, reply, links = []) {
@@ -180,11 +181,22 @@ async function backup() {
 }
 $('bk-make').onclick = backup; $('bk-load').onclick = () => $('bk-pick').click();
 $('bk-pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const r = await restoreBackup(await f.text()); $('bk-info').textContent = `Przywrócone. Nowych notatek: ${r.notes}. To, co już tu było, zostało bez zmian.`; notebook.refresh(); listsView.refresh(); } catch (x) { console.warn(x); $('bk-info').textContent = x.message; } };
-async function update(now) {
-  try { const u = await checkUpdate({ now }); if (!u) return; $('upd-info').replaceChildren(u.version ? Object.assign(document.createElement('a'), { href: u.url, target: '_blank', rel: 'noopener', textContent: `Pobierz Miko ${u.version}` }) : 'Masz najnowszą wersję.'); if (u.version && !now) { if (state === 'idle') show('', `Jest nowa wersja: Miko ${u.version}.`, [{ url: u.url, title: 'Pobierz' }]); if (store.get('update-told') !== u.version) { store.set('update-told', u.version); desktop?.notify(`Jest nowa wersja: Miko ${u.version}. Pobierzesz ją w oknie Mika.`); } } }
-  catch (e) { console.warn(e); if (now) $('upd-info').textContent = explainError(e); }
+// Raz dziennie: powiadomienie systemowe raz na wersję i znak w menu, dopóki Miko nie zostanie zaktualizowany.
+async function tellUpdate(u) {
+  if (isNative) { const { LocalNotifications: N } = await import('@capacitor/local-notifications'); if ((await N.checkPermissions()).display === 'prompt') await N.requestPermissions(); return Assistant.updateFound(u); }
+  if (store.get('update-told') !== u.version) { store.set('update-told', u.version); desktop?.notify(`Jest nowa wersja: Miko ${u.version}. Pobierzesz ją w menu Mika.`); }
 }
-$('upd').hidden = !isNative && !desktop; $('updates').checked = settings.updates; $('updates').onchange = e => saveSettings({ updates: e.target.checked }); $('btn-update').onclick = () => { $('upd-info').textContent = 'Sprawdzam.'; update(true); }; if (!talk) { setTimeout(() => update(false), 8000); setInterval(() => update(false), 36e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) update(false); }); } // komputer: Miko bywa włączony tygodniami
+async function update(now) {
+  try {
+    const u = await checkUpdate({ now }); markUpdate(waiting()); if (!u) return;
+    $('upd-info').replaceChildren(u.version ? Object.assign(document.createElement('a'), { href: u.url, target: '_blank', rel: 'noopener', textContent: `Pobierz Miko ${u.version}` }) : 'Masz najnowszą wersję.');
+    if (u.version && !now) { if (state === 'idle') show('', `Jest nowa wersja: Miko ${u.version}.`, [{ url: u.url, title: 'Pobierz' }]); tellUpdate(u).catch(console.warn); }
+  } catch (e) { console.warn(e); if (now) $('upd-info').textContent = explainError(e); }
+}
+const watchUpdates = () => { markUpdate(waiting()); if (isNative && !talk) Assistant.updateWatch({ on: settings.updates }).then(u => { if (u?.version && newer(u.version, waiting()?.version ?? __APP__)) { store.set('update-new', { version: u.version, url: u.url }); markUpdate(waiting()); } }).catch(console.warn); }; // telefon mógł ją znaleźć przy zamkniętym Miku
+$('upd').hidden = !isNative && !desktop; $('updates').checked = settings.updates; $('updates').onchange = e => { saveSettings({ updates: e.target.checked }); watchUpdates(); }; watchUpdates();
+$('btn-update').onclick = () => { $('upd-info').textContent = 'Sprawdzam.'; update(true); };
+if (!talk) { setTimeout(() => update(false), 8000); setInterval(() => update(false), 36e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) update(false); }); } // komputer: Miko bywa włączony tygodniami
 function interrupt() {
   clearTimeout(dialing);
   notebook.stop(); translator.stop();
@@ -395,8 +407,7 @@ $('btn-history').onclick = () => {
   $('dlg-history').showModal(); $('dlg-history').scrollTop = 1e6;
 };
 $('btn-notes').onclick = () => notebook.open();
-$('btn-menu').onclick = () => $('dlg-menu').showModal();
-$('menu').addEventListener('click', e => { if (e.target.closest('button')) $('dlg-menu').close(); });
+setupMenu(gates);
 $('btn-lists').onclick = () => listsView.open(); $('btn-rem').onclick = () => remindersView.open(); $('btn-topics').onclick = () => topicsView.open(); $('btn-safe').onclick = () => safety.open(); $('btn-clients').onclick = () => clientsView.open(); $('btn-docs').onclick = () => docsView.open(); $('btn-mail').onclick = () => mailView.open(); $('btn-bill').onclick = scanBill; $('btn-event').onclick = () => eventsView.open(); $('btn-tr').onclick = () => translator.open();
 const greet = () => { if (speaker.muted) return 0; if (desktop) audio ??= new AudioContext(); return chirp(audio); };
 const hiddenTalk = createTalk({ greet, state: () => state, listen, stopListening: () => hearing.stop(), interrupt: () => interrupt(), ask: t => { viaVoice = false; ask(t); }, closeAll: () => closeAll() });
@@ -526,13 +537,15 @@ async function loadGeminiModels() {
     note('Klucz działa.');
   } catch (e) { note(explainError(e)); }
 }
-$('btn-settings').onclick = () => { showPermissions($('perms')).catch(console.warn);
+// Części ustawień, których na tym urządzeniu nie ma
+function gates() { $('vt').hidden = !canScan; $('account').hidden = isClaudeHost; $('google').hidden = isClaudeHost || isNative || Boolean(desktop) || calendarOn(); $('perms').hidden = desktop?.platform !== 'darwin'; }
+$('btn-settings').onclick = () => { onlyPart(); gates(); showPermissions($('perms')).catch(console.warn);
   showThemes($('themes')); showProvider(); loadGeminiModels(); loadFor(settings.provider);
   const voices = polishVoices();
   $('voice').replaceChildren(new Option(voices.length ? 'Automatyczny' : 'Brak polskiego głosu w systemie', ''), ...voices.map(v => new Option(v.name, v.voiceURI)));
   $('voice-row').hidden = isClaudeHost || isNative;
   document.querySelectorAll('.standalone').forEach(e => { e.hidden = isClaudeHost; });
-  $('vt').hidden = !canScan; $('account').hidden = isClaudeHost; if (!isClaudeHost) showAccount(); $('google').hidden = isClaudeHost || isNative || Boolean(desktop) || calendarOn(); $('gemini-voice').hidden = !desktop;
+  if (!isClaudeHost) showAccount(); $('gemini-voice').hidden = !desktop;
   for (const f of FIELDS) { const el = $(f); if (el.type === 'checkbox') el.checked = settings[f]; else el.value = settings[f]; }
   $('sos-info').textContent = ''; sosEditor($('sos-box'), t => { $('sos-info').textContent = t; });
   $('redirect').textContent = redirectUri();

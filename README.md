@@ -12,6 +12,8 @@ Mówisz po polsku, a Miko odpowiada głosem, rusza ustami i gestykuluje. Jeden k
 | Kalendarz Google | logowanie Google (konfiguracja niżej) | kalendarz telefonu, bez konfiguracji | konektor Google Calendar |
 | Pogoda, waluty, Wikipedia, wiadomości | bez AI | bez AI | przez AI |
 
+Menu ma trzy zakładki: „Na co dzień”, „AI” i „Ustawienia”. W ostatniej każdą część ustawień otwiera się osobno, a „Wszystkie ustawienia” pokazują całą listę.
+
 ## Uruchomienie
 
 ```bash
@@ -39,7 +41,7 @@ Ikona aparatu włącza podgląd na żywo. Miko dostaje jedną klatkę dopiero wt
 
 ### Agenci
 
-Miko dobiera specjalistę do pytania, a kolor oczu pokazuje, kto odpowiada. Możesz też przypiąć jednego na stałe (Menu → Agenci AI): Kompan, Planista, Reporter, Badacz, Handlowiec, Pisarz, Strażnik, Nauczyciel, Kucharz. Nowy agent to jeden wpis w `src/agents.js`: instrukcja, dozwolone umiejętności, szukanie w sieci i słowa, po których się włącza.
+Miko dobiera specjalistę do pytania, a kolor oczu pokazuje, kto odpowiada. Możesz też przypiąć jednego na stałe (Menu → AI → Agenci AI): Kompan, Planista, Reporter, Badacz, Handlowiec, Pisarz, Strażnik, Nauczyciel, Kucharz. Nowy agent to jeden wpis w `src/agents.js`: instrukcja, dozwolone umiejętności, szukanie w sieci i słowa, po których się włącza.
 
 ## Konto Google: wspólne dane na telefonie i komputerze
 
@@ -75,7 +77,8 @@ Godzina i data na wiele sposobów (także w innych miastach), święta, odliczan
 - **Dokumenty**: szablony z polami `{{nazwa}}`, także z własnego pliku Word. Wynik to edytowalny plik .docx.
 - **Poczta i teksty**: na komputerze skopiuj mail i naciśnij Ctrl+Alt+K (Mac: Control+Option+K), na Androidzie zaznacz tekst i wybierz „Pomóż z tekstem”. Z Apple Mail i klasycznego Outlooka Miko sam pobiera zaznaczoną wiadomość (`desktop/mail.cjs`), a do Gmaila i Outlooka w przeglądarce jest [wtyczka](wtyczka/README.md).
 - **Zadzwoń do…**: APK dzwoni z kontaktów po trzech sekundach na rozmyślenie się. Moduł AI nie może dzwonić sam.
-- **Kopia zapasowa** i **nowa wersja**: w ustawieniach. Wersje są porównywane z najnowszym wydaniem (Releases) w tym repozytorium.
+- **Kopia zapasowa**: Menu → Ustawienia → Kopia zapasowa.
+- **Nowa wersja**: APK i aplikacje na komputer raz dziennie porównują swoją wersję z najnowszym wydaniem (Releases) w tym repozytorium, bez wysyłania danych użytkownika. Dają jedno powiadomienie na wersję (Android także przy zamkniętym Miku, komputer gdy Miko działa), kropkę przy przycisku menu i pasek w menu z linkiem. Niczego same nie instalują. Wyłącznik: Ustawienia → Pomoc. PWA aktualizuje się sama (`src/update.js`, `UpdateWatch.java`).
 
 ## Widżety i ikona
 
@@ -156,7 +159,7 @@ Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
 
 ## Mowa na komputerze i „Hej Miko”
 
-Ustawienia → „Rozumienie mowy bez klucza”. Miko pobiera raz około 490 MB i sprawdza sumę kontrolną, a potem rozumie mowę bez internetu. Silnik: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), model: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) firmy NVIDIA (CC BY 4.0), wykrywanie mowy: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Kod: `desktop/ear.cjs`, `desktop/ear-host.cjs`, `src/ear.js`. „Hej Miko” jest domyślnie wyłączone.
+Ustawienia → Głos → „Rozumienie mowy bez klucza”. Miko pobiera raz około 490 MB i sprawdza sumę kontrolną, a potem rozumie mowę bez internetu. Silnik: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), model: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) firmy NVIDIA (CC BY 4.0), wykrywanie mowy: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Kod: `desktop/ear.cjs`, `desktop/ear-host.cjs`, `src/ear.js`. „Hej Miko” jest domyślnie wyłączone.
 
 ## Próby
 
@@ -172,7 +175,7 @@ Ustawienia → „Rozumienie mowy bez klucza”. Miko pobiera raz około 490 MB 
 
 ## Dziennik błędów
 
-Ustawienia, „Dziennik błędów”: ostatnie 100 wpisów (`src/log.js`), do podejrzenia, skopiowania i wyczyszczenia. Klucze, parametry adresów, e-maile i długie cytaty są usuwane przed zapisem.
+Ustawienia, Pomoc, „Dziennik błędów”: ostatnie 100 wpisów (`src/log.js`), do podejrzenia, skopiowania i wyczyszczenia. Klucze, parametry adresów, e-maile i długie cytaty są usuwane przed zapisem.
 
 ## Praca z Claude Code
 

@@ -413,6 +413,14 @@ public class AssistantPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod
+    public void updateWatch(PluginCall call) { UpdateWatch.set(getContext(), Boolean.TRUE.equals(call.getBoolean("on", true))); org.json.JSONObject k = UpdateWatch.known(getContext()); call.resolve(new JSObject().put("version", k.optString("version")).put("url", k.optString("url"))); }
+
+    @PluginMethod
+    public void updateFound(PluginCall call) {
+        try { UpdateWatch.found(getContext(), call.getString("version", ""), call.getString("url", "")); call.resolve(); } catch (Exception e) { call.reject("Nie mogę pokazać powiadomienia."); }
+    }
+
     // Co w telefonie może uciszyć przypomnienia.
     @PluginMethod
     public void reminderState(PluginCall call) {

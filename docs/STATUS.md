@@ -77,6 +77,7 @@
 - Nagrywanie ekranu i zgody systemu na prawdziwym Macu i Windowsie (sprawdzone na Linuksie)
 - Rozumienie mowy i „Hej Miko” z prawdziwym głosem i mikrofonem, na Windowsie i Macu (sprawdzone na Linuksie z głosem syntetycznym)
 - Powiadomienie porannego skrótu na prawdziwym telefonie
+- Powiadomienie o nowej wersji przy zamkniętym Miku na prawdziwym telefonie
 - GPS, adres, okno SMS, otwieranie nawigacji i urodziny z kontaktów na prawdziwym telefonie
 - Pytania o prawdziwy PDF z prawdziwym kluczem AI (sprawdzone na udawanym serwerze)
 - Wstawianie hasła na prawdziwych stronach logowania

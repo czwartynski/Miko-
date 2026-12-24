@@ -16,7 +16,7 @@ const CASES = [['Ile to 12 razy 12', /144/], ['Zapisz: klient z Krakowa', /Zapis
       await p.waitForFunction(re => new RegExp(re).test(document.getElementById('reply').textContent), want.source, { timeout: 5000 }).catch(async () => assert.fail(`${q} -> ${await p.textContent('#reply')}`));
       console.log('ok', q);
     }
-    const menu = async id => { await p.click('#btn-menu'); await p.click(id); };
+    const menu = async id => { await p.click('#btn-menu'); const tab = await p.evaluate(i => document.querySelector(i).closest('[data-panel]').dataset.panel, id); await p.click(`#tab-${tab}`); await p.click(id); };
     await menu('#btn-notes'); assert.equal(await p.locator('#notes button').count(), 2);
     await p.click('#note-close');
     await p.evaluate(() => { setTimeout(() => { throw new Error('próbna awaria https://x.pl/a?key=tajne sk-ant-abc123def'); }); console.warn(Object.assign(new Error('limit'), { status: 429 })); }); await p.waitForFunction(() => /próbna awaria/.test(localStorage['android-agent:log'] ?? ''));

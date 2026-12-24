@@ -12,7 +12,7 @@ const { chromium } = require('playwright'), S = process.argv[2], assert = requir
     if (me === 'googleToken') { if (mode === 'ok' || (mode === 'login' && o.ask)) return { token: 't' + calls.length, scopes: 'https://www.googleapis.com/auth/drive.file' }; throw Object.assign(new Error('Google: ' + mode), { code: mode }); } return {}; } }; });
  await p.goto('http://localhost:4181/'); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => Capacitor.isNativePlatform()));
  const st = async () => (await p.textContent('#acc-state')).trim(), sync = async () => { await p.click('#acc-sync'); await p.waitForTimeout(600); };
- await p.fill('#text', 'Zapisz: klient z Krakowa'); await p.press('#text', 'Enter'); await p.waitForTimeout(200); await p.click('#btn-menu'); await p.click('#btn-settings');
+ await p.fill('#text', 'Zapisz: klient z Krakowa'); await p.press('#text', 'Enter'); await p.waitForTimeout(200); await p.click('#btn-menu'); await p.click('#tab-ustawienia'); await p.click('#btn-settings');
  for (const m of ['g10', 'cancelled']) { await p.evaluate(x => { mode = x; }, m); await p.click('#acc-in'); await p.waitForTimeout(300); console.log(m, '->', await st(), '| konfiguracja otwarta:', await p.evaluate(() => document.getElementById('acc-setup').open)); }
  await p.locator('#acc-setup').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await p.screenshot({ path: `${S}/nat.png` });
  await p.evaluate(() => { mode = 'ok'; }); await p.click('#acc-in'); await p.waitForFunction(() => /Ostatnia/.test(document.getElementById('acc-state').textContent), null, { timeout: 5000 }); console.log('ok ->', await st(), file.length > 50);
