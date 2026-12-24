@@ -13,6 +13,15 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.ClearTokenRequest;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.common.api.Scope;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -22,7 +31,12 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.os.Build;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,8 +61,17 @@ public class AssistantPlugin extends Plugin {
     private final Map<String, PluginCall> speaking = new ConcurrentHashMap<>();
     private int counter = 0;
 
+    private ActivityResultLauncher<IntentSenderRequest> googleLauncher;
+    private PluginCall googleCall;
+
     @Override
     public void load() {
+        googleLauncher = bridge.registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), result -> {
+            PluginCall call = googleCall; googleCall = null;
+            if (call == null) return;
+            try { googleDone(call, Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(result.getData())); }
+            catch (ApiException e) { googleFailed(call, e); }
+        });
         tts = new TextToSpeech(getContext(), status -> getActivity().runOnUiThread(() -> {
             ttsReady = status == TextToSpeech.SUCCESS;
             ttsFailed = !ttsReady;
@@ -56,6 +79,52 @@ public class AssistantPlugin extends Plugin {
             for (PluginCall call : waiting) sayNow(call);
             waiting.clear();
         }));
+    }
+
+    // ---- konto Google: systemowy wybór konta. Google rozpoznaje aplikację po nazwie pakietu i podpisie, więc nie ma tu żadnych kluczy.
+    @PluginMethod
+    public void googleToken(PluginCall call) {
+        boolean ask = Boolean.TRUE.equals(call.getBoolean("ask", false));
+        AuthorizationRequest request = AuthorizationRequest.builder()
+            .setRequestedScopes(Collections.singletonList(new Scope("https://www.googleapis.com/auth/drive.file"))).build();
+        Identity.getAuthorizationClient(getActivity()).authorize(request).addOnSuccessListener(result -> {
+            if (!result.hasResolution()) { googleDone(call, result); return; }
+            if (!ask) { call.reject("Potrzebne ponowne logowanie.", "login"); return; }
+            if (googleCall != null) googleCall.reject("Przerwano.", "cancelled");
+            googleCall = call;
+            googleLauncher.launch(new IntentSenderRequest.Builder(result.getPendingIntent().getIntentSender()).build());
+        }).addOnFailureListener(e -> googleFailed(call, e));
+    }
+
+    private void googleDone(PluginCall call, AuthorizationResult result) {
+        String token = result.getAccessToken();
+        if (token == null) { call.reject("Google nie dało dostępu.", "denied"); return; }
+        call.resolve(new JSObject().put("token", token).put("scopes", String.join(" ", result.getGrantedScopes())));
+    }
+
+    private void googleFailed(PluginCall call, Exception e) {
+        int code = e instanceof ApiException ? ((ApiException) e).getStatusCode() : -1;
+        call.reject("Google: " + code + " " + e.getMessage(), code == 16 ? "cancelled" : code == 7 ? "network" : "g" + code);
+    }
+
+    @PluginMethod
+    public void googleForget(PluginCall call) {
+        Identity.getAuthorizationClient(getActivity()).clearToken(ClearTokenRequest.builder().setToken(call.getString("token", "")).build())
+            .addOnCompleteListener(t -> call.resolve());
+    }
+
+    /** Nazwa pakietu i odcisk podpisu tej instalacji: te dwie rzeczy wpisuje się w Google Cloud. */
+    @PluginMethod
+    public void appIdentity(PluginCall call) {
+        try {
+            PackageManager pm = getContext().getPackageManager(); String name = getContext().getPackageName();
+            Signature[] signatures = Build.VERSION.SDK_INT >= 28
+                ? pm.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo.getApkContentsSigners()
+                : pm.getPackageInfo(name, PackageManager.GET_SIGNATURES).signatures;
+            StringBuilder sha1 = new StringBuilder();
+            for (byte b : MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray())) sha1.append(sha1.length() == 0 ? "" : ":").append(String.format("%02X", b));
+            call.resolve(new JSObject().put("name", name).put("sha1", sha1.toString()));
+        } catch (Exception e) { call.reject("Nie mogę odczytać podpisu aplikacji."); }
     }
 
     // ---- głos

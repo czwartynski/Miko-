@@ -51,6 +51,8 @@ Konfiguracja, raz:
 4. W Miku: Ustawienia → Konto Google → Jednorazowa konfiguracja. Wklej identyfikator i hasło klienta, na każdym urządzeniu te same.
 5. Wybierz „Zaloguj kontem Google” i wpisz pokazany kod na google.com/device.
 
+W APK jest zwykły wybór konta Google, bez kodu i wklejania. W tym samym projekcie utwórz klienta OAuth typu „Android” i wpisz nazwę pakietu oraz odcisk SHA-1, które Miko pokazuje w Ustawienia → Konto Google → Jednorazowa konfiguracja. Odcisk zależy od podpisu, więc APK z GitHuba ma inny.
+
 Synchronizacja rusza po zmianie, po otwarciu Mika i co 3 minuty, gdy działa. Przypomnienie dodane na komputerze trafi do telefonu dopiero, gdy otworzysz tam Mika. Gdy zmienisz tę samą notatkę w dwóch miejscach, zostaną obie wersje.
 
 ## Bezpieczeństwo

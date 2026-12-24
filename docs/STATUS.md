@@ -25,6 +25,7 @@
 - Instalator Windows i aplikacja na Macu
 - Prawdziwe klucze Claude, Gemini i VirusTotal
 - Logowanie i synchronizacja z prawdziwym kontem Google (sprawdzone na udawanym serwerze i w losowych próbach łączenia)
+- Systemowe logowanie Google w APK (skompilowane, sprawdzone tylko z udawanym mostem Androida)
 - Wysyłka pliku do VirusTotal z APK, głosy obcych języków w tłumaczu
 - Pogoda i Wikipedia na żywo (z chmury blokował je limit zapytań)
 - Wiadomości w PWA (GDELT)

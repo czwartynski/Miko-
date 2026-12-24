@@ -303,7 +303,12 @@ const sync = isClaudeHost ? null : createSync({
 function showAccount() {
   const inside = signedIn(), at = store.get('synced');
   $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia i tematy są wspólne na telefonie i komputerze.';
-  $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = $('acc-code').hidden = !login; $('acc-setup').hidden = inside;
+  $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = !login; $('acc-code').hidden = !login || isNative; $('acc-setup').hidden = inside;
+}
+if (isNative) {
+  $('acc-code-setup').hidden = true; $('acc-app-setup').hidden = false;
+  Assistant.appIdentity().then(a => { $('app-name').textContent = a.name; $('app-sha').textContent = a.sha1; }, console.warn);
+  $('app-copy').onclick = () => navigator.clipboard.writeText($('app-sha').textContent).then(() => { $('app-copy').textContent = 'Skopiowane'; }, () => getSelection().selectAllChildren($('app-sha')));
 }
 $('acc-in').onclick = async () => {
   if (!configured()) { $('acc-setup').open = true; syncNote = 'Najpierw wklej identyfikator i hasło klienta, instrukcja jest poniżej.'; showAccount(); return; }
@@ -311,7 +316,7 @@ $('acc-in').onclick = async () => {
   try {
     const ok = await signIn({ signal: ctl.signal, onCode: ({ code, url }) => { if (login !== ctl) return; $('acc-pin').textContent = code; $('acc-link').href = /^https:\/\/(www\.)?google\.com\//.test(url) ? url : 'https://www.google.com/device'; } });
     if (login !== ctl) return; login = null; if (ok) sync.run();
-  } catch (e) { if (login !== ctl) return; login = null; syncNote = e instanceof TypeError ? 'Nie mogę połączyć się z internetem.' : e.message; }
+  } catch (e) { if (login !== ctl) return; login = null; syncNote = e instanceof TypeError ? 'Nie mogę połączyć się z internetem.' : e.message; if (/Google Cloud/.test(syncNote)) $('acc-setup').open = true; }
   showAccount();
 };
 $('acc-cancel').onclick = () => { login?.abort(); login = null; showAccount(); };
