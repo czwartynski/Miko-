@@ -5,7 +5,8 @@ import { accessToken, signedIn } from './account.js';
 import { allNotes, addNote, replaceNotes } from './notes-store.js';
 import { allReminders, putReminder, removeReminder, retryNative } from './reminders.js';
 import { merge } from './merge.js';
-const FILE = 'miko-wspolne.json', LISTS = ['zakupy', 'zadania'];
+// Plik leży na Dysku użytkownika. Szukam go po znaczniku, więc można go przenieść albo zmienić mu nazwę.
+const FILE = 'Miko - wspólne dane.json', MARK = { miko: 'wspolne' }, FIND = "appProperties has { key='miko' and value='wspolne' } and trashed = false", LISTS = ['zakupy', 'zadania'];
 const clean = o => JSON.parse(JSON.stringify(o)); // bez undefined
 
 export function snapshot(now = Date.now()) {
@@ -45,22 +46,22 @@ async function drive(path, init = {}, again = true) {
   if (r.status === 401 && again) { await accessToken(true); return drive(path, init, false); }
   if (r.ok) return r;
   const why = (await r.json().catch(() => null))?.error?.errors?.[0]?.reason; console.warn(`Dysk Google: ${r.status} ${why ?? ''}`);
-  throw new Error(why === 'accessNotConfigured' ? 'W projekcie Google Cloud nie jest włączone Google Drive API.' : why === 'storageQuotaExceeded' ? 'Na Dysku Google nie ma miejsca.' : `Dysk Google zwrócił błąd ${r.status}.`);
+  throw new Error(why === 'accessNotConfigured' ? 'W projekcie Google Cloud nie jest włączone Google Drive API.' : why === 'insufficientPermissions' ? 'Miko nie ma zgody na swój plik na Dysku. Wyloguj się i zaloguj ponownie, zaznaczając tę zgodę.' : why === 'storageQuotaExceeded' ? 'Na Dysku Google nie ma miejsca.' : `Dysk Google zwrócił błąd ${r.status}.`);
 }
 async function download() {
-  const q = new URLSearchParams({ spaces: 'appDataFolder', q: `name = '${FILE}'`, orderBy: 'createdTime', fields: 'files(id)', pageSize: '10' });
+  const q = new URLSearchParams({ q: FIND, orderBy: 'createdTime', fields: 'files(id)', pageSize: '10' });
   const id = (await (await drive(`drive/v3/files?${q}`)).json()).files?.[0]?.id; if (!id) return { id: null, items: {} };
   const data = await (await drive(`drive/v3/files/${id}?alt=media`)).json();
   if (data?.v !== 1 || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
   return { id, items: data.items };
 }
 async function save(id, items) {
-  id ??= (await (await drive('drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FILE, parents: ['appDataFolder'] }) })).json()).id;
+  id ??= (await (await drive('drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FILE, appProperties: MARK, description: 'Notatki, listy i przypomnienia Mika. Nie usuwaj ani nie zmieniaj zawartości.' }) })).json()).id;
   await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 1, items }) });
 }
 // Pusty plik po przerwanym pierwszym zapisie traktuję jak brak danych.
 async function once() {
-  let file; try { file = await download(); } catch (e) { if (!(e instanceof SyntaxError)) throw e; const q = new URLSearchParams({ spaces: 'appDataFolder', q: `name = '${FILE}'`, orderBy: 'createdTime', fields: 'files(id,size)' }); const f = (await (await drive(`drive/v3/files?${q}`)).json()).files?.[0]; if (Number(f?.size)) throw new Error('Nie mogę odczytać wspólnych danych.'); file = { id: f?.id ?? null, items: {} }; }
+  let file; try { file = await download(); } catch (e) { if (!(e instanceof SyntaxError)) throw e; const q = new URLSearchParams({ q: FIND, orderBy: 'createdTime', fields: 'files(id,size)' }); const f = (await (await drive(`drive/v3/files?${q}`)).json()).files?.[0]; if (Number(f?.size)) throw new Error('Nie mogę odczytać wspólnych danych.'); file = { id: f?.id ?? null, items: {} }; }
   replaceNotes(allNotes()); await retryNative(); // stare notatki dostają stałe identyfikatory
   const r = merge(snapshot(), store.get('sync-meta', {}), file.items);
   await applyChanges(r.apply, r.losers);

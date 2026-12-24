@@ -41,13 +41,13 @@ Miko dobiera specjalistę do pytania, a kolor oczu pokazuje, kto odpowiada. Moż
 
 ## Konto Google: wspólne dane na telefonie i komputerze
 
-Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia i tematy są wspólne. Klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w ukrytym folderze aplikacji na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.appdata`).
+Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia i tematy są wspólne. Klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w jednym pliku „Miko - wspólne dane.json” na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.file`).
 
 Konfiguracja, raz:
 
 1. W console.cloud.google.com utwórz projekt i włącz **Google Drive API**.
 2. Skonfiguruj ekran zgody dla użytkowników zewnętrznych i opublikuj aplikację. W trybie testowym logowanie wygasa po 7 dniach.
-3. Utwórz identyfikator klienta OAuth typu „Telewizory i urządzenia z ograniczonym wprowadzaniem”.
+3. Utwórz identyfikator klienta OAuth typu „TV i urządzenia z ograniczoną możliwością wpisywania”.
 4. W Miku: Ustawienia → Konto Google → Jednorazowa konfiguracja. Wklej identyfikator i hasło klienta, na każdym urządzeniu te same.
 5. Wybierz „Zaloguj kontem Google” i wpisz pokazany kod na google.com/device.
 
