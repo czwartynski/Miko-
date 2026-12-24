@@ -2,6 +2,7 @@
 // Z dat powstają zwykłe przypomnienia, ale tylko najbliższe, bo Android ogranicza liczbę zaplanowanych powiadomień.
 import { store } from './settings.js';
 import { addReminder, allReminders, removeReminder } from './reminders.js';
+import { hash } from './merge.js';
 import { addDays, plural } from './skills/util.js';
 const AHEAD = 24;
 export const allDates = () => store.get('important', []);
@@ -26,7 +27,8 @@ let busy = Promise.resolve();
 export const planDates = () => (busy = busy.catch(() => {}).then(async () => {
   const now = Date.now(), rem = store.get('important-rem', {}), want = wanted(allDates()), keys = new Set(want.map(w => w.key));
   for (const [k, id] of Object.entries(rem)) if (!keys.has(k)) { if (Number(k.split('|')[1]) > now && allReminders().some(r => r.id === id)) await removeReminder(id); delete rem[k]; store.set('important-rem', rem); }
-  for (const w of want) if (!rem[w.key]) { rem[w.key] = (await addReminder({ at: w.at, text: w.text })).id; store.set('important-rem', rem); } // usuniętego ręcznie nie dodaję drugi raz
+  // Stały numer z klucza: dwa urządzenia z tymi samymi datami tworzą to samo przypomnienie, a nie dwa.
+  for (const w of want) if (!rem[w.key]) { const id = parseInt(hash(w.key), 36) % 2 ** 31; rem[w.key] = (allReminders().find(r => r.id === id || (r.at === w.at && r.text === w.text)) ?? await addReminder({ id, at: w.at, text: w.text })).id; store.set('important-rem', rem); } // usuniętego ręcznie nie dodaję drugi raz
 }));
 export function putDate({ title, kind = 'once', month, day, year = null, lead = kind === 'birthday' ? 0 : 14, contact }) {
   title = String(title ?? '').trim().slice(0, 80); if (!title) throw new Error('Wpisz, czego dotyczy ta data.');

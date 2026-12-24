@@ -351,6 +351,17 @@ public class AssistantPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void workEvents(PluginCall call) {
+        call.resolve(new JSObject().put("events", MikoWidget.workEvents(getContext())));
+    }
+
+    @PluginMethod
+    public void workDone(PluginCall call) {
+        MikoWidget.workDone(getContext(), call.getInt("n", 0));
+        call.resolve();
+    }
+
+    @PluginMethod
     public void widgetPin(PluginCall call) {
         android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(getContext());
         boolean asked = android.os.Build.VERSION.SDK_INT >= 26 && m.isRequestPinAppWidgetSupported()
@@ -572,6 +583,22 @@ public class AssistantPlugin extends Plugin {
             try { getActivity().startActivity(new Intent(Intent.ACTION_DIAL, uri)); call.resolve(); }
             catch (ActivityNotFoundException x) { call.reject("To urządzenie nie umie dzwonić."); }
         }
+    }
+
+    // ---- lista zakupów dla kogoś: systemowe okno z osobami i komunikatorami, schowek tylko po dotknięciu „Wklej listę”
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.getString("text", ""));
+        try { getActivity().startActivity(Intent.createChooser(i, null)); call.resolve(); }
+        catch (ActivityNotFoundException e) { call.reject("W tym telefonie nie ma aplikacji do wysyłania."); }
+    }
+
+    @PluginMethod
+    public void clipboard(PluginCall call) {
+        android.content.ClipboardManager m = (android.content.ClipboardManager) getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+        android.content.ClipData d = m == null ? null : m.getPrimaryClip();
+        CharSequence t = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).coerceToText(getContext());
+        call.resolve(new JSObject().put("text", t == null ? "" : t.toString()));
     }
 
     // ---- pliki: dokumenty Word i kopia zapasowa

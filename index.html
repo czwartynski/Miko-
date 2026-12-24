@@ -88,10 +88,10 @@
   <p id="hab-info" role="status"></p><div id="hab-list"></div>
 </dialog>
 <dialog id="dlg-work"><form method="dialog"><h2>Czas pracy</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
-  <form id="work-form"><p id="work-clock">0:00:00</p><button type="submit" class="primary" id="work-go">Start</button><label>Dla kogo lub co (nieobowiązkowe)<input id="work-what" type="text" autocomplete="off" list="work-names" placeholder="np. Kowalski"></label><datalist id="work-names"></datalist></form>
+  <form id="work-form"><p id="work-clock">0:00:00</p><button type="submit" class="primary" id="work-go">Start</button><div class="pair"><label>Dla kogo lub co<input id="work-what" type="text" autocomplete="off" list="work-names" placeholder="np. Kowalski"></label><label>Stawka (zł/godz.)<input id="work-rate" type="text" inputmode="decimal" autocomplete="off" placeholder="np. 80"></label></div><datalist id="work-names"></datalist></form>
   <p id="work-info" role="status"></p>
   <div id="work-nav"><button type="button" id="work-prev" aria-label="Poprzedni miesiąc"><svg viewBox="0 0 24 24"><path d="m14.500 6-6 6 6 6"/></svg></button><span id="work-month"></span><button type="button" id="work-next" aria-label="Następny miesiąc"><svg viewBox="0 0 24 24"><path d="m9.500 6 6 6-6 6"/></svg></button></div>
-  <div id="work-sum"></div><div id="work-list"></div><div class="row"><button type="button" id="work-copy" hidden>Kopiuj zestawienie</button></div>
+  <select id="work-who" aria-label="Pokaż wpisy dla" hidden></select><div id="work-sum"></div><button type="button" class="plain" id="work-fill" hidden></button><div id="work-list"></div><div class="row"><button type="button" class="primary" id="work-word" hidden>Zestawienie Word</button><button type="button" id="work-copy" hidden>Kopiuj</button></div>
 </dialog>
 <dialog id="dlg-dates"><form method="dialog"><h2>Ważne daty</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <form id="dt-form"><label>Czego dotyczy<input id="dt-title" type="text" autocomplete="off" placeholder="np. ubezpieczenie auta albo Anna"></label>
@@ -237,7 +237,7 @@
   <div class="row tabs"><button type="button" id="tab-zakupy" aria-pressed="true">Zakupy</button><button type="button" id="tab-zadania" aria-pressed="false">Zadania</button></div>
   <form id="list-form"><label>Dopisz<input id="list-new" type="text" enterkeyhint="done" autocomplete="off"></label><div class="row"><button type="submit" class="primary">Dodaj</button></div></form>
   <div id="list-items"></div>
-  <div class="row"><button type="button" id="list-send" hidden>Wyślij listę SMS-em</button></div><p id="list-info" role="status"></p>
+  <div class="row"><button type="button" id="list-send" hidden>Wyślij SMS-em</button><button type="button" id="list-share" hidden>Udostępnij</button><button type="button" id="list-paste" hidden>Wklej listę</button></div><p id="list-info" role="status"></p>
   <button type="button" class="plain" id="list-clear" hidden>Usuń odhaczone</button>
 </dialog>
 

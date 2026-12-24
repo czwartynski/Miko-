@@ -1,13 +1,15 @@
-// Wspólne notatki, listy, przypomnienia i tematy na wszystkich urządzeniach z tym samym kontem Google.
-// Klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Bez logowania ten plik nic nie robi. Nie używa AI.
+// Wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy na wszystkich urządzeniach z tym samym kontem Google.
+// Miejsce parkowania zostaje w urządzeniu. Klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Bez logowania ten plik nic nie robi. Nie używa AI.
 import { settings, saveSettings, store } from './settings.js';
 import { accessToken, signedIn } from './account.js';
 import { allNotes, addNote, replaceNotes } from './notes-store.js';
 import { allReminders, putReminder, removeReminder, retryNative, waitingSince } from './reminders.js';
 import { allClients, replaceClients } from './clients.js';
+import { finish } from './work.js';
 import { merge } from './merge.js';
 // Plik leży na Dysku użytkownika. Szukam go po znaczniku, więc można go przenieść albo zmienić mu nazwę.
 const FILE = 'Miko - wspólne dane.json', MARK = { miko: 'wspolne' }, FIND = "appProperties has { key='miko' and value='wspolne' } and trashed = false", LISTS = ['zakupy', 'zadania'];
+const ROWS = [['E:', 'expenses'], ['D:', 'important'], ['W:', 'work']]; // proste spisy z polem id
 const clean = o => JSON.parse(JSON.stringify(o)); // bez undefined
 
 export function snapshot(now = Date.now()) {
@@ -18,6 +20,9 @@ export function snapshot(now = Date.now()) {
   for (const l of LISTS) for (const [f, list] of [['o', store.get(`list-${l}`, [])], ['d', store.get(`done-${l}`, [])]]) for (const t of list) { const k = `L:${l}:${t}`; out[k] ??= { o: 0, d: 0 }; out[k][f]++; }
   for (const r of allReminders()) if (r.repeat || r.at > now || waitingSince(r, now)) out[`R:${r.id}`] = clean({ text: r.text, noteId: r.noteId, repeat: r.repeat, habit: r.habit, log: r.log, last: r.last, handled: r.handled, made: r.made, of: r.of, at: r.repeat ? undefined : r.at });
   for (const t of settings.topics) out[`T:${t}`] = 1;
+  for (const [p, k] of ROWS) for (const { id, ...v } of store.get(k, [])) out[`${p}${id}`] = clean(v);
+  for (const [k, v] of Object.entries(store.get('work-rates', {}))) out[`P:${k}`] = v;
+  const run = store.get('work-now'); if (run) out['A:work'] = clean(run);
   return out;
 }
 export async function applyChanges(changes, losers = []) {
@@ -45,6 +50,17 @@ export async function applyChanges(changes, losers = []) {
   if (forms.length) { const map = new Map(store.get('templates', []).map(t => [t.id, t])); for (const { id, value } of forms) if (value) map.set(id, { id, ...value }); else map.delete(id); store.set('templates', [...map.values()]); }
   const topics = of('T:');
   if (topics.length) { const gone = topics.filter(t => !t.value).map(t => t.id); saveSettings({ topics: [...new Set([...settings.topics.filter(t => !gone.includes(t)), ...topics.filter(t => t.value).map(t => t.id)])] }); }
+  const put = (k, v) => { if (!store.set(k, v)) throw new Error('Pamięć urządzenia jest pełna.'); };
+  for (const [p, k] of ROWS) {
+    const rows = of(p); if (!rows.length) continue; const map = new Map(store.get(k, []).map(x => [x.id, x])); for (const { id, value } of rows) if (value) map.set(id, { id, ...value }); else map.delete(id);
+    let list = [...map.values()]; if (k !== 'important') list.sort((a, b) => (a.at ?? a.from) - (b.at ?? b.from));
+    else { const seen = new Set(); list = list.sort((a, b) => a.id < b.id ? -1 : 1).filter(d => { const key = [d.title, d.kind, d.month, d.day, d.year ?? ''].join('|'); return !seen.has(key) && seen.add(key); }); } // te same urodziny wczytane z kontaktów na dwóch urządzeniach
+    put(k, list);
+  }
+  const pay = of('P:'); if (pay.length) { const r = store.get('work-rates', {}); for (const { id, value } of pay) if (value === null) delete r[id]; else r[id] = value; put('work-rates', r); }
+  // Dwa liczniki naraz: zostaje jeden, a drugi zapisuję jako wpis, żeby czas nie przepadł.
+  for (const { key, value } of losers) if (key === 'A:work' && value?.from && Date.now() - value.from >= 6e4 && value.from !== (changes.find(c => c.key === key) ?? { value: store.get('work-now') }).value?.from) finish(value, Date.now());
+  for (const { value } of of('A:')) if (value) put('work-now', value); else store.remove('work-now');
   for (const { id, value } of of('R:')) { if (value) await putReminder({ id: Number(id), ...value }); else await removeReminder(Number(id)); }
 }
 
@@ -59,13 +75,13 @@ async function download() {
   const q = new URLSearchParams({ q: FIND, orderBy: 'createdTime', fields: 'files(id)', pageSize: '10' });
   const id = (await (await drive(`drive/v3/files?${q}`)).json()).files?.[0]?.id; if (!id) return { id: null, items: {} };
   const data = await (await drive(`drive/v3/files/${id}?alt=media`)).json();
-  if (!(data?.v === 1 || data?.v === 2) || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
+  if (!([1, 2, 3].includes(data?.v)) || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
   return { id, items: data.items };
 }
-// v: 2 od kartoteki klientów. Starszy Miko odmówi zapisu, zamiast uznać nieznane wpisy za skasowane.
+// v: 2 od kartoteki klientów, 3 od wydatków, dat i czasu pracy. Starszy Miko odmówi zapisu, zamiast uznać nieznane wpisy za skasowane.
 async function save(id, items) {
-  id ??= (await (await drive('drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FILE, appProperties: MARK, description: 'Notatki, listy i przypomnienia Mika. Nie usuwaj ani nie zmieniaj zawartości.' }) })).json()).id;
-  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 2, items }) });
+  id ??= (await (await drive('drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FILE, appProperties: MARK, description: 'Notatki, listy, przypomnienia, wydatki, daty i czas pracy z Mika. Nie usuwaj ani nie zmieniaj zawartości.' }) })).json()).id;
+  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 3, items }) });
 }
 // Pusty plik po przerwanym pierwszym zapisie traktuję jak brak danych.
 async function once() {
@@ -94,7 +110,7 @@ export function createSync({ onChange, onState, always = false }) {
     await busy; busy = null; if (again) { again = false; soon(); }
   }
   const soon = (ms = 3000) => { clearTimeout(timer); timer = setTimeout(run, ms); };
-  store.watch(k => { if (/^(notes|reminders|settings|clients|templates|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(); } });
+  store.watch(k => { if (/^(notes|reminders|settings|clients|templates|expenses|important|work|work-now|work-rates|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(); } });
   addEventListener('online', () => soon(1000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(500); });
   setInterval(() => { if (always || !document.hidden) run(); }, 3 * 6e4);

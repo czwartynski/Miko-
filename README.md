@@ -43,7 +43,7 @@ Miko dobiera specjalistę do pytania, a kolor oczu pokazuje, kto odpowiada. Moż
 
 ## Konto Google: wspólne dane na telefonie i komputerze
 
-Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia i tematy są wspólne. Klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w jednym pliku „Miko - wspólne dane.json” na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.file`).
+Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy są wspólne. Miejsce parkowania, klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w jednym pliku „Miko - wspólne dane.json” na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.file`).
 
 Konfiguracja, raz:
 
@@ -131,15 +131,15 @@ Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
 
 ## Daty, nawyki, szukanie i pomoc w drodze
 
-- **Ważne daty i urodziny**: „Ubezpieczenie auta kończy się 15 maja”, „Anna ma urodziny 12 marca”, „Napisz życzenia urodzinowe”. Miko przypomina przed terminem. W APK urodziny można wczytać z kontaktów. Daty zostają w urządzeniu i w kopii zapasowej, a przypomnienia o nich synchronizują się jak inne. Kod: `src/important.js`.
+- **Ważne daty i urodziny**: „Ubezpieczenie auta kończy się 15 maja”, „Anna ma urodziny 12 marca”, „Napisz życzenia urodzinowe”. Miko przypomina przed terminem. W APK urodziny można wczytać z kontaktów. Daty i przypomnienia o nich synchronizują się po zalogowaniu. Kod: `src/important.js`.
 - **Nawyki**: „Dodaj nawyk szklanka wody o 10”. To codzienne przypomnienie z odhaczaniem i serią dni (`src/habits.js`).
 - **Szukaj**: „Gdzie zapisałem numer polisy?” przeszukuje notatki, listy, przypomnienia, klientów, daty i wydatki (`src/find.js`).
 - **Zapytaj o plik**: PDF, Word i tekst do 14 MB. Wymaga AI; plik trafia do wybranego dostawcy (`src/ask-file.js`).
 - **Oferty**: stan „wysłana” ustawia przypomnienie po czterech dniach. „Wysłałem ofertę Kowalskiemu”, „Które oferty czekają?” (`src/offers.js`).
 - **Lokalizacja**: „Miałem wypadek”, „Wyślij moją lokalizację do Anny”, „Znajdź najbliższą stację i nawiguj”. SMS zawsze wysyła użytkownik, a adres podaje system Android (`src/skills/place.js`).
 - **Parking**: „Zaparkowałem tutaj”, „Zaparkowałem na poziomie -2, miejsce 14”, „Zaprowadź mnie do auta”. Pamięta jedno, ostatnie miejsce (`src/skills/place.js`).
-- **Czas pracy**: przycisk Start i Stop, poprawianie wpisów, sumy miesięczne i kopiowanie zestawienia (`src/work.js`). Dane zostają w urządzeniu i w kopii zapasowej.
-- **Zakupy SMS-em**: „Wyślij listę zakupów do Anny” albo przycisk w oknie list (`src/skills/lists.js`).
+- **Czas pracy**: przycisk Start i Stop, stawka godzinowa osobno dla każdego klienta, poprawianie wpisów, sumy miesięczne i zestawienie w Wordzie (`src/work.js`). Na Androidzie Start i Stop są też na widżecie: naciśnięcia czekają w telefonie, aż aplikacja je zapisze (`MikoWidget.java`, `src/widget.js`).
+- **Zakupy dla kogoś i od kogoś**: „Wyślij listę zakupów do Anny”, „Udostępnij osobie” albo komunikator. Otrzymaną wiadomość udostępnia się do Mika lub wkleja, a on dopisuje brakujące produkty (`src/share-list.js`).
 
 ## Mowa na komputerze i „Hej Miko”
 

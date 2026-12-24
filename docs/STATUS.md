@@ -11,7 +11,8 @@
 - Przypomnienia cykliczne: leki, rachunki, „Zrobione” i „Za 10 minut”
 - Bezpieczeństwo: ocena wiadomości i linków, CERT Polska, pliki w VirusTotal
 - Tłumacz tekstów, dyktowania i nagrań
-- Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy
+- Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy
+- Stawka godzinowa, zestawienie czasu pracy w Wordzie, Start i Stop na widżecie Androida
 - Przypomnienia: odkładanie na dowolny termin, pilnowanie do potwierdzenia, spotkania z dnia i powiadomienie pół godziny wcześniej (APK)
 - Widżet: Android (plan dnia, mikrofon), Windows i Mac (okienko na pulpicie, bez kalendarza)
 - Kalendarz w APK: zajętość, wolne terminy, tydzień i miesiąc, kalendarze udostępnione, spotkania cykliczne, przypomnienia jako wpisy
@@ -38,6 +39,7 @@
 - Agent `tester` i próby `npm run proby`; agenci mają osobne modele i poziomy, żeby zużywać mniej
 - Ważne daty i urodziny z życzeniami, nawyki z odhaczaniem, szukanie we wszystkim, pytania o PDF i Word, stany ofert z przypomnieniem, cztery nowe szablony
 - Lokalizacja SMS-em, 112, najbliższe miejsca z nawigacją; generator haseł we wtyczce
+- Udostępnianie listy zakupów i dopisywanie listy otrzymanej od innej osoby
 - Zapamiętane miejsce parkowania, licznik czasu pracy, lista zakupów SMS-em
 - Kopia zapasowa w jednym pliku, sprawdzanie nowej wersji
 
@@ -67,6 +69,9 @@
 - Pytania o prawdziwy PDF z prawdziwym kluczem AI (sprawdzone na udawanym serwerze)
 - Wstawianie hasła na prawdziwych stronach logowania
 - Parkowanie (droga piesza w Mapach) i SMS z listą zakupów na prawdziwym telefonie; otwieranie SMS-a na Windowsie i Macu
+- Wybór osoby, okno udostępniania i odbiór listy z komunikatora na prawdziwym telefonie
+- Przycisk Start/Stop na widżecie na prawdziwym telefonie (skompilowany, obsługa zapisu sprawdzona testem)
+- Wspólne wydatki, daty i czas pracy na prawdziwym koncie Google (sprawdzone na udawanym serwerze)
 - Imieniny z Wikipedii (z chmury blokował je limit zapytań)
 - Widżety Androida (plan dnia i ikonka) na prawdziwym telefonie; przeciąganie ikonki na Windows i Macu
 - Zapis spotkania w prawdziwym kalendarzu telefonu

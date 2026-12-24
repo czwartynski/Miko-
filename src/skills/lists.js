@@ -1,8 +1,9 @@
 import { core, norm, plural } from './util.js';
 import { store } from '../settings.js';
+import { isNative } from '../native.js';
+import { canShare, listText, offerList, parseList, pasted, sendToPerson, shareText } from '../share-list.js';
 import { smsPicks, smsTo } from './phone.js';
 const NAMES = { zadania: 'zadań', zakupy: 'zakupów' };
-export const listText = all => `Zakupy:\n${all.map(x => `- ${x}`).join('\n')}`;
 const split = s => s.split(/\s*,\s*|\s+(?:i|oraz)\s+/).map(x => x.trim()).filter(Boolean);
 export default {
   name: 'listy', direct: true,
@@ -10,7 +11,9 @@ export default {
   inputSchema: { type: 'object', properties: { list: { type: 'string', enum: ['zadania', 'zakupy'] }, action: { type: 'string', enum: ['add', 'list', 'done', 'clear'] }, items: { type: 'array', items: { type: 'string' }, description: 'pozycje do dodania lub odhaczenia' } }, required: ['list', 'action'], additionalProperties: false },
   match(text) {
     if (/^(prosze )?((otworz|pokaz)( mi)? )?(moje |swoje )?listy[.]?$/.test(norm(text))) return { action: 'open' };
-    const raw = text.normalize('NFC').trim().replace(/[.!?]+$/, ''), sms = raw.match(/^(?:(?:miko|proszę)[, ]+)*(?:wyślij|prześlij|podeślij)(?:\s+(?!list|zakup|moj)(\p{L}+))?\s+(?:moją\s+)?(?:list[ęe](?:\s+zakupów)?|zakupy)(?:\s+(?:przez\s+)?sms(?:-?em)?)?(?:\s+(?:do|dla)\s+(.+?))?(?:\s+sms(?:-?em)?)?$/iu);
+    const raw = text.normalize('NFC').trim().replace(/[.!?]+$/, ''), sms = raw.match(/^(?:(?:miko|proszę)[, ]+)*(?:wyślij|prześlij|podeślij|udostępnij)(?:\s+(?!list|zakup|moj)(\p{L}+))?\s+(?:moją\s+)?(?:list[ęe](?:\s+zakupów)?|zakupy)(?:\s+(?:przez\s+)?sms(?:-?em)?)?(?:\s+(?:do|dla)\s+(.+?))?(?:\s+sms(?:-?em)?)?$/iu);
+    if (/^(?:(?:miko|proszę)[, ]+)*(?:wklej|zaimportuj|importuj|wczytaj)(?: mi)? (?:list[ęe](?: zakupów)?|zakupy)(?: ze schowka)?$/iu.test(raw)) return { list: 'zakupy', action: 'paste' };
+    const got = /\n|:/.test(text) && !/^\s*(?:dodaj|dopisz|zapisz|wpisz|miko)/iu.test(text) ? parseList(text) : null; if (got) return { list: 'zakupy', action: 'offer', items: got };
     if (sms) { const who = sms[2] ?? (sms[1] && !/^(mi|proszę)$/i.test(sms[1]) ? sms[1] : null); return { list: 'zakupy', action: 'send', ...(who ? { who } : {}) }; }
     const q = core(text), low = text.trim().replace(/[.!]$/, ''), has = (k, i) => store.get(`list-${k}`, []).some(a => norm(a).includes(norm(i)));
     if (/^(lista( zakupow)?|co (jest |mam )?(jeszcze )?(na )?liscie( zakupow)?|zakupy|co (trzeba |musze )(jeszcze )?kupic)$/.test(q)) return { list: 'zakupy', action: 'list' };
@@ -35,10 +38,12 @@ export default {
     if (action === 'open') { ctx?.openLists?.(); return { say: 'Oto Twoje listy.' }; }
     if (!NAMES[list]) return { say: 'Nie mam takiej listy.' };
     const key = `list-${list}`; let all = store.get(key, []);
+    if (action === 'offer') return offerList(items, ctx);
+    if (action === 'paste') { try { const got = parseList(await pasted(), true); return got ? offerList(got, ctx) : { say: 'W schowku nie ma listy zakupów.' }; } catch (e) { return { say: e.message }; } }
     if (action === 'send') {
       if (!all.length) return { say: 'Lista zakupów jest pusta, nie ma czego wysłać.' };
       let to; try { to = await smsTo(who); } catch (e) { return { say: e.message }; }
-      return { say: `Lista gotowa: ${all.length} ${plural(all.length, 'pozycja', 'pozycje', 'pozycji')}. Dotknij, a przygotuję SMS${to ? ` do: ${to.name}` : ''}.`, lines: [all.join(', ')], picks: smsPicks(listText(all), to, ctx) };
+      return { say: `Lista gotowa: ${all.length} ${plural(all.length, 'pozycja', 'pozycje', 'pozycji')}. Wybierz, jak ją wysłać.`, lines: [all.join(', ')], picks: [...(isNative && !to ? [{ label: 'Wybierz osobę', run: () => sendToPerson(listText(all)).catch(e => ctx.reply({ say: e.message })) }] : []), ...(canShare ? [{ label: isNative ? 'Inna aplikacja' : 'Udostępnij', run: () => shareText(listText(all)).catch(e => ctx.reply({ say: e.message })) }] : []), ...smsPicks(listText(all), to, ctx).slice(isNative && !to ? 1 : 0)] };
     }
     items = items.filter(i => typeof i === 'string' && i.trim()).map(i => i.trim());
     if (action === 'add' && items.length) { all.push(...items); store.set(key, all); return { say: `Dopisałem do listy ${NAMES[list]}: ${items.join(', ')}.`, data: all, gesture: 'nod' }; }

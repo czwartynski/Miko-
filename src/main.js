@@ -47,6 +47,7 @@ import { createFind } from './find.js';
 import { createDates } from './dates-view.js';
 import { createHabits } from './habits.js';
 import { createWork } from './work.js';
+import { offerList, parseList } from './share-list.js';
 import { createAskFile } from './ask-file.js';
 import { planDates } from './important.js';
 import { createTalk, talk } from './talk.js';
@@ -195,7 +196,7 @@ const ctx = {
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
   openTranslator: o => translator.open(o),
-  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: () => workView.open(), openFile: () => fileView.open(),
+  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openFile: () => fileView.open(),
   screen: on => on ? (screenView.available && screenView.open(), screenView.available) : screenView.stop(),
   openEvent: o => eventsView.open(o),
   openSafety: () => safety.open(),
@@ -383,8 +384,10 @@ desktop?.onVisible(v => { android?.pause(!v); if (!v) asleep(); });
 const closeAll = () => { for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'dlg-alarm') d.close(); };
 const typeNow = () => { closeAll(); $('text').focus(); if (isNative) Assistant.keyboard().catch(console.warn); };
 const command = c => ({ listen: () => listen(), note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open(), type: typeNow, mail: () => { closeAll(); mailView.open('', true); }, screen: () => { closeAll(); screenView.open(); }, screenstop: () => screenView.stop() })[c]?.();
-desktop?.onCommand(command); desktop?.onText?.(t => mailView.open(t));
-const widget = createWidget({ onCommand: command, onText: t => mailView.open(t) });
+desktop?.onCommand(command); const gotText = t => { const got = parseList(t); if (!got) return mailView.open(t); closeAll(); interrupt(); answer('', offerList(got, ctx)); }; // tekst udostępniony z innej aplikacji
+$('text').addEventListener('paste', e => { const t = e.clipboardData?.getData('text/plain') ?? '', got = parseList(t); if (got && !$('text').value) { e.preventDefault(); gotText(t); } });
+desktop?.onText?.(gotText);
+const widget = createWidget({ onCommand: command, onText: gotText });
 if (widget.available) { $('btn-widget').hidden = $('btn-widget-icon').hidden = false; $('btn-widget').textContent = desktop ? 'Pokaż plan dnia na pulpicie' : 'Dodaj plan dnia do ekranu telefonu'; $('btn-widget-icon').textContent = desktop ? 'Pokaż ikonkę Miko na pulpicie' : 'Dodaj ikonkę Miko do ekranu telefonu'; }
 const pin = icon => async () => { try { if (!await widget.pin(icon)) { $('dlg-settings').close(); show('', 'Przytrzymaj palec na pustym miejscu ekranu telefonu, wybierz Widżety i znajdź Mika.'); } } catch (e) { console.warn(e); } };
 $('btn-widget').onclick = pin(false); $('btn-widget-icon').onclick = pin(true);
@@ -404,11 +407,11 @@ $('photo').onchange = async e => {
 let login = null, syncNote = '';
 const sync = isClaudeHost || talk ? null : createSync({
   always: Boolean(desktop), onState: t => { syncNote = t; showAccount(); },
-  onChange: () => { notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); },
+  onChange: () => { notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); if ($('dlg-dates').open) datesView.refresh(); planDates().catch(console.warn); },
 });
 function showAccount() {
   const inside = signedIn(), at = store.get('synced');
-  $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia i tematy są wspólne na telefonie i komputerze.';
+  $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy są wspólne na telefonie i komputerze.';
   $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = !login; $('acc-code').hidden = !login || isNative; $('acc-setup').hidden = inside;
 }
 if (isNative) {

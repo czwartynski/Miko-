@@ -3,15 +3,22 @@
 Miko to osobisty asystent działający na urządzeniu użytkownika. Autor nie prowadzi serwera i nie otrzymuje danych użytkowników. W aplikacji nie ma reklam ani śledzenia.
 
 ## Co zostaje w urządzeniu
-Notatki, listy, przypomnienia, kartoteka klientów, szablony dokumentów, rozmowy, nagrania, ustawienia i klucze do usług.
+Notatki, listy, przypomnienia, kartoteka klientów, wydatki, ważne daty, czas pracy, miejsce parkowania, szablony dokumentów, rozmowy, nagrania, ustawienia i klucze do usług.
 
 Kopię zapasową użytkownik tworzy sam i sam wybiera, gdzie zapisać plik. Nie ma w nim kluczy ani haseł, ale nie jest zaszyfrowany.
 
 ## Kontakty i telefon
-Na Androidzie, po zgodzie użytkownika, Miko odczytuje kontakty dopiero na polecenie „zadzwoń do…”, żeby znaleźć numer. Nie zapisuje ich i nigdzie nie wysyła, także do modułu AI. Połączenie rusza tylko na polecenie użytkownika. Do kartoteki trafia tylko kontakt wskazany w systemowym oknie wyboru.
+Na Androidzie, po zgodzie użytkownika, Miko odczytuje kontakty dopiero na polecenie „zadzwoń do…” albo „wyślij do…”, żeby znaleźć numer, oraz po dotknięciu „Urodziny z kontaktów”. Wtedy zapisuje w ważnych datach tylko imię i dzień urodzin. Poza tym nie zapisuje kontaktów i nigdzie nie wysyła, także do modułu AI. Połączenie rusza tylko na polecenie użytkownika. Do kartoteki trafia tylko kontakt wskazany w systemowym oknie wyboru.
+
+Listę zakupów można wysłać osobie wskazanej w systemowym oknie kontaktów. Miko nie czyta SMS-ów, a schowek odczytuje tylko po dotknięciu „Wklej listę” albo na polecenie użytkownika.
+
+SMS Miko tylko przygotowuje. Wysyła go użytkownik w swojej aplikacji do wiadomości.
+
+## Lokalizacja
+Miko odczytuje położenie dopiero na polecenie, na przykład „Wyślij moją lokalizację”, „Zaparkowałem tutaj” albo przy pytaniu o pogodę w okolicy. Nie śledzi go w tle. Na Androidzie adres podaje usługa systemowa telefonu, a pogodę Open-Meteo. Miejsce parkowania zostaje w urządzeniu.
 
 ## Konto Google (opcjonalne)
-- Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia, śledzone tematy, kartoteka klientów i własne szablony tekstowe. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
+- Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia, śledzone tematy, kartoteka klientów, własne szablony tekstowe, wydatki, ważne daty i czas pracy. Miejsca parkowania w nim nie ma. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
 - Miko używa zakresu `drive.file`, więc widzi tylko pliki, które sam utworzył. Adres e-mail pokazuje w ustawieniach, żeby było wiadomo, które konto jest połączone.
 - W wersji przeglądarkowej można osobno połączyć Kalendarz Google, tylko do odczytu.
 - Dane z konta Google nie są sprzedawane ani używane do reklam lub trenowania modeli przez autora.

@@ -80,8 +80,8 @@ export async function testSound() {
   await N.schedule({ notifications: [{ id: 1899999999, title: 'Miko przypomina', body: 'To tylko próba dźwięku.', channelId: channel(), sound: 'miko_przypomnienie.ogg', schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true }, extra: { test: true } }] });
   return why;
 }
-export async function addReminder({ at, text, noteId, repeat, of, habit }) {
-  const r = { id: newId(), at: repeat ? nextAt(repeat) : at, text, noteId, repeat, made: Date.now(), ...(of ? { of } : {}), ...(habit ? { habit: true, log: [] } : {}) };
+export async function addReminder({ id, at, text, noteId, repeat, of, habit }) {
+  const r = { id: id ?? newId(), at: repeat ? nextAt(repeat) : at, text, noteId, repeat, made: Date.now(), ...(of ? { of } : {}), ...(habit ? { habit: true, log: [] } : {}) };
   if (!r.at) throw new Error('Nie znalazłem żadnego terminu dla tego przypomnienia.');
   if (isNative) { r.nids = await schedule(r); r.ch = channel(); }
   else if (!desktop && globalThis.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});

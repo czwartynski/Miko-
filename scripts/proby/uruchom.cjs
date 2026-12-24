@@ -1,4 +1,5 @@
 // Klika po Miku jak użytkownik. Użycie: npm run proby [nazwa ...]. Zrzuty i zapisy trafiają do folderu tymczasowego.
+process.env.LANG ||= 'C.UTF-8'; // bez tego Chromium gubi polskie litery w nazwach pobieranych plików
 const { spawn, execSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const ROOT = path.join(__dirname, '../..'), OUT = process.env.PROBY_OUT ?? fs.mkdtempSync(path.join(os.tmpdir(), 'miko-proby-')), LIMIT = 120000; fs.mkdirSync(OUT, { recursive: true });
 const all = fs.readdirSync(__dirname).filter(f => f.endsWith('.cjs') && f !== 'uruchom.cjs').map(f => f.slice(0, -4)), want = process.argv.slice(2), HEAVY = ['mowa']; // mowa pobiera pół gigabajta, więc tylko na życzenie

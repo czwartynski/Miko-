@@ -12,4 +12,5 @@
     <string name="widget_icon_about">Dotknij Mika i od razu mów</string>
     <string name="widget_type">Zadaj pytanie</string>
     <string name="widget_rem">Przypomnienia</string>
+    <string name="widget_work">▶ Praca</string>
 </resources>

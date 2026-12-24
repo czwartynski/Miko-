@@ -122,7 +122,7 @@ app.whenReady().then(() => {
     const file = path.normalize(path.join(ROOT, decodeURIComponent(new URL(req.url).pathname)));
     return file.startsWith(ROOT + path.sep) ? net.fetch(pathToFileURL(file).toString()) : new Response('', { status: 404 });
   });
-  const allowed = ['media', 'notifications', 'clipboard-sanitized-write', 'screen-wake-lock', 'persistent-storage'];
+  const allowed = ['media', 'notifications', 'clipboard-sanitized-write', 'clipboard-read', 'screen-wake-lock', 'persistent-storage'];
   const own = u => String(u ?? '').startsWith(ORIGIN);
   session.defaultSession.setPermissionCheckHandler((wc, p, origin) => own(origin) && (allowed.includes(p) || p === 'display-capture'));
   session.defaultSession.setPermissionRequestHandler(async (wc, p, done, d) => {

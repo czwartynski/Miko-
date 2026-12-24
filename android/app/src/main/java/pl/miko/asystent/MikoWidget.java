@@ -28,6 +28,7 @@ import org.json.JSONObject;
 // Widżet z planem dnia. Kalendarz czyta sam, przypomnienia i zadania dostaje z aplikacji.
 public class MikoWidget extends AppWidgetProvider {
     static final String COMMAND = "miko-command";
+    private static final String WORK = "pl.miko.asystent.WORK";
     private static final Locale PL = new Locale("pl");
     private static final int[] LINES = { R.id.widget_line1, R.id.widget_line2, R.id.widget_line3, R.id.widget_line4, R.id.widget_line5, R.id.widget_line6, R.id.widget_line7 };
 
@@ -39,6 +40,52 @@ public class MikoWidget extends AppWidgetProvider {
     static void refreshSoon(Context c) {
         Context app = c.getApplicationContext();
         new Thread(() -> refresh(app)).start();
+    }
+
+    // ---- licznik pracy: Start i Stop bez otwierania aplikacji. Naciśnięcia czekają w telefonie, aż Miko je zapisze.
+    private static android.content.SharedPreferences prefs(Context c) { return c.getSharedPreferences("widget", Context.MODE_PRIVATE); }
+
+    static synchronized JSONArray workEvents(Context c) {
+        try { return new JSONArray(prefs(c).getString("work", "[]")); } catch (org.json.JSONException e) { return new JSONArray(); }
+    }
+
+    static synchronized void workDone(Context c, int n) {
+        JSONArray old = workEvents(c), left = new JSONArray();
+        for (int i = n; i < old.length(); i++) left.put(old.opt(i));
+        prefs(c).edit().putString("work", left.toString()).commit();
+    }
+
+    // Godzina startu albo 0: stan z aplikacji i to, co naciśnięto od tamtej pory.
+    private static long workFrom(Context c, JSONObject data) {
+        long from = data.optLong("work", 0);
+        JSONArray events = workEvents(c);
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject e = events.optJSONObject(i);
+            if (e == null) continue;
+            if ("stop".equals(e.optString("go"))) from = 0; else if (from == 0) from = e.optLong("at");
+        }
+        return from;
+    }
+
+    private static JSONObject data(Context c) {
+        try { return new JSONObject(prefs(c).getString("data", "{}")); } catch (org.json.JSONException e) { return new JSONObject(); }
+    }
+
+    private static synchronized void toggleWork(Context c) {
+        JSONArray events = workEvents(c);
+        long now = System.currentTimeMillis();
+        JSONObject last = events.optJSONObject(events.length() - 1);
+        if (last != null && Math.abs(now - last.optLong("at")) < 800) return; // podwójne dotknięcie
+        try { events.put(new JSONObject().put("go", workFrom(c, data(c)) == 0 ? "start" : "stop").put("at", now)); } catch (org.json.JSONException e) { return; }
+        prefs(c).edit().putString("work", events.toString()).commit();
+    }
+
+    @Override
+    public void onReceive(Context c, Intent i) {
+        if (!WORK.equals(i.getAction())) { super.onReceive(c, i); return; }
+        PendingResult result = goAsync();
+        Context app = c.getApplicationContext();
+        new Thread(() -> { try { toggleWork(app); refresh(app); } finally { result.finish(); } }).start();
     }
 
     @Override
@@ -57,8 +104,7 @@ public class MikoWidget extends AppWidgetProvider {
     }
 
     private static RemoteViews build(Context c) {
-        JSONObject data;
-        try { data = new JSONObject(c.getSharedPreferences("widget", Context.MODE_PRIVATE).getString("data", "{}")); } catch (org.json.JSONException e) { data = new JSONObject(); }
+        JSONObject data = data(c);
         List<String> lines = plan(c, data, 0);
         boolean tomorrow = false;
         if (lines.isEmpty()) { lines = plan(c, data, 1); tomorrow = !lines.isEmpty(); }
@@ -76,6 +122,12 @@ public class MikoWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.widget_mic, open(c, "listen"));
         v.setOnClickPendingIntent(R.id.widget_type, open(c, "type"));
         v.setOnClickPendingIntent(R.id.widget_rem, open(c, "rem"));
+        long from = workFrom(c, data);
+        v.setViewVisibility(R.id.widget_work_start, from == 0 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.widget_work_clock, from == 0 ? View.GONE : View.VISIBLE);
+        v.setChronometer(R.id.widget_work_clock, android.os.SystemClock.elapsedRealtime() - (from == 0 ? 0 : System.currentTimeMillis() - from), "■ %s", from != 0);
+        v.setContentDescription(R.id.widget_work, from == 0 ? "Włącz licznik czasu pracy" : "Zatrzymaj licznik czasu pracy");
+        v.setOnClickPendingIntent(R.id.widget_work, PendingIntent.getBroadcast(c, 2, new Intent(c, MikoWidget.class).setAction(WORK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         return v;
     }
 

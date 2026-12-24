@@ -19,5 +19,5 @@ export function createDates({ onWish }) {
     try { putDate({ title: k === 'birthday' && !/urodzin/i.test($('dt-title').value) && $('dt-title').value.trim() ? `Urodziny: ${$('dt-title').value.trim()}` : $('dt-title').value, kind: k, year, month, day, lead: k === 'birthday' ? 0 : Number($('dt-lead').value) }); $('dt-title').value = $('dt-date').value = ''; list(); info('Zapisane.'); await planDates(); } catch (x) { info(x.message); }
   };
   $('dt-phone').onclick = async () => { info('Czytam kontakty.'); try { const n = importBirthdays((await Assistant.birthdays()).people); list(); info(n ? `Dodane urodziny: ${n}.` : 'Nie znalazłem nowych urodzin w kontaktach.'); if (n) await planDates(); } catch (x) { info(x.message); } };
-  return { open() { info(''); kind(); list(); if (!$('dlg-dates').open) $('dlg-dates').showModal(); $('dlg-dates').scrollTop = 0; } };
+  return { refresh: list, open() { info(''); kind(); list(); if (!$('dlg-dates').open) $('dlg-dates').showModal(); $('dlg-dates').scrollTop = 0; } };
 }
