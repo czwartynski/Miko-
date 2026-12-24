@@ -1,8 +1,9 @@
 import { norm, dayOffset, dayName, addDays, localDate, plural } from './util.js';
 import { busyAt, gaps, slots } from '../free.js';
 import { parseTime } from './alarm.js';
-import { googleEvents, googleReady } from '../google.js';
-import { isNative, desktop, Assistant } from '../native.js';
+import { calendarReady, googleCalendar } from '../google.js';
+import { calendarOn } from '../account.js';
+import { isNative, Assistant } from '../native.js';
 
 export function calendarRange(input) {
   const today = addDays(new Date(), 0), from = addDays(today, input.day_offset ?? 0);
@@ -80,9 +81,9 @@ function slotAnswer({ find, days = 14, part, who, label }, events, from) {
   const start = ms => { const d = new Date(ms); return `${localDate(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   return { say: `Wolne terminy${where}: ${list.map(time).join('; ')}. Szukałem ${span}.`, show: `Wolne terminy${where} ${span}. Wybierz, aby dodać spotkanie.`, picks: list.map(ms => ({ label: time(ms), event: { start: start(ms), length: find } })), data: list.map(start) };
 }
-export const canRead = async () => isNative ? (await Assistant.checkPermissions()).calendar === 'granted' : !desktop && googleReady();
+export const canRead = async () => isNative ? (await Assistant.checkPermissions()).calendar === 'granted' : calendarReady();
 export async function loadEvents(from, to) {
-  if (!isNative) return { events: await googleEvents(from, to), calendars: [] };
+  if (!isNative) return googleCalendar(from, to);
   // APK czyta kalendarz telefonu, z którym konto Google synchronizuje się samo.
   const { events, calendars = [] } = await Assistant.calendar({ from: from.getTime(), to: to.getTime() }), day = ms => new Date(ms).toISOString().slice(0, 10);
   return { calendars, events: events.map(e => ({ ...e, start: e.allDay ? day(e.start) : new Date(e.start).toISOString(), ...(e.allDay ? { end: day(e.end) } : {}) }))
@@ -105,29 +106,31 @@ export default {
   },
   async run(input) {
     if (input.write) return { say: 'Umiem dodać spotkanie, ale zmiany i usuwanie zrób w aplikacji kalendarza.' };
-    if ((input.names || input.who) && !isNative) return { say: 'Kalendarze innych osób widzę tylko w wersji na telefon z Androidem.' };
     const { from, to } = calendarRange(input.busy || input.free ? { ...input, days: 1 } : input);
-    if (desktop) return { say: 'W wersji na komputer nie mam jeszcze dostępu do Kalendarza Google. Zapytaj mnie o niego w telefonie.', data: { blad: 'niedostępny' } };
-    if (!isNative && !googleReady()) return { say: 'Kalendarz Google nie jest jeszcze połączony. Otwórz ustawienia i wybierz „Połącz Kalendarz Google”.', data: { blad: 'niepołączony' } };
-    let { events, calendars } = await loadEvents(from, to);
-    if (input.names) return { say: calendars.length ? `Widzę kalendarze: ${calendars.join(', ')}.` : 'Nie widzę w telefonie żadnego kalendarza.', data: calendars };
-    if (input.who) {
-      const hit = matchCalendar(input.who, calendars);
-      if (hit.length !== 1) return { say: hit.length ? `Pasuje kilka kalendarzy: ${hit.join(', ')}. Podaj pełniejszą nazwę.` : `Nie widzę kalendarza „${input.who}”. ${calendars.length ? `Widzę: ${calendars.join(', ')}. ` : ''}Udostępniony kalendarz włącz najpierw w aplikacji Kalendarz Google.`, data: { kalendarze: calendars } };
-      input = { ...input, who: hit[0] }; events = events.filter(e => e.calendar === hit[0]);
-    }
-    if (input.find > 0) return slotAnswer(input, events, from);
-    if (input.busy || input.free) return { say: freeAnswer(input, events), data: events };
-    const multi = (input.days ?? 1) > 1, when = multi ? input.label ?? 'w najbliższych dniach' : dayName(input.day_offset ?? 0);
-    const Up = when[0].toUpperCase() + when.slice(1), book = input.who ? `w kalendarzu „${input.who}”` : 'w kalendarzu';
-    if (!events.length) return { say: input.who ? `${Up} ${book} nic nie ma.` : `${Up} nie masz nic w kalendarzu.`, data: [] };
-    const line = e => {
-      const day = multi ? new Intl.DateTimeFormat('pl', { weekday: 'long', ...((input.day_offset ?? 0) + input.days > 7 ? { day: 'numeric', month: 'long' } : {}) }).format(new Date(e.allDay ? `${e.start}T00:00` : e.start)) + ' ' : '';
-      return `${day}${e.allDay ? 'cały dzień' : hm(e.start)}: ${input.who ? e.title : named(e)}`;
-    };
-    // Długą listę widać na ekranie, a na głos idą tylko trzy najbliższe.
-    if (multi && events.length > 6) return { say: `${Up} ${book} jest ${events.length} ${plural(events.length, 'wydarzenie', 'wydarzenia', 'wydarzeń')}. Najbliższe: ${events.slice(0, 3).map(line).join('; ')}. Całą listę masz na ekranie.`, show: `${Up} ${book}: ${events.length} ${plural(events.length, 'wydarzenie', 'wydarzenia', 'wydarzeń')}.`, lines: events.map(line), data: events };
-    const more = events.length > 6 ? ` I jeszcze ${events.length - 6} kolejnych.` : '';
-    return { say: `W${book.slice(1)} ${when}: ${events.slice(0, 6).map(line).join('; ')}.${more}`, data: events };
+    if (!isNative && !calendarReady()) return { say: 'Kalendarz Google nie jest jeszcze połączony. Otwórz ustawienia i wybierz „Połącz Kalendarz Google”.', data: { blad: 'niepołączony' } };
+    if ((input.names || input.who) && !isNative && !calendarOn()) return { say: 'Widzę teraz tylko Twój główny kalendarz. Aby zobaczyć udostępnione, w ustawieniach, w części „Konto Google”, wybierz „Połącz Kalendarz Google”.' };
+    const got = await loadEvents(from, to), r = answer(input, got, from), miss = input.names ? [] : got.missing ?? [];
+    return miss.length ? { ...r, say: `${r.say} Nie mogłem teraz odczytać: ${miss.join(', ')}.`, ...(r.show ? { show: `${r.show} Nie mogłem odczytać: ${miss.join(', ')}.` } : {}) } : r;
   },
 };
+function answer(input, { events, calendars }, from) {
+  if (input.names) return { say: calendars.length ? `Widzę kalendarze: ${calendars.join(', ')}.` : 'Nie widzę żadnego kalendarza.', data: calendars };
+  if (input.who) {
+    const hit = matchCalendar(input.who, calendars);
+    if (hit.length !== 1) return { say: hit.length ? `Pasuje kilka kalendarzy: ${hit.join(', ')}. Podaj pełniejszą nazwę.` : `Nie widzę kalendarza „${input.who}”. ${calendars.length ? `Widzę: ${calendars.join(', ')}. ` : ''}Udostępniony kalendarz włącz najpierw na liście w Kalendarzu Google.`, data: { kalendarze: calendars } };
+    input = { ...input, who: hit[0] }; events = events.filter(e => e.calendar === hit[0]);
+  }
+  if (input.find > 0) return slotAnswer(input, events, from);
+  if (input.busy || input.free) return { say: freeAnswer(input, events), data: events };
+  const multi = (input.days ?? 1) > 1, when = multi ? input.label ?? 'w najbliższych dniach' : dayName(input.day_offset ?? 0);
+  const Up = when[0].toUpperCase() + when.slice(1), book = input.who ? `w kalendarzu „${input.who}”` : 'w kalendarzu';
+  if (!events.length) return { say: input.who ? `${Up} ${book} nic nie ma.` : `${Up} nie masz nic w kalendarzu.`, data: [] };
+  const line = e => {
+    const day = multi ? new Intl.DateTimeFormat('pl', { weekday: 'long', ...((input.day_offset ?? 0) + input.days > 7 ? { day: 'numeric', month: 'long' } : {}) }).format(new Date(e.allDay ? `${e.start}T00:00` : e.start)) + ' ' : '';
+    return `${day}${e.allDay ? 'cały dzień' : hm(e.start)}: ${input.who ? e.title : named(e)}`;
+  };
+  // Długą listę widać na ekranie, a na głos idą tylko trzy najbliższe.
+  if (multi && events.length > 6) return { say: `${Up} ${book} jest ${events.length} ${plural(events.length, 'wydarzenie', 'wydarzenia', 'wydarzeń')}. Najbliższe: ${events.slice(0, 3).map(line).join('; ')}. Całą listę masz na ekranie.`, show: `${Up} ${book}: ${events.length} ${plural(events.length, 'wydarzenie', 'wydarzenia', 'wydarzeń')}.`, lines: events.map(line), data: events };
+  const more = events.length > 6 ? ` I jeszcze ${events.length - 6} kolejnych.` : '';
+  return { say: `W${book.slice(1)} ${when}: ${events.slice(0, 6).map(line).join('; ')}.${more}`, data: events };
+}

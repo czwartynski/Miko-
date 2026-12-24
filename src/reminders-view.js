@@ -1,7 +1,8 @@
 // Okno „Przypomnienia”: dodawanie, zmiana i usuwanie, także cyklicznych (leki, rachunki).
 import { addReminder, loud, setLoud, testSound, markDone, moveReminder, removeReminder, upcoming, waiting } from './reminders.js';
 import { reminderToCalendar } from './skills/event.js';
-import { isNative, Assistant } from './native.js';
+import { desktop, isNative, Assistant } from './native.js';
+import { canRead } from './skills/calendar.js';
 import { meetingsOn, refreshMeetings, setMeetings, todayEvents } from './meetings.js';
 import { describeReminder, when } from './skills/reminder.js';
 import { localDate } from './skills/util.js';
@@ -44,7 +45,7 @@ export function createReminders({ persistent }) {
     }));
   }
   async function today() {
-    $('rem-meet-row').hidden = !isNative; $('rem-meet').checked = meetingsOn();
+    $('rem-meet-row').hidden = !isNative; $('rem-meet').checked = meetingsOn(); if (desktop) canRead().then(ok => { $('rem-meet-row').hidden = !ok; });
     try {
       const ev = await todayEvents(), hm = d => new Intl.DateTimeFormat('pl', { hour: 'numeric', minute: '2-digit' }).format(new Date(d));
       $('rem-today').replaceChildren(...(ev ? [el('h3', { textContent: 'Spotkania dziś' }), ...(ev.length ? ev : [null]).map(e => el('p', { textContent: e ? `${e.allDay ? 'Cały dzień' : hm(e.start)}  ${e.title}` : 'Nic więcej na dziś.' }))] : []));

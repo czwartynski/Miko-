@@ -16,7 +16,7 @@ import { addNote } from './notes-store.js';
 import { extractOffer, offerRequest, wantsOffer } from './offer.js';
 import { applyTheme, showThemes } from './themes.js';
 import { createTranslator } from './translate.js';
-import { account, configured, signedIn, signIn, signOut } from './account.js';
+import { account, calendarOn, configured, signedIn, signIn, signOut } from './account.js';
 import { createSync } from './sync.js';
 import { createClients } from './clients-view.js';
 import { createDocs } from './docs.js';
@@ -32,7 +32,8 @@ import { createWidget } from './widget.js';
 import { createEvents } from './event-view.js';
 import { createSafety } from './safety.js';
 import { createReminders } from './reminders-view.js';
-import { refreshMeetings } from './meetings.js';
+import { refreshMeetings, watchMeetings } from './meetings.js';
+import { googleCalendar } from './google.js';
 import { markDone, moveChannel, moveReminder, watchReminders } from './reminders.js';
 import { createTopics } from './topics.js';
 import { samples, toWav } from './recorder.js';
@@ -330,11 +331,12 @@ function ring(text, noteId, due) {
     });
     navigator.vibrate?.([200, 100, 200]);
   };
-  clearInterval(bell); beep(); bell = setInterval(beep, 1200);
+  clearInterval(bell); beep(); if (!due?.once) bell = setInterval(beep, 1200);
 }
 $('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
 if (!talk) watchAlarms(text => ring(text));
 if (!talk) watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text), onMorning: () => { closeAll(); ask('Skrót dnia'); } }).catch(console.warn);
+const meetings = watchMeetings({ onDue: t => { if ($('dlg-alarm').open) return false; ring(t, undefined, { ids: [], once: true }); }, onData: () => widget.refresh?.() });
 if (isNative && !talk) { moveChannel().then(refreshMeetings).then(async () => (await import('@capacitor/local-notifications')).LocalNotifications.deleteChannel({ id: 'przypomnienia' })).catch(console.warn); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetings().catch(console.warn); }); }
 
 // ---- ekran
@@ -411,25 +413,27 @@ const sync = isClaudeHost || talk ? null : createSync({
 });
 function showAccount() {
   const inside = signedIn(), at = store.get('synced');
-  $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy są wspólne na telefonie i komputerze.';
-  $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = !login; $('acc-code').hidden = !login || isNative; $('acc-setup').hidden = inside;
+  $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}${calendarOn() ? ' Kalendarz jest połączony, tylko do odczytu.' : ''}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy są wspólne na telefonie i komputerze.';
+  $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = !login; $('acc-cal').hidden = isNative || Boolean(login) || calendarOn(); $('acc-code').hidden = !login || isNative; $('acc-setup').hidden = inside;
 }
 if (isNative) {
   $('acc-code-setup').hidden = true; $('acc-app-setup').hidden = false;
   Assistant.appIdentity().then(a => { $('app-name').textContent = a.name; $('app-sha').textContent = a.sha1; }, console.warn);
   $('app-copy').onclick = () => navigator.clipboard.writeText($('app-sha').textContent).then(() => { $('app-copy').textContent = 'Skopiowane'; }, () => getSelection().selectAllChildren($('app-sha')));
 }
-$('acc-in').onclick = async () => {
+const enter = calendar => async () => {
   if (!configured()) { $('acc-setup').open = true; syncNote = 'Najpierw wklej identyfikator i hasło klienta, instrukcja jest poniżej.'; showAccount(); return; }
   const ctl = login = new AbortController(); syncNote = ''; $('acc-pin').textContent = ''; showAccount();
   try {
-    const ok = await signIn({ signal: ctl.signal, onCode: ({ code, url }) => { if (login !== ctl) return; $('acc-pin').textContent = code; $('acc-link').href = /^https:\/\/(www\.)?google\.com\//.test(url) ? url : 'https://www.google.com/device'; } });
-    if (login !== ctl) return; login = null; if (ok) sync.run();
+    const ok = await signIn({ calendar, signal: ctl.signal, onCode: ({ code, url }) => { if (login !== ctl) return; $('acc-pin').textContent = code; $('acc-link').href = /^https:\/\/(www\.)?google\.com\//.test(url) ? url : 'https://www.google.com/device'; } });
+    if (login !== ctl) return; login = null; if (ok) { showAccount(); await sync.run(); }
+    if (ok && calendar) try { const now = new Date(), { calendars } = await googleCalendar(now, new Date(now.getTime() + 36e5)); syncNote = `Widzę kalendarze: ${calendars.join(', ')}.`; meetings.load(); } catch (e) { console.warn(e); syncNote = e instanceof TypeError ? 'Nie mogę teraz odczytać kalendarza.' : e.message; }
   } catch (e) { if (login !== ctl) return; login = null; syncNote = e instanceof TypeError ? 'Nie mogę połączyć się z internetem.' : e.message; if (/Google Cloud/.test(syncNote)) $('acc-setup').open = true; }
   showAccount();
 };
+$('acc-in').onclick = enter(false); $('acc-cal').onclick = enter(true);
 $('acc-cancel').onclick = () => { login?.abort(); login = null; showAccount(); };
-$('acc-out').onclick = () => { signOut(); syncNote = 'Wylogowany. Dane zostają w tym urządzeniu.'; showAccount(); };
+$('acc-out').onclick = () => { signOut(); syncNote = 'Wylogowany. Dane zostają w tym urządzeniu.'; showAccount(); meetings.load(); };
 $('acc-sync').onclick = () => sync.run();
 $('acc-pin').onclick = () => navigator.clipboard.writeText($('acc-pin').textContent).catch(() => {});
 
@@ -454,11 +458,11 @@ $('btn-settings').onclick = () => { showPermissions($('perms')).catch(console.wa
   $('voice').replaceChildren(new Option(voices.length ? 'Automatyczny' : 'Brak polskiego głosu w systemie', ''), ...voices.map(v => new Option(v.name, v.voiceURI)));
   $('voice-row').hidden = isClaudeHost || isNative;
   document.querySelectorAll('.standalone').forEach(e => { e.hidden = isClaudeHost; });
-  $('vt').hidden = !canScan; $('account').hidden = isClaudeHost; if (!isClaudeHost) showAccount(); $('google').hidden = isClaudeHost || isNative || Boolean(desktop); $('gemini-voice').hidden = !desktop;
+  $('vt').hidden = !canScan; $('account').hidden = isClaudeHost; if (!isClaudeHost) showAccount(); $('google').hidden = isClaudeHost || isNative || Boolean(desktop) || calendarOn(); $('gemini-voice').hidden = !desktop;
   for (const f of FIELDS) { const el = $(f); if (el.type === 'checkbox') el.checked = settings[f]; else el.value = settings[f]; }
   $('redirect').textContent = redirectUri();
   $('google-state').textContent = googleReady() ? 'Połączony, tylko do odczytu.' : 'Niepołączony. Potrzebny jest darmowy identyfikator z Google Cloud, instrukcja jest w pliku README.';
-  $('btn-google').textContent = googleReady() ? 'Rozłącz' : 'Połącz Kalendarz Google';
+  $('btn-google').textContent = googleReady() ? 'Rozłącz' : 'Połącz kalendarz główny';
   $('morning').value = settings.morning; $('morning-info').textContent = ''; $('dlg-settings').showModal();
 };
 for (const f of FIELDS) $(f).addEventListener('change', e => {

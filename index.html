@@ -259,9 +259,10 @@
   <fieldset id="account"><legend>Konto Google</legend><p id="acc-state" role="status"></p>
     <div id="acc-code" class="verdict" role="status"><p>Otwórz stronę Google, zaloguj się i wpisz tam ten kod:</p><button type="button" id="acc-pin" aria-label="Kod, dotknij, aby skopiować"></button><p><a id="acc-link" href="https://www.google.com/device" target="_blank" rel="noopener">Otwórz google.com/device</a></p></div>
     <button type="button" class="plain primary" id="acc-in">Zaloguj kontem Google</button>
+    <button type="button" class="plain" id="acc-cal" hidden>Połącz Kalendarz Google</button>
     <div class="row"><button type="button" id="acc-sync">Synchronizuj teraz</button><button type="button" id="acc-out">Wyloguj</button><button type="button" id="acc-cancel">Anuluj logowanie</button></div>
     <details id="acc-setup"><summary>Jednorazowa konfiguracja</summary>
-      <div id="acc-code-setup"><p>Wejdź na console.cloud.google.com, załóż projekt i włącz Google Drive API. W ekranie zgody wybierz użytkowników zewnętrznych i opublikuj aplikację. Potem utwórz identyfikator klienta OAuth typu „TV i urządzenia z ograniczoną możliwością wpisywania” i wklej go tutaj, na każdym urządzeniu ten sam.</p>
+      <div id="acc-code-setup"><p>Wejdź na console.cloud.google.com, załóż projekt i włącz Google Drive API, a dla spotkań także Google Calendar API. W ekranie zgody wybierz użytkowników zewnętrznych i opublikuj aplikację. Potem utwórz identyfikator klienta OAuth typu „TV i urządzenia z ograniczoną możliwością wpisywania” i wklej go tutaj, na każdym urządzeniu ten sam.</p>
       <label>Identyfikator klienta<input id="googleSyncId" autocomplete="off" placeholder="...apps.googleusercontent.com"></label><label>Hasło klienta<input id="googleSyncSecret" type="password" autocomplete="off"></label></div>
       <div id="acc-app-setup" hidden><p>W Google Cloud, w tym samym projekcie, utwórz klienta OAuth typu Android i wpisz te dane. W projekcie musi być włączone Google Drive API.</p><p>Nazwa pakietu: <code id="app-name"></code></p><p>Odcisk cyfrowy SHA-1: <code id="app-sha"></code></p><button type="button" class="plain" id="app-copy">Kopiuj odcisk</button></div></details></fieldset>
   <fieldset><legend>Asystent</legend>
@@ -306,7 +307,7 @@
     <p id="google-state"></p>
     <label>Identyfikator klienta Google<input id="googleClientId" autocomplete="off" placeholder="...apps.googleusercontent.com"></label>
     <p>W Google Cloud wpisz ten adres przekierowania: <code id="redirect"></code></p>
-    <button type="button" class="plain" id="btn-google">Połącz Kalendarz Google</button>
+    <button type="button" class="plain" id="btn-google">Połącz kalendarz główny</button>
   </fieldset>
   <fieldset id="backup"><legend>Kopia zapasowa</legend><p>Notatki, klienci, szablony, listy, przypomnienia i podstawowe ustawienia w jednym pliku. Klucze i hasła do niego nie trafiają. Plik nie jest zaszyfrowany.</p>
     <label class="check"><input id="bk-audio" type="checkbox">Dołącz nagrania</label>

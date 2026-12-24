@@ -87,7 +87,16 @@ Na komputerze powiedz „Nagraj ekran”, wybierz ekran lub okno i ewentualnie s
 - Pliki w VirusTotal (APK i komputer, własny darmowy klucz): najpierw sam odcisk SHA-256, cały plik dopiero po potwierdzeniu i bez prawdziwej nazwy.
 - Miko nie jest antywirusem, a brak ostrzeżenia nie jest gwarancją.
 
-## Kalendarz Google w PWA
+## Kalendarz Google na komputerze
+
+Potrzebne jest to samo konto i ten sam klient OAuth co do wspólnych danych („TV i urządzenia z ograniczoną możliwością wpisywania”).
+
+1. W console.cloud.google.com, w tym samym projekcie, włącz Google Calendar API.
+2. W Miku otwórz Ustawienia, Konto Google i wybierz „Połącz Kalendarz Google”. Wpisz kod na stronie Google i zaznacz zgodę na kalendarz.
+
+Miko widzi kalendarze zaznaczone na liście w Kalendarzu Google, także udostępnione (`src/google.js`). Dostęp jest tylko do odczytu, a nowe spotkanie otwiera się jako gotowy wpis do zapisania. Tak samo działa to w PWA.
+
+## Kalendarz Google w PWA, tylko główny kalendarz
 
 1. W console.cloud.google.com utwórz projekt i włącz Google Calendar API.
 2. Skonfiguruj ekran zgody i dodaj siebie jako użytkownika testowego.

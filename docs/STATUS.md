@@ -14,8 +14,9 @@
 - Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy
 - Stawka godzinowa, zestawienie czasu pracy w Wordzie, Start i Stop na widżecie Androida
 - Przypomnienia: odkładanie na dowolny termin, pilnowanie do potwierdzenia, spotkania z dnia i powiadomienie pół godziny wcześniej (APK)
-- Widżet: Android (plan dnia, mikrofon), Windows i Mac (okienko na pulpicie, bez kalendarza)
+- Widżet: Android (plan dnia, mikrofon), Windows i Mac (okienko na pulpicie, ze spotkaniami po połączeniu kalendarza)
 - Kalendarz w APK: zajętość, wolne terminy, tydzień i miesiąc, kalendarze udostępnione, spotkania cykliczne, przypomnienia jako wpisy
+- Kalendarz Google na komputerze i w PWA: kalendarze udostępnione, zajętość, wolne terminy, przypomnienie pół godziny wcześniej (komputer)
 - Dodawanie spotkań: APK wprost do kalendarza telefonu, gdzie indziej gotowy link do Kalendarza Google
 - Windows i Mac: okno, zasobnik, autostart
 - Kartoteka klientów: notatki, oferty, nagrania, przypomnienia i spotkania pod jednym nazwiskiem
@@ -48,7 +49,6 @@
 - Nagrania w synchronizacji (na razie tylko tekst notatek)
 - Sklep Play: konto dewelopera, własny klucz wydania, plik AAB, zrzuty ekranu, formularz o danych
 - Oferta jako PDF z danymi i logo
-- Kalendarz Google w wersji na komputer
 
 ## Nie sprawdzone na prawdziwym sprzęcie
 - APK na telefonie: głos, mikrofon, nagrywanie, powiadomienia, kalendarz
@@ -74,6 +74,7 @@
 - Wspólne wydatki, daty i czas pracy na prawdziwym koncie Google (sprawdzone na udawanym serwerze)
 - Imieniny z Wikipedii (z chmury blokował je limit zapytań)
 - Widżety Androida (plan dnia i ikonka) na prawdziwym telefonie; przeciąganie ikonki na Windows i Macu
+- Połączenie z prawdziwym Kalendarzem Google na komputerze
 - Zapis spotkania w prawdziwym kalendarzu telefonu
 - Systemowe logowanie Google w APK (skompilowane, sprawdzone tylko z udawanym mostem Androida)
 - Wysyłka pliku do VirusTotal z APK, głosy obcych języków w tłumaczu

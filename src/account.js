@@ -4,12 +4,16 @@
 import { settings, store } from './settings.js';
 import { isNative, Assistant } from './native.js';
 const SCOPE = 'openid email https://www.googleapis.com/auth/drive.file';
+// Kalendarz jest osobną zgodą, o którą proszę dopiero po „Połącz Kalendarz Google”. Przy kodzie Google przyjmuje calendar.readonly (ma też listę kalendarzy), a calendar.events.readonly odrzuca.
+const CALENDAR = 'https://www.googleapis.com/auth/calendar.readonly';
 const post = async (path, body) => { const r = await fetch(`https://oauth2.googleapis.com/${path}`, { method: 'POST', body: new URLSearchParams(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
 const client = () => ({ client_id: settings.googleSyncId, client_secret: settings.googleSyncSecret });
 const mail = jwt => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))).email ?? ''; } catch { return ''; } };
 export const configured = () => isNative || Boolean(settings.googleSyncId && settings.googleSyncSecret);
 export const account = () => store.get('account');
 export const signedIn = () => Boolean(account()?.refresh || account()?.native);
+
+export const calendarOn = () => !isNative && signedIn() && Boolean(account().calendar);
 
 const BAD_ID = 'Google nie zna tego identyfikatora klienta. Sprawdź, czy jest wklejony w całości. Nowy może zacząć działać dopiero po pewnym czasie.';
 const BAD_SECRET = 'Identyfikator jest dobry, ale hasło klienta się nie zgadza. Wklej je jeszcze raz.';
@@ -30,8 +34,8 @@ async function signInNative() {
   store.set('account', { native: true, token: r.token, until: Date.now() + 20 * 6e4, email }); return true;
 }
 export const signIn = o => (isNative ? signInNative() : signInByCode(o));
-async function signInByCode({ onCode, signal, pause = 1000 }) {
-  const c = await post('device/code', { client_id: settings.googleSyncId, scope: SCOPE });
+async function signInByCode({ onCode, signal, pause = 1000, calendar = false }) {
+  const c = await post('device/code', { client_id: settings.googleSyncId, scope: calendar ? `${SCOPE} ${CALENDAR}` : SCOPE });
   if (!c.device_code) { console.warn(`logowanie Google: ${c.error ?? c.status}`); throw new Error(c.error === 'invalid_client' ? /type|allowed/i.test(c.error_description ?? '') ? 'Ten identyfikator jest innego typu. Wybierz w Google Cloud „TV i urządzenia z ograniczoną możliwością wpisywania”.' : BAD_ID : 'Google odrzuciło logowanie. Sprawdź konfigurację w Google Cloud.'); }
   // Złe hasło wychodzi od razu, zanim użytkownik zacznie przepisywać kod.
   if ((await post('token', { ...client(), device_code: 'proba', grant_type: GRANT })).error === 'invalid_client') throw new Error(BAD_SECRET);
@@ -46,7 +50,9 @@ async function signInByCode({ onCode, signal, pause = 1000 }) {
       if (!(r.scope ?? '').includes('drive.file')) throw new Error('Bez zgody na plik Mika na Dysku nie mogę synchronizować. Zaloguj się ponownie i zaznacz tę zgodę.');
       const email = mail(r.id_token ?? ''), old = account();
       if (!old || old.email !== email) store.remove('sync-meta'); // inne konto: łączymy od nowa
-      store.set('account', { refresh: r.refresh_token, token: r.access_token, until: Date.now() + (r.expires_in - 60) * 1000, email }); return true;
+      store.set('account', { refresh: r.refresh_token, token: r.access_token, until: Date.now() + (r.expires_in - 60) * 1000, email, calendar: r.scope.includes(CALENDAR) });
+      if (calendar && !calendarOn()) throw new Error('Jesteś zalogowany, ale bez zgody na kalendarz. Wybierz „Połącz Kalendarz Google” jeszcze raz i zaznacz tę zgodę.');
+      return true;
     }
     if (r.error === 'slow_down') wait += 5;
     else if (r.error === 'access_denied') throw new Error('Logowanie zostało odrzucone.');

@@ -3,12 +3,14 @@ import { store } from './settings.js';
 import { allReminders, nextAt, nameOf, waiting } from './reminders.js';
 import { replay, running } from './work.js';
 import { isNative, desktop, Assistant } from './native.js';
+import { weekEvents } from './meetings.js';
 export function snapshot(now = Date.now()) {
   const end = now + 7 * 864e5, items = [];
   for (const r of allReminders()) {
     if (!r.repeat) { if (r.at > now && r.at < end) items.push({ at: r.at, text: r.text }); continue; }
     for (let at = nextAt(r.repeat, now), n = 0; at && at < end && n < 30; at = nextAt(r.repeat, at), n++) items.push({ at, text: r.text });
   }
+  for (const e of weekEvents()) { const at = new Date(e.start).getTime(); if (!e.allDay && at > now && at < end) items.push({ at, text: e.title }); } // tylko komputer, telefon czyta kalendarz sam
   return { work: running()?.from ?? 0, items: items.sort((a, b) => a.at - b.at).slice(0, 80).map(i => ({ at: i.at, text: i.text.slice(0, 80) })), tasks: [...waiting(now).map(r => `Potwierdź: ${nameOf(r)}`), ...store.get('list-zadania', [])].slice(0, 8).map(t => String(t).slice(0, 80)) };
 }
 export function createWidget({ onCommand, onText }) {
@@ -28,5 +30,5 @@ export function createWidget({ onCommand, onText }) {
     const take = () => Assistant.takeCommand().then(r => { if (r?.text) onText(r.text); else if (r?.command) onCommand(r.command); }).catch(console.warn);
     Assistant.addListener('command', take); take();
   }
-  return { available: true, async pin(icon = false) { if (desktop) { desktop.showWidget(icon); return true; } return (await Assistant.widgetPin({ icon })).asked; } };
+  return { available: true, refresh: soon, async pin(icon = false) { if (desktop) { desktop.showWidget(icon); return true; } return (await Assistant.widgetPin({ icon })).asked; } };
 }

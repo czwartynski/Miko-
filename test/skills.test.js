@@ -481,3 +481,8 @@ test('lista zakupów od innej osoby', async () => {
   store.set('list-zakupy', ['Mleko']); assert.deepEqual(addShopping(['mleko', 'chleb']).fresh, ['chleb']); assert.deepEqual(store.get('list-zakupy'), ['Mleko', 'chleb']); store.remove('list-zakupy');
   assert.deepEqual(first('Wklej listę zakupów'), ['listy', { list: 'zakupy', action: 'paste' }]); assert.deepEqual(first('Udostępnij listę zakupów'), ['listy', { list: 'zakupy', action: 'send' }]); assert.equal(first('Zakupy:\n- mleko\n- chleb')[1].action, 'offer'); assert.equal(first('Dodaj do listy zakupów: mleko, chleb')[1].action, 'add');
 });
+test('spotkania na komputerze: przypomnienie pół godziny wcześniej', async () => {
+  const { dueMeetings } = await import('../src/meetings.js'), now = Date.UTC(2026, 11, 24, 9), e = (title, min, o) => ({ title, start: new Date(now + min * 6e4).toISOString(), ...o });
+  const list = [e('za 20', 20), e('za 30', 30), e('za 31', 31), e('trwa', -5), e('wolne', 10, { free: true }), { title: 'dzień', start: '2026-12-24', allDay: true }];
+  const due = dueMeetings(list, now); assert.deepEqual(due.map(x => x.title), ['za 20', 'za 30']); assert.deepEqual(dueMeetings(list, now, [due[0].key]).map(x => x.title), ['za 30']);
+});
