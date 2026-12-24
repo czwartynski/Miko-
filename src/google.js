@@ -25,11 +25,11 @@ export function finishGoogleLogin() {
   return 'ok';
 }
 export async function googleEvents(from, to) {
-  const q = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '50' });
+  const q = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
   const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${q}`, { headers: { Authorization: `Bearer ${store.get('google').token}` } });
   if (r.status === 401) { disconnectGoogle(); throw new Error('Logowanie do Google wygasło. Połącz kalendarz ponownie w ustawieniach.'); }
   if (!r.ok) throw new Error(`Kalendarz Google zwrócił błąd ${r.status}.`);
-  return ((await r.json()).items ?? []).filter(e => e.status !== 'cancelled').map(e => ({
-    title: e.summary ?? 'bez tytułu', start: e.start.dateTime ?? e.start.date, end: e.end.dateTime ?? e.end.date, allDay: !e.start.dateTime, place: e.location,
+  return ((await r.json()).items ?? []).filter(e => e.status !== 'cancelled' && !e.attendees?.some(a => a.self && a.responseStatus === 'declined')).map(e => ({
+    title: e.summary ?? 'bez tytułu', start: e.start.dateTime ?? e.start.date, end: e.end.dateTime ?? e.end.date, allDay: !e.start.dateTime, place: e.location, free: e.transparency === 'transparent',
   }));
 }

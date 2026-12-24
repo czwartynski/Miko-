@@ -12,6 +12,9 @@ Notatki, listy, przypomnienia, rozmowy, nagrania, ustawienia i klucze do usług.
 - Dane z konta Google nie są sprzedawane ani używane do reklam lub trenowania modeli przez autora.
 - Dostęp można cofnąć na https://myaccount.google.com/connections, a plik usunąć z Dysku.
 
+## Kalendarz
+Na Androidzie, po zgodzie użytkownika, Miko odczytuje kalendarz telefonu i dodaje do niego spotkania, o które użytkownik poprosi. W innych wersjach otwiera gotowe wydarzenie w Kalendarzu Google, a użytkownik sam je zapisuje.
+
 ## Usługi, z których korzysta użytkownik
 Gdy użytkownik zada pytanie lub włączy daną funkcję, potrzebne do tego dane trafiają bezpośrednio do wybranej usługi:
 - moduł AI: Claude (Anthropic) lub Gemini (Google), z własnym kluczem użytkownika; treść pytania, ostatnia część rozmowy, a na żądanie zdjęcie, nagranie, tekst do tłumaczenia lub wynik użytej umiejętności, np. wydarzenia z kalendarza albo pozycje list

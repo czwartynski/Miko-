@@ -18,6 +18,7 @@ import { applyTheme, showThemes } from './themes.js';
 import { createTranslator } from './translate.js';
 import { account, configured, signedIn, signIn, signOut } from './account.js';
 import { createSync } from './sync.js';
+import { createEvents } from './event-view.js';
 import { createSafety } from './safety.js';
 import { createReminders } from './reminders-view.js';
 import { markDone, snooze, watchReminders } from './reminders.js';
@@ -92,6 +93,7 @@ const notebook = createNotebook({
   makeOffer: text => { viaVoice = false; ask(offerRequest(text), null, 'oferta'); },
 });
 const listsView = createLists();
+const eventsView = createEvents({ native: isNative, onSaved: r => { interrupt(); answer('', r); } });
 const remindersView = createReminders({ persistent: isNative || Boolean(desktop) });
 const safety = createSafety({
   aiReady: aiAvailable, askAi: t => { viaVoice = false; ask(`Czy ta wiadomość to oszustwo? Oceń ją.\n\n${t}`, null, 'straznik'); },
@@ -105,7 +107,14 @@ function interrupt() {
 
 // ---- rozmowa
 function answer(you, r) {
-  show(you, r.say, r.links);
+  show(you, r.show ?? r.say, r.links);
+  if (r.lines) { const ul = document.createElement('ul'); ul.append(...r.lines.map(t => Object.assign(document.createElement('li'), { textContent: t }))); $('links').append(ul); }
+  for (const p of r.picks ?? []) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: p.label }); b.onclick = () => eventsView.open(p.event); $('links').append(b); }
+  if (r.undo) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Cofnij' });
+    b.onclick = async () => { b.disabled = true; try { answer('', { say: await r.undo() }); } catch (e) { console.warn(e); answer('', { say: 'Nie udało się cofnąć. Usuń to w aplikacji kalendarza.' }); } };
+    $('links').append(b);
+  }
   if (r.gesture) android?.gesture(r.gesture);
   speaker.begin();
   const split = sentenceSplitter(s => speaker.push(plain(s)));
@@ -117,6 +126,7 @@ const ctx = {
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
   openTranslator: o => translator.open(o),
+  openEvent: o => eventsView.open(o),
   openSafety: () => safety.open(),
   openLists: k => listsView.open(k),
   openNotebook: () => notebook.open(),
@@ -269,7 +279,7 @@ $('btn-history').onclick = () => {
 $('btn-notes').onclick = () => notebook.open();
 $('btn-menu').onclick = () => $('dlg-menu').showModal();
 $('menu').addEventListener('click', e => { if (e.target.closest('button')) $('dlg-menu').close(); });
-$('btn-lists').onclick = () => listsView.open(); $('btn-rem').onclick = () => remindersView.open(); $('btn-topics').onclick = () => topicsView.open(); $('btn-safe').onclick = () => safety.open(); $('btn-tr').onclick = () => translator.open();
+$('btn-lists').onclick = () => listsView.open(); $('btn-rem').onclick = () => remindersView.open(); $('btn-topics').onclick = () => topicsView.open(); $('btn-safe').onclick = () => safety.open(); $('btn-event').onclick = () => eventsView.open(); $('btn-tr').onclick = () => translator.open();
 $('btn-topics').hidden = isClaudeHost;
 $('btn-agents').onclick = showAgents;
 $('btn-clear').onclick = () => { clearHistory(); $('dlg-history').close(); };
@@ -283,7 +293,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) aslee
 desktop?.onVisible(v => { android?.pause(!v); if (!v) asleep(); });
 desktop?.onCommand(c => ({ listen, note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open() })[c]?.());
 
-const CHIPS = ['Co mnie dziś czeka?', ...(isClaudeHost ? [] : ['Moje tematy']), 'Moje listy', 'Przypomnienia', 'Zatańcz', 'Nowa notatka', 'Sprawdź podejrzany SMS', 'Tłumacz', 'Jaka jest dziś pogoda?', 'Co mam dziś w kalendarzu?', 'Co nowego na świecie?', 'Ile kosztuje euro?', 'Ustaw minutnik na 5 minut', 'Zrób mi prasówkę', 'Która godzina w Tokio?'];
+const CHIPS = ['Co mnie dziś czeka?', ...(isClaudeHost ? [] : ['Moje tematy']), 'Moje listy', 'Dodaj spotkanie', 'Kiedy mam dziś wolne?', 'Znajdź wolny termin', 'Spotkania w tym miesiącu', 'Przypomnienia', 'Zatańcz', 'Nowa notatka', 'Sprawdź podejrzany SMS', 'Tłumacz', 'Jaka jest dziś pogoda?', 'Co mam dziś w kalendarzu?', 'Co nowego na świecie?', 'Ile kosztuje euro?', 'Ustaw minutnik na 5 minut', 'Zrób mi prasówkę', 'Która godzina w Tokio?'];
 const chips = list => $('chips').replaceChildren(...list.map(t =>
   Object.assign(document.createElement('button'), { type: 'button', textContent: t, onclick: () => { viaVoice = false; ask(t); } })));
 chips(CHIPS);

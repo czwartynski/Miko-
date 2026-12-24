@@ -1,5 +1,6 @@
 // Okno „Przypomnienia”: dodawanie, zmiana i usuwanie, także cyklicznych (leki, rachunki).
 import { addReminder, removeReminder, upcoming } from './reminders.js';
+import { reminderToCalendar } from './skills/event.js';
 import { describeReminder } from './skills/reminder.js';
 import { localDate } from './skills/util.js';
 const $ = id => document.getElementById(id);
@@ -17,7 +18,7 @@ export function createReminders({ persistent }) {
     $('rem-times').replaceChildren(...times.map((t, i) => { const x = el('input', { type: 'time', value: t }); x.setAttribute('aria-label', `Godzina ${i + 1}`); x.onchange = () => { if (x.value) times[i] = x.value; else if (times.length > 1) times.splice(i, 1); form(); }; return x; }), ...(k === 'once' || times.length > 7 ? [] : [add]));
     $('rem-save').textContent = editing ? 'Zapisz zmiany' : 'Dodaj przypomnienie'; $('rem-cancel').hidden = !editing;
   }
-  function reset() { editing = null; days = [1]; times = ['08:00']; $('rem-text').value = ''; $('rem-kind').value = 'daily'; $('rem-date').value = localDate(new Date(Date.now() + 864e5)); $('rem-month').value = new Date().getDate(); form(); }
+  function reset() { editing = null; $('rem-cal').checked = false; days = [1]; times = ['08:00']; $('rem-text').value = ''; $('rem-kind').value = 'daily'; $('rem-date').value = localDate(new Date(Date.now() + 864e5)); $('rem-month').value = new Date().getDate(); form(); }
   function edit(r) {
     editing = r; $('rem-text').value = r.text; const p = r.repeat, d = new Date(r.at);
     $('rem-kind').value = !p ? 'once' : p.monthday ? 'month' : p.days?.length ? 'days' : 'daily';
@@ -36,7 +37,7 @@ export function createReminders({ persistent }) {
   }
   $('rem-kind').onchange = form; $('rem-cancel').onclick = () => { reset(); info(''); };
   $('rem-form').onsubmit = async e => {
-    e.preventDefault(); const text = $('rem-text').value.trim(), k = $('rem-kind').value, clock = [...new Set(times)].sort();
+    e.preventDefault(); $('rem-links').replaceChildren(); const text = $('rem-text').value.trim(), k = $('rem-kind').value, clock = [...new Set(times)].sort();
     if (!text) { info('Wpisz, o czym mam przypomnieć.'); $('rem-text').focus(); return; }
     if (k === 'days' && !days.length) return info('Wybierz przynajmniej jeden dzień.');
     const monthday = Number($('rem-month').value); if (k === 'month' && !(monthday >= 1 && monthday <= 31)) return info('Podaj dzień miesiąca od 1 do 31.');
@@ -44,8 +45,13 @@ export function createReminders({ persistent }) {
     try {
       const old = editing, r = await addReminder({ text, noteId: old?.noteId, at, repeat: k === 'once' ? undefined : { times: clock, ...(k === 'days' ? { days } : k === 'month' ? { monthday } : {}) } });
       if (old) await removeReminder(old.id);
-      reset(); list(); info(`Zapisane: ${describeReminder(r)}.`);
+      const cal = $('rem-cal').checked; reset(); list(); info(`Zapisane: ${describeReminder(r)}.`);
+      if (cal) try {
+        const links = await reminderToCalendar(r);
+        info(`Zapisane: ${describeReminder(r)}. ${links.length ? 'Otwórz link i zapisz też w kalendarzu.' : 'Jest też w kalendarzu.'}`);
+        $('rem-links').replaceChildren(...links.map(l => el('a', { href: l.url, target: '_blank', rel: 'noopener', textContent: l.title })));
+      } catch (x) { console.warn(x); info(`Przypomnienie zapisane, ale nie w kalendarzu: ${x.message}`); }
     } catch (x) { console.warn(x); info(x.message); }
   };
-  return { open() { reset(); info(''); list(); if (!$('dlg-rem').open) $('dlg-rem').showModal(); $('dlg-rem').scrollTop = 0; }, refresh: list };
+  return { open() { $('rem-links').replaceChildren(); reset(); info(''); list(); if (!$('dlg-rem').open) $('dlg-rem').showModal(); $('dlg-rem').scrollTop = 0; }, refresh: list };
 }

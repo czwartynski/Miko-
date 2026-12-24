@@ -12,6 +12,8 @@
 - Bezpieczeństwo: ocena wiadomości i linków, CERT Polska, pliki w VirusTotal
 - Tłumacz tekstów, dyktowania i nagrań
 - Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy
+- Kalendarz w APK: zajętość, wolne terminy, tydzień i miesiąc, kalendarze udostępnione, spotkania cykliczne, przypomnienia jako wpisy
+- Dodawanie spotkań: APK wprost do kalendarza telefonu, gdzie indziej gotowy link do Kalendarza Google
 - Windows i Mac: okno, zasobnik, autostart
 
 ## Do zrobienia
@@ -25,6 +27,7 @@
 - Instalator Windows i aplikacja na Macu
 - Prawdziwe klucze Claude, Gemini i VirusTotal
 - Logowanie i synchronizacja z prawdziwym kontem Google (sprawdzone na udawanym serwerze i w losowych próbach łączenia)
+- Zapis spotkania w prawdziwym kalendarzu telefonu
 - Systemowe logowanie Google w APK (skompilowane, sprawdzone tylko z udawanym mostem Androida)
 - Wysyłka pliku do VirusTotal z APK, głosy obcych języków w tłumaczu
 - Pogoda i Wikipedia na żywo (z chmury blokował je limit zapytań)

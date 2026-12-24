@@ -22,8 +22,9 @@ import reminder from './reminder.js';
 import topics from './topics.js';
 import solve from './solve.js';
 import translate from './translate.js';
+import event from './event.js';
 import security from './security.js';
 import smalltalk from './smalltalk.js';
 
-export const skills = [security, translate, reminder, topics, briefing, time, weather, calendar, solve, calculator, currency, alarm, timer, lists, notes, units, open, news, wiki, move, smalltalk];
+export const skills = [security, event, translate, reminder, topics, briefing, time, weather, calendar, solve, calculator, currency, alarm, timer, lists, notes, units, open, news, wiki, move, smalltalk];
 export const findSkills = text => skills.map(skill => ({ skill, input: skill.match(text) })).filter(m => m.input);

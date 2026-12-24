@@ -243,3 +243,48 @@ test('synchronizacja: trzy urządzenia, losowe zmiany, nic nie ginie', async () 
     const left = new Set(Object.values(ds[0].data).map(v => v.text)); for (const t of wrote) if (!dead.has(t)) assert.ok(left.has(t), `runda ${round}: zginęło ${t}`);
   }
 });
+test('spotkania', async () => {
+  const { parseEvent, toEvent } = await import('../src/skills/event.js'), { calendarLink } = await import('../src/events.js'); const now = new Date(2026, 11, 24, 9); // czwartek
+  const c = (q, want) => assert.deepEqual(parseEvent(q, now), want, q);
+  c('Dodaj spotkanie z klientem jutro o 10', { title: 'Spotkanie z klientem', start: '2026-12-25T10:00', end: '2026-12-25T11:00' });
+  c('Dodaj spotkanie z panem Nowakiem w poniedziałek od 10 do 12:30', { title: 'Spotkanie z panem Nowakiem', start: '2026-12-28T10:00', end: '2026-12-28T12:30' });
+  c('Wpisz do kalendarza wizytę u dentysty 5 stycznia o 15:30 na pół godziny', { title: 'Wizyta u dentysty', start: '2027-01-05T15:30', end: '2027-01-05T16:00' });
+  c('Umów mnie z Anią w piątek o 18 na 2 godziny', { title: 'Spotkanie z Anią', start: '2026-12-25T18:00', end: '2026-12-25T20:00' });
+  c('Dodaj do kalendarza urlop 2 stycznia na cały dzień', { title: 'Urlop', start: '2027-01-02', allDay: true });
+  c('Dodaj trening jutro o 19 do kalendarza', { title: 'Trening', start: '2026-12-25T19:00', end: '2026-12-25T20:00' });
+  assert.equal(parseEvent('Dodaj spotkanie', now).open, true); assert.deepEqual(parseEvent('Dodaj spotkanie z klientem jutro', now), { open: true, title: 'Spotkanie z klientem', start: '2026-12-25', length: 60 });
+  assert.equal(parseEvent('Dodaj spotkanie z klientem dziś o 8', now).past, true);
+  for (const q of ['Dodaj mleko do listy zakupów', 'Dodaj spotkanie do listy zadań', 'Jakie mam spotkania jutro?', 'Zapisz: klient z Krakowa', 'Zaplanuj mi jutrzejszy dzień', 'Przypomnij mi jutro o 10 o spotkaniu', 'Dodaj przypomnienie jutro o 10']) assert.equal(parseEvent(q, now), null, q);
+  assert.equal(first('Dodaj spotkanie z klientem jutro o 10')[0], 'dodaj_spotkanie'); assert.equal(first('Przesuń spotkanie z klientem na piątek')[0], 'kalendarz_google');
+  const u = new URL(calendarLink(toEvent({ title: 'Kawa & ciasto', start: '2026-12-25T23:30' }))); assert.equal(u.searchParams.get('dates'), '20261225T233000/20261226T003000'); assert.equal(u.searchParams.get('text'), 'Kawa & ciasto');
+  assert.equal(new URL(calendarLink(toEvent({ title: 'U', start: '2026-12-31' }))).searchParams.get('dates'), '20261231/20270101');
+});
+test('kalendarz: cykliczne, zajętość, przypomnienia', async () => {
+  const { parseEvent, reminderToCalendar, saveEvent } = await import('../src/skills/event.js'), { parseFree, freeAnswer } = await import('../src/skills/calendar.js'), { rule } = await import('../src/events.js'); const now = new Date(2026, 11, 24, 9);
+  assert.deepEqual(parseEvent('Dodaj spotkanie zespołu w każdy poniedziałek o 9', now), { title: 'Spotkanie zespołu', start: '2026-12-28T09:00', end: '2026-12-28T10:00', repeat: { days: [1] } });
+  assert.deepEqual(parseEvent('Dodaj do kalendarza angielski we wtorki i czwartki od 17 do 18:30', now), { title: 'Angielski', start: '2026-12-24T17:00', end: '2026-12-24T18:30', repeat: { days: [2, 4] } });
+  assert.deepEqual(parseEvent('Dodaj do kalendarza urodziny Ani 5 stycznia co roku na cały dzień', now), { title: 'Urodziny Ani', start: '2027-01-05', allDay: true, repeat: { yearly: true } });
+  assert.equal(parseEvent('Dodaj spotkanie co drugi tydzień o 9', now).open, true);
+  assert.equal(rule({ days: [1, 3] }), 'FREQ=WEEKLY;BYDAY=MO,WE'); assert.equal(rule({}), 'FREQ=DAILY'); assert.equal(rule({ monthday: 10 }), 'FREQ=MONTHLY;BYMONTHDAY=10');
+  const s = await saveEvent({ title: 'X', start: '2026-12-24T09:00', end: '2026-12-24T09:30', repeat: { days: [1] } }), u = new URL(s.links[0].url); assert.equal(u.searchParams.get('dates'), '20261228T090000/20261228T093000'); assert.equal(u.searchParams.get('recur'), 'RRULE:FREQ=WEEKLY;BYDAY=MO'); assert.match(s.say, /X, w poniedziałki o 9:00/);
+  assert.equal((await reminderToCalendar({ text: 'o lekach', repeat: { times: ['08:00', '20:00'] } })).length, 2);
+  assert.deepEqual(first('Przypominaj mi codziennie o 8 o lekach i dodaj do kalendarza')[1], { repeat: { times: ['08:00'] }, text: 'o lekach', calendar: true }); assert.equal(first('Przypominaj mi codziennie o 8 o lekach')[1].calendar, undefined);
+  assert.deepEqual(parseFree('Czy jutro o 14 jestem wolny?'), { day_offset: 1, busy: [840, 900] }); assert.deepEqual(parseFree('Kiedy mam dziś wolne?'), { day_offset: 0, free: true });
+  assert.deepEqual(parseFree('Czy jestem zajęty jutro od 10 do 12?'), { day_offset: 1, busy: [600, 720] }); for (const q of ['Czy są wolne pokoje w Krakowie?', 'Kto wymyślił wolny rynek', 'Mów wolniej']) assert.equal(parseFree(q), null, q);
+  const e = (title, a, b, more) => ({ title, start: new Date(2026, 11, 25, a), end: new Date(2026, 11, 25, b), ...more }), ev = [e('Klient', 10, 12), e('Dentysta', 11, 13), e('Luźne', 15, 16, { free: true }), { title: 'Święta', start: '2026-12-25', end: '2026-12-26', allDay: true }];
+  assert.match(freeAnswer({ day_offset: 1, busy: [660, 720] }, ev, now), /^Nie, jutro o 11:00 masz: Klient, 10:00 do 12:00; Dentysta/); assert.match(freeAnswer({ day_offset: 1, busy: [900, 960] }, ev, now), /^Tak, jutro o 15:00 masz wolne\. Na cały dzień masz wpisane: Święta\./);
+  assert.match(freeAnswer({ day_offset: 1, free: true }, ev, now), /^Jutro masz wolne: od 8:00 do 10:00, od 13:00 do 20:00\./); assert.match(freeAnswer({ day_offset: 0, free: true }, [], now), /od 9:00 do 20:00/);
+  assert.equal(first('Co mam dziś do zrobienia?')[0], 'skrot_dnia'); assert.equal(first('Co mam dziś w kalendarzu?')[0], 'kalendarz_google');
+});
+test('kalendarz: miesiąc, wolny termin, cudze kalendarze', async () => {
+  const { parseSpan, parseSlot, parseWho, matchCalendar } = await import('../src/skills/calendar.js'), { slots } = await import('../src/free.js'); const now = new Date(2026, 11, 24, 9);
+  assert.deepEqual(parseSpan('w tym miesiącu', now), { day_offset: 0, days: 8, label: 'do końca miesiąca' }); assert.deepEqual(parseSpan('w przyszłym miesiącu', now), { day_offset: 8, days: 31, label: 'w przyszłym miesiącu' });
+  assert.deepEqual(parseSpan('w lutym', now), { day_offset: 39, days: 28, label: 'w lutym' }); assert.deepEqual(parseSpan('w przyszłym tygodniu', now), { day_offset: 4, days: 7, label: 'w przyszłym tygodniu' }); assert.equal(parseSpan('w tym tygodniu', now).days, 4);
+  assert.deepEqual(parseSlot('Znajdź wolny termin na pół godziny w przyszłym tygodniu po południu', now), { find: 30, day_offset: 4, days: 7, label: 'w przyszłym tygodniu', part: 'pm' }); assert.deepEqual(parseSlot('Znajdź termin wolny', now), { find: 60, day_offset: 0, days: 14 });
+  for (const q of ['Znajdź wolny termin', 'Pokaż spotkania w tym miesiącu', 'Spotkania w tym miesiącu', 'Czy Ania jest wolna jutro o 14?', 'Pokaż kalendarz Ani w przyszłym tygodniu', 'Jakie mam kalendarze?', 'Kiedy mam dziś wolne?']) assert.equal(first(q)[0], 'kalendarz_google', q);
+  assert.equal(parseWho('Czy Ania jest wolna jutro o 14?'), 'ania'); assert.equal(parseWho('Co jest w kalendarzu Marka jutro?'), 'marka'); for (const q of ['Co mam dziś w kalendarzu?', 'Co mam w kalendarzu jutro?', 'Czy jutro jestem wolny?', 'Pokaż kalendarz na piątek']) assert.equal(parseWho(q), null, q);
+  const names = ['jan@example.com', 'Ania Kowalska', 'Marek', 'Maria']; assert.deepEqual(matchCalendar('ani', names), ['Ania Kowalska']); assert.deepEqual(matchCalendar('marka', names), ['Marek']); assert.deepEqual(matchCalendar('zosi', names), []);
+  const e = (d, a, b, more) => ({ title: 'x', start: new Date(2026, 11, d, a), end: new Date(2026, 11, d, b), ...more }), o = { first: new Date(2026, 11, 28), days: 5, minutes: 60, hours: [8, 18], now };
+  const ev = [e(28, 8, 10), e(28, 10, 11), { title: 'Urlop', start: '2026-12-29', end: '2026-12-30', allDay: true }]; assert.deepEqual(slots(ev, o).map(x => new Date(x).toString().slice(8, 21)), ['28 2026 11:00', '30 2026 08:00', '31 2026 08:00']);
+  assert.deepEqual(slots([e(28, 9, 17)], { ...o, days: 1 }).map(x => new Date(x).getHours()), [8, 17]); assert.deepEqual(slots([e(28, 8, 18)], { ...o, days: 1 }), []); assert.deepEqual(slots([], { ...o, first: new Date(2026, 11, 26), days: 2 }), []);
+});

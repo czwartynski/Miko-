@@ -99,3 +99,6 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 #acc-pin { display: block; width: 100%; min-height: 60px; font: 700 28px/1.2 ui-monospace, monospace; letter-spacing: .06em; user-select: all; }
+#ev-hours { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#links ul { flex: 1 1 100%; margin: 0; padding: 0; list-style: none; max-height: 32vh; overflow-y: auto; } #links li { padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.35; }
+#links .copy { text-align: left; }

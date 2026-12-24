@@ -47,6 +47,7 @@
   <button type="button" id="btn-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500h7.500L19 8v11.500a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM9.500 12.500h6m-6 4h4"/></svg>Notatnik</button>
   <button type="button" id="btn-lists"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 1.500 1.500L8.500 5.500M4 16.500 5.500 18l3-3M12.500 7H20m-7.500 9.500H20"/></svg>Listy</button>
   <button type="button" id="btn-rem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg>Przypomnienia</button>
+  <button type="button" id="btn-event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 5.500h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1zM4.500 9.500h15M8.500 3.500v3.500m7-3.500v3.500M12 12v5m-2.500-2.500h5"/></svg>Spotkanie</button>
   <button type="button" id="btn-topics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h12.500v13H5.500A1.500 1.500 0 0 1 4 17zM16.500 9H20v8a1.500 1.500 0 0 1-3 0M7 9h6.500M7 12.500h6.500M7 16h3.500"/></svg>Tematy</button>
   <button type="button" id="btn-tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6h10M8.500 3.500V6c0 4-2 7-5 8.500M5.500 9.500c1 2.500 3 4.500 6 5M11.500 20.500l4.500-10 4.500 10M13 17.500h6"/></svg>Tłumacz</button>
   <button type="button" id="btn-safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.500 7 2.500v5.500c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6zM9 12l2.200 2.200L15.200 10"/></svg>Bezpieczeństwo</button>
@@ -64,10 +65,25 @@
     <label id="rem-date-row">Data<input id="rem-date" type="date"></label>
     <label id="rem-month-row">Dzień miesiąca<input id="rem-month" type="number" min="1" max="31" inputmode="numeric"></label>
     <label for="rem-text">Godziny</label><div id="rem-times"></div>
-    <p id="rem-info" role="status"></p>
+    <label class="check"><input id="rem-cal" type="checkbox">Wpisz też do kalendarza</label>
+    <p id="rem-info" role="status"></p><div id="rem-links" class="news"></div>
     <div class="row"><button type="submit" class="primary" id="rem-save">Dodaj przypomnienie</button><button type="button" id="rem-cancel" hidden>Anuluj</button></div>
   </form>
   <div id="reminders"></div>
+</dialog>
+
+<dialog id="dlg-event">
+  <form method="dialog"><h2>Nowe spotkanie</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <form id="ev-form">
+    <label>Nazwa<input id="ev-title" type="text" autocomplete="off" placeholder="np. Spotkanie z klientem"></label>
+    <label>Dzień<input id="ev-date" type="date"></label>
+    <div id="ev-hours"><label>Od<input id="ev-from" type="time"></label><label>Do<input id="ev-to" type="time"></label></div>
+    <label class="check"><input id="ev-all" type="checkbox">Cały dzień</label>
+    <label>Powtarzanie<select id="ev-repeat"><option value="">Bez powtarzania</option><option value="day">Codziennie</option><option value="work">W dni robocze</option><option value="week">Co tydzień</option><option value="month">Co miesiąc</option><option value="year">Co rok</option></select></label>
+    <label>Miejsce (niekonieczne)<input id="ev-place" type="text" autocomplete="off"></label>
+    <p id="ev-info" role="status"></p>
+    <button type="submit" class="plain primary" id="ev-save">Zapisz w kalendarzu</button>
+  </form>
 </dialog>
 
 <dialog id="dlg-tr">

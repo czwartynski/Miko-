@@ -11,7 +11,7 @@ export const agents = [
   },
   {
     id: 'plan', name: 'Planista', about: 'Układa dzień z kalendarza, zadań i pogody.', example: 'Zaplanuj mi jutrzejszy dzień',
-    color: '#ffd36b', skills: ['data_i_godzina', 'pogoda', 'kalendarz_google', 'listy', 'notatki', 'przypomnienia', 'budzik', 'minutnik'], web: false, effort: 'low',
+    color: '#ffd36b', skills: ['data_i_godzina', 'pogoda', 'kalendarz_google', 'dodaj_spotkanie', 'listy', 'notatki', 'przypomnienia', 'budzik', 'minutnik'], web: false, effort: 'low',
     match: /zaplanuj|rozplanuj|plan (dnia|tygodnia|na)|ulozyc (dzien|plan)|uloz (mi )?(dzien|plan|harmonogram)|harmonogram|kiedy (mam|znajde) czas|priorytet|co mnie (dzis|jutro|czeka)|podsumuj (moj )?dzien/,
     prompt: 'Teraz działasz jako Planista. Zanim ułożysz plan, sprawdź narzędziami kalendarz i listę zadań. Proponuj realne godziny, zostaw czas na dojazd i odpoczynek, nie wymyślaj wydarzeń, których nie ma w danych. Podaj najwyżej pięć punktów dnia jednym płynnym opisem. Zadania dopisuj do listy tylko na prośbę.',
   },

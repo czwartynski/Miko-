@@ -72,7 +72,7 @@ export function parseRepeat(raw, now = new Date()) {
   let rest = t; const cut = [[0, lead[0].length]];
   rest = ' '.repeat(lead[0].length) + t.slice(lead[0].length);
   const take = re => { const m = rest.match(re); if (!m) return null; cut.push([m.index, m.index + m[0].length]); rest = rest.slice(0, m.index) + '\u0001'.repeat(m[0].length) + rest.slice(m.index + m[0].length); return m; };
-  if (/\bco (drugi|trzeci|dwa|trzy|\d+) (dzien|dni|tygodni\w*)\b/.test(rest)) return { action: 'unsupported' };
+  if (/\bco (drugi|trzeci|dwa|trzy|\d+) (dzien|dni|tydzien|tygodni\w*|miesiac\w*)\b/.test(rest)) return { action: 'unsupported' };
   const repeat = {}; let found = /codzienne/.test(lead[0]);
   const hours = take(new RegExp(`\\bco (?:(\\d+|${Object.keys(COUNT).join('|')}) )?godzin\\w*\\b`));
   if (take(/\b(?:codziennie|co dzien|kazdego dnia)\b/)) found = true;
@@ -121,6 +121,7 @@ export default {
     at: { type: 'string', description: 'jednorazowe: czas lokalny RRRR-MM-DDTGG:MM' },
     times: { type: 'array', items: { type: 'string' }, description: 'cykliczne: godziny GG:MM' },
     days: { type: 'array', items: { type: 'integer' }, description: 'cykliczne: dni tygodnia, 0 to niedziela; brak oznacza codziennie' },
+    calendar: { type: 'boolean', description: 'wpisz też do kalendarza, tylko na prośbę użytkownika' },
   }, required: ['action'], additionalProperties: false },
   match(text) {
     const t = norm(text).replace(/[.]$/, '');
@@ -128,9 +129,11 @@ export default {
     if (del) return del[2] ? { action: 'clear', text: del[2] } : { action: 'clear', all: /przypomnienia|przypominajki/.test(t) };
     if (/^(prosze )?(otworz )?(moje )?(przypomnienia|przypominajki)$/.test(t)) return { action: 'open' };
     if (/^(prosze )?(pokaz|jakie|przeczytaj|czy mam|sprawdz)\b.*(przypomn|przypomin)/.test(t)) return { action: 'list' };
-    return parseRepeat(text) ?? parseReminder(text);
+    // „…i dodaj do kalendarza”
+    const plain = text.replace(/[\s,]*(?:\bi\s+)?(?:(?:dodaj|wpisz|zapisz)\s+)?(?:to\s+)?(?:też\s+|także\s+)?(?:do|w)\s+kalendarz(?:a|u)[.!]?$/iu, ''), r = parseRepeat(plain) ?? parseReminder(plain);
+    return r && plain !== text ? { ...r, calendar: true } : r;
   },
-  async run({ action = 'add', at, text = '', vague, repeat, times, days, all }, ctx) {
+  async run({ action = 'add', at, text = '', vague, repeat, times, days, all, calendar }, ctx) {
     const mine = upcoming();
     if (action === 'open') { ctx.openReminders?.(); return { say: 'Oto Twoje przypomnienia.' }; }
     if (action === 'unsupported') return { say: 'Takiego odstępu nie umiem. Mogę przypominać codziennie, w wybrane dni tygodnia, co miesiąc albo co 2, 3, 4, 6, 8 lub 12 godzin.' };
@@ -155,7 +158,9 @@ export default {
     const note = about && allNotes().filter(n => (n.kind === 'oferta') === about[1].startsWith('ofer')).at(-1);
     if (note) text = titleOf(note);
     await addReminder({ at: ms, repeat, text: text || 'miałem Ci o czymś przypomnieć', noteId: note?.id }); ctx.keepAwake?.();
+    let links = [], extra = '';
+    if (calendar) try { links = await (await import('./event.js')).reminderToCalendar({ text: text || 'Przypomnienie', at: ms, repeat }); extra = links.length ? ' Do kalendarza zapiszesz je z linku.' : ' Jest też w kalendarzu.'; } catch (e) { console.warn(e); extra = ` Nie wpisałem do kalendarza: ${e.message}`; }
     const label = text ? `${/^(o|do|w|na) /i.test(text) ? ' ' : ': '}${text}` : '';
-    return { say: `${repeat ? `Będę przypominać ${describeRepeat(repeat)}` : `Przypomnę ${when(ms)}`}${label}.${vague ? ' Bez podanej godziny wybrałem dziewiątą.' : ''}${isNative ? '' : desktop ? ' Nie wyłączaj mnie, mogę siedzieć schowany przy zegarze.' : ' Zadziała tylko, gdy będę otwarty.'}`, gesture: 'nod' };
+    return { say: `${repeat ? `Będę przypominać ${describeRepeat(repeat)}` : `Przypomnę ${when(ms)}`}${label}.${vague ? ' Bez podanej godziny wybrałem dziewiątą.' : ''}${isNative ? '' : desktop ? ' Nie wyłączaj mnie, mogę siedzieć schowany przy zegarze.' : ' Zadziała tylko, gdy będę otwarty.'}${extra}`, links, gesture: 'nod' };
   },
 };

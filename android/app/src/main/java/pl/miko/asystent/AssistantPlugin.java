@@ -2,12 +2,18 @@ package pl.miko.asystent;
 
 import android.Manifest;
 import android.content.ActivityNotFoundException;
+import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.AlarmClock;
+import android.provider.CalendarContract.Attendees;
+import android.provider.CalendarContract.Calendars;
+import android.provider.CalendarContract.Events;
 import android.provider.CalendarContract.Instances;
+import android.provider.CalendarContract.Reminders;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -46,7 +52,8 @@ import java.util.concurrent.ConcurrentHashMap;
     name = "Assistant",
     permissions = {
         @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }),
-        @Permission(alias = "calendar", strings = { Manifest.permission.READ_CALENDAR })
+        @Permission(alias = "calendar", strings = { Manifest.permission.READ_CALENDAR }),
+        @Permission(alias = "calendarWrite", strings = { Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR })
     }
 )
 public class AssistantPlugin extends Plugin {
@@ -292,20 +299,98 @@ public class AssistantPlugin extends Plugin {
     private void readCalendar(PluginCall call) {
         Uri uri = Instances.CONTENT_URI.buildUpon()
             .appendPath(String.valueOf(call.getLong("from"))).appendPath(String.valueOf(call.getLong("to"))).build();
-        String[] columns = { Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.EVENT_LOCATION };
+        String[] columns = { Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.EVENT_LOCATION, Instances.AVAILABILITY,
+            Instances.CALENDAR_DISPLAY_NAME, Instances.OWNER_ACCOUNT, Instances.CALENDAR_ACCESS_LEVEL, Instances.SELF_ATTENDEE_STATUS };
+        String[] about = { Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Calendars.OWNER_ACCOUNT };
+        JSArray calendars = new JSArray(); java.util.HashSet<String> own = new java.util.HashSet<>();
         JSArray events = new JSArray();
-        try (Cursor c = getContext().getContentResolver().query(uri, columns, Instances.VISIBLE + " = 1", null, Instances.BEGIN + " ASC")) {
-            while (c != null && c.moveToNext() && events.length() < 50) {
-                String title = c.getString(0);
-                events.put(new JSObject()
-                    .put("title", title == null || title.isEmpty() ? "bez tytułu" : title)
-                    .put("start", c.getLong(1)).put("end", c.getLong(2))
-                    .put("allDay", c.getInt(3) == 1).put("place", c.getString(4)));
+        try (Cursor c = getContext().getContentResolver().query(Calendars.CONTENT_URI, about, Calendars.VISIBLE + " = 1", null, Calendars._ID + " ASC")) {
+            while (c != null && c.moveToNext()) {
+                calendars.put(c.getString(0) == null ? "bez nazwy" : c.getString(0));
+                if (c.getString(1) != null && c.getString(1).equals(c.getString(2))) own.add(c.getString(2));
             }
-            call.resolve(new JSObject().put("events", events));
+        } catch (RuntimeException e) { /* bez listy kalendarzy nadal pokażemy wydarzenia */ }
+        try (Cursor c = getContext().getContentResolver().query(uri, columns, Instances.VISIBLE + " = 1", null, Instances.BEGIN + " ASC")) {
+            while (c != null && c.moveToNext() && events.length() < 400) {
+                if (c.getInt(9) == Attendees.ATTENDEE_STATUS_DECLINED) continue; // odrzucone zaproszenie nie zajmuje czasu
+                String title = c.getString(0);
+                boolean hidden = c.getInt(8) == Instances.CAL_ACCESS_FREEBUSY; // udostępniono tylko wolny/zajęty
+                events.put(new JSObject()
+                    .put("title", hidden ? "zajęte" : title == null || title.isEmpty() ? "bez tytułu" : title)
+                    .put("start", c.getLong(1)).put("end", c.getLong(2))
+                    .put("allDay", c.getInt(3) == 1).put("place", c.getString(4)).put("free", c.getInt(5) == Instances.AVAILABILITY_FREE)
+                    .put("calendar", c.getString(6) == null ? "bez nazwy" : c.getString(6)).put("mine", own.contains(c.getString(7))));
+            }
+            call.resolve(new JSObject().put("events", events).put("calendars", calendars));
         } catch (RuntimeException e) {
             call.reject("Nie udało się odczytać kalendarza w telefonie.");
         }
+    }
+
+    // ---- nowe spotkanie w kalendarzu telefonu
+    private final ArrayList<Long> added = new ArrayList<>(); // cofnąć można tylko to, co dodał Miko od uruchomienia
+
+    @PluginMethod
+    public void calendarAdd(PluginCall call) {
+        if (getPermissionState("calendarWrite") != PermissionState.GRANTED) requestPermissionForAlias("calendarWrite", call, "calendarWriteAnswer");
+        else addEvent(call);
+    }
+
+    @PermissionCallback
+    private void calendarWriteAnswer(PluginCall call) {
+        if (getPermissionState("calendarWrite") == PermissionState.GRANTED) addEvent(call);
+        else call.reject("Bez zgody na kalendarz nie mogę dodać spotkania. Włącz ją dla Mika w ustawieniach telefonu.");
+    }
+
+    private void addEvent(PluginCall call) {
+        long start = call.getLong("start", 0L), end = call.getLong("end", 0L);
+        boolean allDay = Boolean.TRUE.equals(call.getBoolean("allDay", false));
+        try {
+            // Najpierw główny kalendarz konta Google, potem dowolny, w którym wolno zapisywać.
+            long calendar = -1; String name = ""; int best = -1;
+            String[] columns = { Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_TYPE, Calendars.IS_PRIMARY, Calendars.ACCOUNT_NAME, Calendars.OWNER_ACCOUNT };
+            try (Cursor c = getContext().getContentResolver().query(Calendars.CONTENT_URI, columns,
+                Calendars.CALENDAR_ACCESS_LEVEL + " >= " + Calendars.CAL_ACCESS_CONTRIBUTOR + " AND " + Calendars.VISIBLE + " = 1", null, Calendars._ID + " ASC")) {
+                while (c != null && c.moveToNext()) {
+                    boolean own = c.getInt(3) == 1 || (c.getString(4) != null && c.getString(4).equals(c.getString(5)));
+                    int score = ("com.google".equals(c.getString(2)) ? 2 : 0) + (own ? 1 : 0);
+                    if (score > best) { best = score; calendar = c.getLong(0); name = c.getString(1); }
+                }
+            }
+            if (calendar < 0) { call.reject("W telefonie nie ma kalendarza, w którym mogę zapisywać. Dodaj konto Google w ustawieniach telefonu."); return; }
+            StringBuilder clash = new StringBuilder();
+            if (!allDay) {
+                Uri span = Instances.CONTENT_URI.buildUpon().appendPath(String.valueOf(start + 1)).appendPath(String.valueOf(end - 1)).build();
+                try (Cursor c = getContext().getContentResolver().query(span, new String[] { Instances.TITLE }, Instances.VISIBLE + " = 1 AND " + Instances.ALL_DAY + " = 0", null, Instances.BEGIN + " ASC")) {
+                    for (int i = 0; c != null && c.moveToNext() && i < 2; i++) clash.append(i == 0 ? "" : ", ").append(c.getString(0) == null || c.getString(0).isEmpty() ? "wydarzenie bez tytułu" : c.getString(0));
+                }
+            }
+            ContentValues v = new ContentValues();
+            v.put(Events.CALENDAR_ID, calendar); v.put(Events.TITLE, call.getString("title", ""));
+            v.put(Events.DTSTART, start);
+            String rule = call.getString("rule", ""); // cykliczne: Android chce długości zamiast końca
+            if (rule.isEmpty()) v.put(Events.DTEND, end);
+            else { v.put(Events.RRULE, rule); v.put(Events.DURATION, allDay ? "P1D" : "P" + (end - start) / 1000 + "S"); }
+            v.put(Events.ALL_DAY, allDay ? 1 : 0);
+            v.put(Events.EVENT_TIMEZONE, allDay ? "UTC" : call.getString("zone", java.util.TimeZone.getDefault().getID()));
+            if (!call.getString("place", "").isEmpty()) v.put(Events.EVENT_LOCATION, call.getString("place"));
+            Uri made = getContext().getContentResolver().insert(Events.CONTENT_URI, v);
+            if (made == null) { call.reject("Kalendarz nie przyjął spotkania."); return; }
+            long id = ContentUris.parseId(made); added.add(id);
+            if (!allDay && Boolean.TRUE.equals(call.getBoolean("alert", true))) try {
+                ContentValues r = new ContentValues(); r.put(Reminders.EVENT_ID, id); r.put(Reminders.MINUTES, 30); r.put(Reminders.METHOD, Reminders.METHOD_ALERT);
+                getContext().getContentResolver().insert(Reminders.CONTENT_URI, r);
+            } catch (RuntimeException e) { /* spotkanie jest zapisane, brakuje tylko powiadomienia */ }
+            call.resolve(new JSObject().put("id", id).put("calendar", name).put("clash", clash.toString()));
+        } catch (RuntimeException e) { call.reject("Nie udało się zapisać spotkania w kalendarzu telefonu."); }
+    }
+
+    @PluginMethod
+    public void calendarUndo(PluginCall call) {
+        Long id = call.getLong("id");
+        if (id == null || !added.remove(id)) { call.reject("Nie znam tego spotkania."); return; }
+        try { getContext().getContentResolver().delete(ContentUris.withAppendedId(Events.CONTENT_URI, id), null, null); call.resolve(); }
+        catch (RuntimeException e) { call.reject("Nie udało się usunąć spotkania."); }
     }
 
     @Override
