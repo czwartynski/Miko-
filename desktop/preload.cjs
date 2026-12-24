@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('mikoDesktop', {
   titleColor: c => ipcRenderer.send('title-color', c),
   hide: () => ipcRenderer.send('hide'),
   notify: text => ipcRenderer.send('notify', text),
+  unnotify: () => ipcRenderer.send('unnotify'),
   widget: data => ipcRenderer.send('widget', data),
   showWidget: icon => ipcRenderer.send('widget-show', icon === true),
   onText: f => ipcRenderer.on('text', (_, t) => f(t)),

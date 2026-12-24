@@ -486,3 +486,10 @@ test('spotkania na komputerze: przypomnienie pół godziny wcześniej', async ()
   const list = [e('za 20', 20), e('za 30', 30), e('za 31', 31), e('trwa', -5), e('wolne', 10, { free: true }), { title: 'dzień', start: '2026-12-24', allDay: true }];
   const due = dueMeetings(list, now); assert.deepEqual(due.map(x => x.title), ['za 20', 'za 30']); assert.deepEqual(dueMeetings(list, now, [due[0].key]).map(x => x.title), ['za 30']);
 });
+test('Zrobione na innym urządzeniu: co gasić', async () => {
+  const { settled } = await import('../src/reminders.js'), { watchList } = await import('../src/widget.js'), { store } = await import('../src/settings.js'), now = new Date(2026, 11, 24, 8, 1).getTime(), M = 6e4;
+  store.set('reminders', [{ id: 1, at: now - M, text: 'raz', made: 1, nids: [1, 21, 22] }, { id: 2, at: now + 60 * M, text: 'odłożone', made: 1, nids: [2] }, { id: 3, text: 'leki', repeat: { times: ['08:00'] }, at: 0, made: 1, last: now - 1440 * M, nids: [3] }, { id: 4, text: 'wzięte', repeat: { times: ['08:00'] }, at: 0, made: 1, last: now - 5000, nids: [4] }]);
+  assert.deepEqual([1, 2, 3, 4, 5].map(id => settled(id, now)), [false, true, false, true, true]); assert.deepEqual(watchList(now), []); // bez konta nic
+  store.set('account', { refresh: 'r' }); const w = Object.fromEntries(watchList(now).map(x => [x.id, x])); store.remove('account');
+  assert.deepEqual(w[1], { id: 1, nids: [1, 21, 22], repeat: false, times: [now - M] }); assert.equal(w[3].times[0], now - M); assert.equal(w[3].times.length, 8); assert.equal(w[4].times.length, 7); assert.ok(w[4].times[0] > now); store.remove('reminders');
+});

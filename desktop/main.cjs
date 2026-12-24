@@ -153,9 +153,10 @@ app.whenReady().then(() => {
     if (!own(e.senderFrame?.url) || typeof id !== 'string' || !id || typeof text !== 'string') throw new Error('niedozwolone');
     await clipboard.writeText(text); return mail.reply({ id, store, text: text.slice(0, 100000) }); // schowek na wypadek, gdyby program nie przyjął treści
   });
+  let note = null; ipcMain.on('unnotify', () => { note?.close(); note = null; });
   ipcMain.on('notify', (e, text) => {
     if (win.isVisible() && win.isFocused()) return;
-    const n = new Notification({ title: 'Miko', body: String(text).slice(0, 300) }); n.on('click', () => show()); n.show();
+    const n = note = new Notification({ title: 'Miko', body: String(text).slice(0, 300) }); n.on('click', () => show()); n.show();
   });
   const mine = e => widget && e.sender === widget.webContents;
   ipcMain.on('widget', (e, d) => { if (!own(e.senderFrame?.url)) return; wdata = d; for (const w of talkers()) w.webContents.send('data', d); });

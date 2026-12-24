@@ -38,6 +38,11 @@ export function waitingSince(r, now = Date.now()) {
   return at > seen ? at : null;
 }
 export const waiting = (now = Date.now()) => allReminders().map(r => ({ ...r, since: waitingSince(r, now) })).filter(r => r.since).sort((a, b) => b.since - a.since);
+// Potwierdzone, odłożone albo usunięte, też na innym urządzeniu. Minuta zapasu na różnicę zegarów.
+export function settled(id, now = Date.now()) {
+  const r = allReminders().find(x => x.id === id); if (!r) return true;
+  return r.repeat ? Math.max(r.last ?? 0, r.handled ?? 0) >= (prevAt(r.repeat, now) ?? 0) - 6e4 : r.at > now;
+}
 const keep = (r, now = Date.now()) => r.repeat || r.at > now || (r.made && r.at > now - WEEK);
 export const nameOf = r => /^o /i.test(r.text) ? `przypomnienie ${r.text}` : r.text;
 export const spoken = text => /^(o|do|w|na) /i.test(text) ? `Przypominam ${text}.` : `Przypominam: ${text}.`;
@@ -51,6 +56,9 @@ const newId = () => Math.floor(Math.random() * 2 ** 31);
 async function cancelNative(r) {
   if (r.nids && !r.nids.length) return;
   await (await native()).LocalNotifications.cancel({ notifications: (r.nids ?? [r.id]).map(id => ({ id })) });
+}
+async function clearTray(r) { // powiadomienie, które już zadzwoniło
+  if (isNative && r?.nids?.length) try { await (await native()).LocalNotifications.removeDeliveredNotifications({ notifications: r.nids.map(id => ({ id })) }); } catch (e) { console.warn(e); }
 }
 async function schedule(r, ask = true) {
   const { LocalNotifications: N } = await native();
@@ -101,20 +109,20 @@ export async function putReminder(r) {
     const same = old?.nids?.length && ['at', 'text', 'noteId'].every(k => (r.repeat && k === 'at') || old[k] === r[k]) && JSON.stringify(old.repeat) === JSON.stringify(r.repeat);
     if (same) { next.nids = old.nids; next.ch = old.ch; } else { if (old) await cancelNative(old); try { next.nids = await schedule(next); next.ch = channel(); } catch (e) { console.warn(e); next.nids = []; } }
   }
-  save([...allReminders().filter(x => x.id !== r.id), next]);
+  save([...allReminders().filter(x => x.id !== r.id), next]); if (old && settled(r.id)) await clearTray(old);
 }
 export async function retryNative() {
   if (isNative) for (const r of allReminders().filter(x => x.nids && !x.nids.length && (x.repeat || x.at > Date.now()))) { try { const nids = await schedule(r, false); patch(r.id, { nids, ch: channel() }); } catch { return; } }
 }
 export async function removeReminder(id) {
   const r = allReminders().find(x => x.id === id); if (!r) return;
-  if (isNative) await cancelNative(r);
+  if (isNative) { await cancelNative(r); await clearTray(r); }
   save(allReminders().filter(x => x.id !== id));
 }
 // Zrobione: jednorazowe znika (także z innych urządzeń), cykliczne zapamiętuje datę i czeka na następny termin.
 export async function markDone(id) {
   const r = allReminders().find(x => x.id === id); if (!r) return;
-  if (r.repeat) return r.habit ? tickHabit(id, true) : patch(id, { last: Date.now() });
+  if (r.repeat) { if (r.habit) tickHabit(id, true); else patch(id, { last: Date.now() }); return clearTray(r); }
   await removeReminder(id); if (r.of) { if (allReminders().find(x => x.id === r.of)?.habit) tickHabit(r.of, true); else patch(r.of, { last: Date.now() }); }
 }
 // Nawyk: zapisuję dzień w dzienniku (ostatni rok). Odznaczenie cofa tylko dzisiaj.
@@ -128,11 +136,11 @@ export async function moveReminder(id, at) {
   const r = allReminders().find(x => x.id === id); if (!r) throw new Error('Nie mam już tego przypomnienia.');
   if (r.repeat) {
     const early = !waitingSince(r), n = await addReminder({ at, text: r.text, noteId: r.noteId, of: id });
-    patch(id, { handled: early && !isNative ? r.at : Date.now(), ...(early && !isNative ? { at: nextAt(r.repeat, r.at) } : {}) });
+    await clearTray(r); patch(id, { handled: early && !isNative ? r.at : Date.now(), ...(early && !isNative ? { at: nextAt(r.repeat, r.at) } : {}) });
     return { ...n, also: early && isNative };
   }
   const next = { ...r, at, made: Date.now() }; delete next.rang; delete next.nags; delete next.nids;
-  if (isNative) { await cancelNative(r); next.nids = await schedule(next); next.ch = channel(); }
+  if (isNative) { await cancelNative(r); await clearTray(r); next.nids = await schedule(next); next.ch = channel(); }
   save(allReminders().map(x => x.id === id ? next : x)); return next;
 }
 

@@ -20,6 +20,7 @@ Miko odczytuje położenie dopiero na polecenie, na przykład „Wyślij moją l
 ## Konto Google (opcjonalne)
 - Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia, śledzone tematy, kartoteka klientów, własne szablony tekstowe, wydatki, ważne daty i czas pracy. Miejsca parkowania w nim nie ma. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
 - Miko używa zakresu `drive.file`, więc widzi tylko pliki, które sam utworzył. Adres e-mail pokazuje w ustawieniach, żeby było wiadomo, które konto jest połączone.
+- Po zalogowaniu telefon po każdym przypomnieniu kilka razy odczytuje w tle wspólny plik Mika z Dysku, żeby zgasić to, co potwierdzono na innym urządzeniu. Nic wtedy nie wysyła.
 - Na komputerze i w przeglądarce można osobno połączyć Kalendarz Google, tylko do odczytu. Miko czyta wtedy widoczne kalendarze użytkownika, także te, które inni mu udostępnili. Wydarzenia nie trafiają do wspólnego pliku na Dysku.
 - Dane z konta Google nie są sprzedawane ani używane do reklam lub trenowania modeli przez autora.
 - Dostęp można cofnąć na https://myaccount.google.com/connections, a plik usunąć z Dysku.

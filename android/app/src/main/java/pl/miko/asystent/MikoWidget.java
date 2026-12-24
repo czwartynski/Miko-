@@ -33,7 +33,8 @@ public class MikoWidget extends AppWidgetProvider {
     private static final int[] LINES = { R.id.widget_line1, R.id.widget_line2, R.id.widget_line3, R.id.widget_line4, R.id.widget_line5, R.id.widget_line6, R.id.widget_line7 };
 
     static void save(Context c, String json) {
-        c.getSharedPreferences("widget", Context.MODE_PRIVATE).edit().putString("data", json).apply();
+        c.getSharedPreferences("widget", Context.MODE_PRIVATE).edit().putString("data", json).commit();
+        DoneWatch.forgetMoved(c); DoneWatch.plan(c.getApplicationContext());
         refreshSoon(c);
     }
 

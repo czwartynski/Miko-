@@ -110,10 +110,16 @@ export function createSync({ onChange, onState, always = false }) {
     await busy; busy = null; if (again) { again = false; soon(); }
   }
   const soon = (ms = 3000) => { clearTimeout(timer); timer = setTimeout(run, ms); };
-  store.watch(k => { if (/^(notes|reminders|settings|clients|templates|expenses|important|work|work-now|work-rates|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(); } });
+  store.watch(k => { if (/^(notes|reminders|settings|clients|templates|expenses|important|work|work-now|work-rates|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(k === 'reminders' ? 300 : 3000); } });
   addEventListener('online', () => soon(1000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(500); });
   setInterval(() => { if (always || !document.hidden) run(); }, 3 * 6e4);
   soon(2500);
-  return { run };
+  // Po dzwonku zaglądam częściej, żeby „Zrobione” z drugiego urządzenia szybko uciszyło to: 5 minut co 5 sekund, potem co 30.
+  let chase = 0;
+  function follow(open) {
+    clearInterval(chase); const from = Date.now(); let last = 0;
+    chase = setInterval(() => { const now = Date.now(), age = now - from; if (!signedIn() || !open() || age > 35 * 6e4) return clearInterval(chase); if (!busy && now - last >= (age < 3e5 ? 4900 : 3e4)) { last = now; run(); } }, 1000);
+  }
+  return { run, follow };
 }

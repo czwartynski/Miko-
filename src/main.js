@@ -34,7 +34,7 @@ import { createSafety } from './safety.js';
 import { createReminders } from './reminders-view.js';
 import { refreshMeetings, watchMeetings } from './meetings.js';
 import { googleCalendar } from './google.js';
-import { markDone, moveChannel, moveReminder, watchReminders } from './reminders.js';
+import { markDone, moveChannel, moveReminder, settled, watchReminders } from './reminders.js';
 import { createTopics } from './topics.js';
 import { samples, toWav } from './recorder.js';
 import { createLists } from './lists.js';
@@ -314,7 +314,13 @@ function applyAgent() { const a = byId(settings.agent); android?.setGlow(a?.colo
 
 // ---- budzik w aplikacji
 let bell = 0, audio = null;
+let ringing = []; // przypomnienia w otwartym oknie dzwonka
+function quiet() { // potwierdzone albo odłożone na innym urządzeniu
+  if (!$('dlg-alarm').open || !ringing.length || !ringing.every(id => settled(id))) return;
+  ringing = []; $('dlg-alarm').close(); desktop?.unnotify?.(); show('', 'Załatwione na innym urządzeniu, więc już nie dzwonię.');
+}
 function ring(text, noteId, due) {
+  ringing = due?.ids.filter(Boolean) ?? []; if (ringing.length) { const ids = ringing; sync?.follow(() => ids.some(id => !settled(id))); }
   interrupt(); $('alarm-text').textContent = text; $('alarm-stop').textContent = due?.ids.length ? 'Zrobione' : due ? 'Dobrze' : 'Wyłącz'; $('alarm-later').hidden = !due?.ids.length; $('alarm-when').value = '10'; $('alarm-note').hidden = !noteId;
   $('alarm-stop').onclick = () => { $('dlg-alarm').close(); for (const id of due?.ids ?? []) markDone(id).catch(e => show('', e.message)); };
   $('alarm-snooze').onclick = () => { $('dlg-alarm').close(); const o = $('alarm-when').selectedOptions[0]; Promise.all(due.ids.map(id => moveReminder(id, Date.now() + o.value * 6e4))).then(() => show('', `Przypomnę: ${o.textContent.toLowerCase()}.`), e => show('', e.message)); };
@@ -409,7 +415,7 @@ $('photo').onchange = async e => {
 let login = null, syncNote = '';
 const sync = isClaudeHost || talk ? null : createSync({
   always: Boolean(desktop), onState: t => { syncNote = t; showAccount(); },
-  onChange: () => { notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); if ($('dlg-dates').open) datesView.refresh(); planDates().catch(console.warn); },
+  onChange: () => { quiet(); notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); if ($('dlg-dates').open) datesView.refresh(); planDates().catch(console.warn); },
 });
 function showAccount() {
   const inside = signedIn(), at = store.get('synced');

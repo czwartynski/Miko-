@@ -31,7 +31,7 @@ jobs:
             printf %s "$KLUCZ" | base64 -di > "$RUNNER_TEMP/miko.keystore"; echo "MIKO_KEYSTORE=$RUNNER_TEMP/miko.keystore" >> "$GITHUB_ENV"
             keytool -list -v -storepass android -keystore "$RUNNER_TEMP/miko.keystore" | grep -qi 10:C0:8B:39:18:DA:22:CA:CB:8C || { echo "::error::Sekret MIKO_KLUCZ nie zawiera właściwego klucza"; exit 1; }
           fi
-      - run: npm ci && npm run build && npx cap sync android && cd android && ./gradlew assembleDebug
+      - run: npm ci && npm run build && npx cap sync android && cd android && ./gradlew :app:testDebugUnitTest assembleDebug
       - id: podpis
         run: |
           if "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -q 10c08b3918da22cacb8cfae6855705e32071db8a; then echo dobry=tak >> "$GITHUB_OUTPUT"; else echo dobry=nie >> "$GITHUB_OUTPUT"; fi
