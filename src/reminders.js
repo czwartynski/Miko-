@@ -2,6 +2,7 @@
 // W APK to powiadomienia Androida (powtarzają się same, także po restarcie), gdzie indziej działają przy włączonej aplikacji.
 import { store } from './settings.js';
 import { isNative, desktop, Assistant } from './native.js';
+import { localDate } from './skills/util.js';
 // Zwracam moduł, nie samą wtyczkę: jej proxy ma pozorne "then" i zawiesiłoby await.
 const native = () => import('@capacitor/local-notifications');
 export const loud = () => store.get('rem-loud', false);
@@ -79,8 +80,8 @@ export async function testSound() {
   await N.schedule({ notifications: [{ id: 1899999999, title: 'Miko przypomina', body: 'To tylko próba dźwięku.', channelId: channel(), sound: 'miko_przypomnienie.ogg', schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true }, extra: { test: true } }] });
   return why;
 }
-export async function addReminder({ at, text, noteId, repeat, of }) {
-  const r = { id: newId(), at: repeat ? nextAt(repeat) : at, text, noteId, repeat, made: Date.now(), ...(of ? { of } : {}) };
+export async function addReminder({ at, text, noteId, repeat, of, habit }) {
+  const r = { id: newId(), at: repeat ? nextAt(repeat) : at, text, noteId, repeat, made: Date.now(), ...(of ? { of } : {}), ...(habit ? { habit: true, log: [] } : {}) };
   if (!r.at) throw new Error('Nie znalazłem żadnego terminu dla tego przypomnienia.');
   if (isNative) { r.nids = await schedule(r); r.ch = channel(); }
   else if (!desktop && globalThis.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});
@@ -113,8 +114,13 @@ export async function removeReminder(id) {
 // Zrobione: jednorazowe znika (także z innych urządzeń), cykliczne zapamiętuje datę i czeka na następny termin.
 export async function markDone(id) {
   const r = allReminders().find(x => x.id === id); if (!r) return;
-  if (r.repeat) return patch(id, { last: Date.now() });
-  await removeReminder(id); if (r.of) patch(r.of, { last: Date.now() });
+  if (r.repeat) return r.habit ? tickHabit(id, true) : patch(id, { last: Date.now() });
+  await removeReminder(id); if (r.of) { if (allReminders().find(x => x.id === r.of)?.habit) tickHabit(r.of, true); else patch(r.of, { last: Date.now() }); }
+}
+// Nawyk: zapisuję dzień w dzienniku (ostatni rok). Odznaczenie cofa tylko dzisiaj.
+export function tickHabit(id, on, day = localDate(new Date())) {
+  const r = allReminders().find(x => x.id === id); if (!r) return; const log = (r.log ?? []).filter(d => d !== day); if (on) log.push(day);
+  patch(id, { log: log.sort().slice(-366), last: on ? Date.now() : undefined });
 }
 // Odłożenie: jednorazowe dostaje nowy termin, z cyklicznego przesuwa się tylko ta jedna dawka.
 export async function moveReminder(id, at) {

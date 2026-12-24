@@ -1,4 +1,5 @@
 // Okno notatnika: pisanie, dyktowanie, zamiana na ofertę, lista i edycja zapisanych tekstów.
+import { markOffer, offerNote } from './offers.js';
 import { addReminder } from './reminders.js';
 import { when } from './skills/reminder.js';
 import { localDate } from './skills/util.js';
@@ -26,7 +27,7 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, e
     const notes = allNotes().reverse();
     $('notes').replaceChildren(...(notes.length ? notes.map(n => {
       const b = el('button', { type: 'button' }), rest = n.text.trim().split('\n').slice(1).join(' ').trim();
-      b.append(el('b', { textContent: titleOf(n) }), el('span', { textContent: [new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(n.at), n.audio && 'z nagraniem', allClients().find(c => c.id === n.client)?.name, rest].filter(Boolean).join(', ') }));
+      b.append(el('b', { textContent: titleOf(n) }), el('span', { textContent: [new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(n.at), n.kind === 'oferta' && n.offer && offerNote(n), n.audio && 'z nagraniem', allClients().find(c => c.id === n.client)?.name, rest].filter(Boolean).join(', ') }));
       b.onclick = () => edit(n.id); return b;
     }) : [el('p', { textContent: 'Tu pojawią się Twoje notatki i oferty.' })]));
   }
@@ -35,6 +36,7 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, e
     editing = id; $('note-text').value = n.text; $('note-copy').textContent = 'Kopiuj'; $('note-del').textContent = 'Usuń'; $('note-saved').textContent = '';
     $('note-share').hidden = !navigator.share; $('note-offer2').hidden = n.kind === 'oferta' || RAW.test(n.text.trim()); $('note-sum').hidden = n.kind !== 'notatka'; $('note-hear').hidden = !record || !n.audio; $('note-word').hidden = RAW.test(n.text.trim());
     $('note-client').replaceChildren(new Option('Nieprzypisany', ''), ...allClients().map(c => new Option(c.name, c.id))); $('note-client').value = n.client ?? ''; $('note-client-row').hidden = !allClients().length;
+    $('note-state-row').hidden = n.kind !== 'oferta'; $('note-state').value = n.offer?.state ?? '';
     const d = new Date(Date.now() + 864e5); $('note-when').value = `${localDate(d)}T09:00`;
     view(true);
     if (n.audio) getAudio(id).then(b => { if (editing !== id) return; if (!b) throw new Error('brak'); $('note-audio').src = URL.createObjectURL(b); $('note-audio').hidden = false; }).catch(() => { $('note-saved').textContent = 'Nagrania do tej notatki nie ma w tym urządzeniu.'; });
@@ -47,6 +49,7 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, e
   }
   const guard = f => { try { f(); return true; } catch (e) { info(e.message); $('note-saved').textContent = e.message; return false; } };
   $('note-back').onclick = () => view(false);
+  $('note-state').onchange = e => { const state = e.target.value; markOffer(editing, state).then(() => { $('note-saved').textContent = state === 'sent' ? 'Za cztery dni przypomnę, żeby zapytać o decyzję.' : 'Zapisane'; }, x => { $('note-saved').textContent = x.message; }); };
   $('note-text').oninput = () => guard(() => { updateNote(editing, $('note-text').value); $('note-saved').textContent = 'Zapisane'; });
   $('note-copy').onclick = () => navigator.clipboard.writeText($('note-text').value).then(() => { $('note-copy').textContent = 'Skopiowane'; }, () => { $('note-text').select(); $('note-saved').textContent = 'Zaznaczyłem tekst, skopiuj go z menu telefonu.'; });
   $('note-remind').onclick = async () => {

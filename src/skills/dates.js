@@ -41,7 +41,7 @@ function moon(now) {
   const phase = near(now, from) || near(now, to) ? 'nów' : near(now, full) ? 'pełnia' : near(now, (+from + +full) / 2) ? 'pierwsza kwadra' : near(now, (+full + +to) / 2) ? 'ostatnia kwadra' : now < full ? 'Księżyc przybywa' : 'Księżyca ubywa';
   return { phase, full: full > now ? full : moonAt(k + 1.5), dark: to };
 }
-function parse(x, now) { // "15 marca 2027", "3.05", "piątku", "końca roku" -> data
+export function parse(x, now) { // "15 marca 2027", "3.05", "piątku", "końca roku" -> data
   const m = x.match(/^(\d{1,2})[. ]+(?:(\d{1,2})|([a-z]{3,}))(?:[. ]+(\d{4}))?(?: roku)?$/);
   if (m) {
     const mo = m[2] ? m[2] - 1 : MONTHS.findIndex(s => m[3].startsWith(s) || (s === 'maj' && m[3] === 'maja')); if (mo < 0 || mo > 11) return null;

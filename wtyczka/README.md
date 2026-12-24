@@ -1,4 +1,4 @@
-# Wtyczka Miko do poczty w przeglądarce
+# Wtyczka Miko: poczta i hasła
 
 Działa w Chrome i Edge na Windowsie i Macu: w Gmailu i w Outlooku otwartym w przeglądarce. Potrzebuje aplikacji Miko 1.9 lub nowszej na tym samym komputerze.
 
@@ -16,6 +16,10 @@ Działa w Chrome i Edge na Windowsie i Macu: w Gmailu i w Outlooku otwartym w pr
 - Na każdej innej stronie zaznacz tekst, kliknij prawym przyciskiem i wybierz „Pomóż z tekstem w Miko”.
 
 Wtyczka czyta wiadomość dopiero po naciśnięciu przycisku i przekazuje ją przez schowek. Sama niczego nie wysyła do internetu ani nie odpowiada za Ciebie. Treść trafia do modułu AI dopiero wtedy, gdy w Miko wybierzesz jedną z czynności.
+
+## Silne hasła
+
+Kliknij ikonkę Miko na pasku przeglądarki. Ustaw długość i rodzaje znaków, a potem wybierz „Wstaw w pole” albo „Kopiuj”. Hasło powstaje w Twojej przeglądarce i nigdzie nie jest zapisywane ani wysyłane, więc zachowaj je w menedżerze haseł. W tym samym okienku jest przycisk „Przekaż zaznaczony tekst do Mika”.
 
 ## Programy pocztowe
 

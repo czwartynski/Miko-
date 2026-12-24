@@ -129,6 +129,15 @@ Folder `desktop/` to ta sama aplikacja w oknie Electrona. Zamknięcie okna chowa
 
 Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
 
+## Daty, nawyki, szukanie i pomoc w drodze
+
+- **Ważne daty i urodziny**: „Ubezpieczenie auta kończy się 15 maja”, „Anna ma urodziny 12 marca”, „Napisz życzenia urodzinowe”. Miko przypomina przed terminem. W APK urodziny można wczytać z kontaktów. Daty zostają w urządzeniu i w kopii zapasowej, a przypomnienia o nich synchronizują się jak inne. Kod: `src/important.js`.
+- **Nawyki**: „Dodaj nawyk szklanka wody o 10”. To codzienne przypomnienie z odhaczaniem i serią dni (`src/habits.js`).
+- **Szukaj**: „Gdzie zapisałem numer polisy?” przeszukuje notatki, listy, przypomnienia, klientów, daty i wydatki (`src/find.js`).
+- **Zapytaj o plik**: PDF, Word i tekst do 14 MB. Wymaga AI; plik trafia do wybranego dostawcy (`src/ask-file.js`).
+- **Oferty**: stan „wysłana” ustawia przypomnienie po czterech dniach. „Wysłałem ofertę Kowalskiemu”, „Które oferty czekają?” (`src/offers.js`).
+- **Lokalizacja**: „Miałem wypadek”, „Wyślij moją lokalizację do Anny”, „Znajdź najbliższą stację i nawiguj”. SMS zawsze wysyła użytkownik, a adres podaje system Android (`src/skills/place.js`).
+
 ## Mowa na komputerze i „Hej Miko”
 
 Ustawienia → „Rozumienie mowy bez klucza”. Miko pobiera raz około 490 MB i sprawdza sumę kontrolną, a potem rozumie mowę bez internetu. Silnik: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), model: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) firmy NVIDIA (CC BY 4.0), wykrywanie mowy: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Kod: `desktop/ear.cjs`, `desktop/ear-host.cjs`, `src/ear.js`. „Hej Miko” jest domyślnie wyłączone.

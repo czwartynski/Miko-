@@ -44,7 +44,7 @@ export async function transcribe({ key, model, wav, signal, anyLanguage = false 
 }
 const grounding = c => (c?.groundingMetadata?.groundingChunks ?? []).filter(g => g.web?.uri).map(g => ({ url: g.web.uri, title: g.web.title ?? g.web.uri }));
 
-export async function askGemini({ key, model, system, history, text, image, skills, web, ctx, signal, onText }) {
+export async function askGemini({ key, model, system, history, text, image, mime = 'image/jpeg', skills, web, ctx, signal, onText }) {
   const links = [];
   const functions = skills.map(declaration);
   // Szukanie w sieci to osobne zapytanie, bo Google nie zawsze pozwala łączyć je z funkcjami.
@@ -58,7 +58,7 @@ export async function askGemini({ key, model, system, history, text, image, skil
     return out || 'Brak wyników.';
   };
   const contents = [...history.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-    { role: 'user', parts: [...(image ? [{ inlineData: { mimeType: 'image/jpeg', data: image } }] : []), { text }] }];
+    { role: 'user', parts: [...(image ? [{ inlineData: { mimeType: mime, data: image } }] : []), { text }] }];
   let full = '';
   for (let round = 0; round < 8; round++) {
     const parts = []; let finish = null;

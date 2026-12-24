@@ -61,4 +61,5 @@ export function docxFields(bytes) {
   for (const k of Object.keys(z)) if (PART.test(k)) eachParagraph(strFromU8(z[k]), p => { fieldsOf([...p.matchAll(NODE)].map(m => unesc(m[2])).join('')).forEach(f => out.add(f)); return p; });
   return [...out];
 }
+export function docxText(bytes) { return strFromU8(open(bytes)['word/document.xml']).split('</w:p>').map(p => unesc([...p.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>|<w:(?:tab|br)(?: [^>]*)?\/>/g)].map(m => m[1] ?? ' ').join(''))).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
 export function fillDocx(bytes, values) { const z = open(bytes); for (const k of Object.keys(z)) if (PART.test(k)) z[k] = strToU8(fillXml(strFromU8(z[k]), values)); return zipSync(z); }

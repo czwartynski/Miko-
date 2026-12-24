@@ -36,10 +36,11 @@
 - Rozumienie mowy na komputerze bez klucza i internetu (`desktop/ear.cjs`) i „Hej Miko”, domyślnie wyłączone
 - Poranny skrót o wybranej godzinie (`src/morning.js`) i wydatki, także z paragonu (`src/expenses.js`), bez AI
 - Agent `tester` i próby `npm run proby`; agenci mają osobne modele i poziomy, żeby zużywać mniej
+- Ważne daty i urodziny z życzeniami, nawyki z odhaczaniem, szukanie we wszystkim, pytania o PDF i Word, stany ofert z przypomnieniem, cztery nowe szablony
+- Lokalizacja SMS-em, 112, najbliższe miejsca z nawigacją; generator haseł we wtyczce
 - Kopia zapasowa w jednym pliku, sprawdzanie nowej wersji
 
 ## Do zrobienia
-- Ważne daty z przypomnieniem, wyszukiwanie we wszystkim, pytania o treść PDF i Worda, urodziny z życzeniami, generator haseł we wtyczce
 - „Hej Miko” na telefonie (Android nie pozwala łatwo słuchać w tle i szybko zużywa to baterię)
 - Nagrania w synchronizacji (na razie tylko tekst notatek)
 - Sklep Play: konto dewelopera, własny klucz wydania, plik AAB, zrzuty ekranu, formularz o danych
@@ -61,6 +62,9 @@
 - Nagrywanie ekranu i zgody systemu na prawdziwym Macu i Windowsie (sprawdzone na Linuksie)
 - Rozumienie mowy i „Hej Miko” z prawdziwym głosem i mikrofonem, na Windowsie i Macu (sprawdzone na Linuksie z głosem syntetycznym)
 - Powiadomienie porannego skrótu na prawdziwym telefonie
+- GPS, adres, okno SMS, otwieranie nawigacji i urodziny z kontaktów na prawdziwym telefonie
+- Pytania o prawdziwy PDF z prawdziwym kluczem AI (sprawdzone na udawanym serwerze)
+- Wstawianie hasła na prawdziwych stronach logowania
 - Imieniny z Wikipedii (z chmury blokował je limit zapytań)
 - Widżety Androida (plan dnia i ikonka) na prawdziwym telefonie; przeciąganie ikonki na Windows i Macu
 - Zapis spotkania w prawdziwym kalendarzu telefonu

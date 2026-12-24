@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Miko: pomoc w poczcie",
-  "version": "1.11.0",
-  "description": "Przekazuje otwartą wiadomość z Gmaila lub Outlooka do aplikacji Miko na tym komputerze.",
+  "name": "Miko: poczta i hasła",
+  "version": "1.12.0",
+  "description": "Przekazuje wiadomość z Gmaila lub Outlooka do aplikacji Miko i losuje silne hasła.",
   "icons": { "128": "icon.png" },
   "permissions": ["contextMenus", "activeTab", "scripting"],
   "background": { "service_worker": "background.js" },
-  "action": { "default_title": "Przekaż do Mika" },
+  "action": { "default_title": "Miko", "default_popup": "popup.html" },
   "web_accessible_resources": [{ "resources": ["icon.png"], "matches": ["https://mail.google.com/*", "https://outlook.live.com/*", "https://outlook.office.com/*", "https://outlook.office365.com/*", "https://outlook.cloud.microsoft/*"] }],
   "content_scripts": [{ "matches": ["https://mail.google.com/*", "https://outlook.live.com/*", "https://outlook.office.com/*", "https://outlook.office365.com/*", "https://outlook.cloud.microsoft/*"], "js": ["send.js", "content.js"] }]
 }

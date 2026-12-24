@@ -12,11 +12,11 @@ const clean = o => JSON.parse(JSON.stringify(o)); // bez undefined
 
 export function snapshot(now = Date.now()) {
   const out = {};
-  for (const { id, text, kind, at, audio, client } of allNotes()) out[`N:${id}`] = clean({ text, kind, at, audio, client });
+  for (const { id, text, kind, at, audio, client, offer } of allNotes()) out[`N:${id}`] = clean({ text, kind, at, audio, client, offer });
   for (const { id, ...c } of allClients()) out[`C:${id}`] = clean(c);
   for (const { id, ...t } of store.get('templates', []).filter(x => !x.word)) out[`S:${id}`] = clean(t); // szablony Worda zostają w urządzeniu
   for (const l of LISTS) for (const [f, list] of [['o', store.get(`list-${l}`, [])], ['d', store.get(`done-${l}`, [])]]) for (const t of list) { const k = `L:${l}:${t}`; out[k] ??= { o: 0, d: 0 }; out[k][f]++; }
-  for (const r of allReminders()) if (r.repeat || r.at > now || waitingSince(r, now)) out[`R:${r.id}`] = clean({ text: r.text, noteId: r.noteId, repeat: r.repeat, last: r.last, handled: r.handled, made: r.made, of: r.of, at: r.repeat ? undefined : r.at });
+  for (const r of allReminders()) if (r.repeat || r.at > now || waitingSince(r, now)) out[`R:${r.id}`] = clean({ text: r.text, noteId: r.noteId, repeat: r.repeat, habit: r.habit, log: r.log, last: r.last, handled: r.handled, made: r.made, of: r.of, at: r.repeat ? undefined : r.at });
   for (const t of settings.topics) out[`T:${t}`] = 1;
   return out;
 }

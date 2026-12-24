@@ -96,16 +96,16 @@ async function askApi(text, { onText, signal, ctx, agent, image }) {
 export const askAI = (text, opts) => (claudeSample ? askClaudeAi : settings.provider === 'gemini' ? askGoogle : askApi)(text, opts);
 
 // Jedno pytanie bez historii i narzędzi: tłumaczenie, praca z tekstem, odczyt rachunku.
-export async function askOnce({ system, text, image, effort = 'low' }, signal) {
+export async function askOnce({ system, text, image, file, effort = 'low' }, signal) {
   if (!aiAvailable()) throw new Error('Do tego potrzebuję modułu AI. Włączysz go w ustawieniach.');
-  let out = '';
+  let out = ''; if (file && claudeSample) throw new Error('Tutaj nie mogę wysłać pliku PDF. Skopiuj z niego tekst i wklej w „Poczta i teksty”.');
   if (claudeSample) out = (await claudeSample([{ role: 'user', content: `${system}\n\n${text}` }], { signal, cache: false, ...(image ? { images: [image] } : {}) })).text;
-  else if (settings.provider === 'gemini') out = (await askGemini({ key: settings.geminiKey, model: settings.geminiModel, system, history: [], text, image: image && await toBase64(image), skills: [], web: false, signal, onText() {} })).text;
+  else if (settings.provider === 'gemini') out = (await askGemini({ key: settings.geminiKey, model: settings.geminiModel, system, history: [], text, image: (image || file) && await toBase64(image || file), ...(file ? { mime: file.type } : {}), skills: [], web: false, signal, onText() {} })).text;
   else {
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
     const r = await new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true }).beta.messages.stream({
       model: settings.model, max_tokens: 32000, output_config: { effort }, system,
-      messages: [{ role: 'user', content: image ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await toBase64(image) } }, { type: 'text', text }] : text }],
+      messages: [{ role: 'user', content: file ? [{ type: 'document', source: { type: 'base64', media_type: file.type, data: await toBase64(file) } }, { type: 'text', text }] : image ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await toBase64(image) } }, { type: 'text', text }] : text }],
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
     }, { signal }).finalMessage();
     if (r.stop_reason === 'refusal') throw new Error('Z tym tekstem nie mogę pomóc.');

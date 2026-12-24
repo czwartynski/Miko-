@@ -12,6 +12,7 @@ export function addNote(text, kind = 'notatka', client) {
 }
 export const updateNote = (id, text) => save(allNotes().map(n => n.id === id ? { ...n, text } : n));
 export const setNoteClient = (id, client) => save(allNotes().map(({ client: old, ...n }) => n.id !== id ? { ...n, ...(old ? { client: old } : {}) } : { ...n, ...(client ? { client } : {}) }));
+export const setOffer = (id, offer) => save(allNotes().map(({ offer: old, ...n }) => n.id !== id ? { ...n, ...(old ? { offer: old } : {}) } : { ...n, ...(offer ? { offer } : {}) }));
 export const markAudio = id => save(allNotes().map(n => n.id === id ? { ...n, audio: true } : n));
 export function removeNote(id) {
   const n = allNotes().find(x => x.id === id);

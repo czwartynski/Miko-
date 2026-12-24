@@ -10,6 +10,8 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.AlarmClock;
+import android.provider.ContactsContract;
+import android.provider.ContactsContract.CommonDataKinds.Event;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.CalendarContract.Attendees;
 import android.provider.CalendarContract.Calendars;
@@ -467,6 +469,26 @@ public class AssistantPlugin extends Plugin {
         }, 250);
     }
 
+    // ---- lokalizacja: adres z systemu i gotowy SMS, który wysyła użytkownik
+    @PluginMethod
+    public void address(PluginCall call) {
+        final double lat = call.getDouble("lat", 0.0), lon = call.getDouble("lon", 0.0);
+        new Thread(() -> {
+            String line = "";
+            try {
+                java.util.List<android.location.Address> a = android.location.Geocoder.isPresent() ? new android.location.Geocoder(getContext(), new Locale("pl", "PL")).getFromLocation(lat, lon, 1) : null;
+                if (a != null && !a.isEmpty() && a.get(0).getAddressLine(0) != null) line = a.get(0).getAddressLine(0);
+            } catch (java.io.IOException | IllegalArgumentException e) { /* bez internetu zostają współrzędne */ }
+            call.resolve(new JSObject().put("address", line));
+        }).start();
+    }
+
+    @PluginMethod
+    public void sms(PluginCall call) {
+        try { getActivity().startActivity(new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", call.getString("number", ""), null)).putExtra("sms_body", call.getString("body", ""))); call.resolve(); }
+        catch (ActivityNotFoundException e) { call.reject("W tym telefonie nie ma aplikacji do SMS-ów."); }
+    }
+
     // ---- kontakty i telefon
     @PluginMethod
     public void contacts(PluginCall call) {
@@ -490,6 +512,27 @@ public class AssistantPlugin extends Plugin {
             }
             call.resolve(new JSObject().put("contacts", list));
         } catch (RuntimeException e) { call.reject("Nie udało się odczytać kontaktów."); }
+    }
+
+    @PluginMethod
+    public void birthdays(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) requestPermissionForAlias("contacts", call, "birthdaysAnswer");
+        else readBirthdays(call);
+    }
+
+    @PermissionCallback
+    private void birthdaysAnswer(PluginCall call) {
+        if (getPermissionState("contacts") == PermissionState.GRANTED) readBirthdays(call);
+        else call.reject("Bez zgody na kontakty nie odczytam urodzin. Włącz ją dla Mika w ustawieniach telefonu.");
+    }
+
+    private void readBirthdays(PluginCall call) {
+        JSArray list = new JSArray();
+        String where = ContactsContract.Data.MIMETYPE + "=? AND " + Event.TYPE + "=" + Event.TYPE_BIRTHDAY;
+        try (Cursor c = getContext().getContentResolver().query(ContactsContract.Data.CONTENT_URI, new String[] { ContactsContract.Data.DISPLAY_NAME, Event.START_DATE }, where, new String[] { Event.CONTENT_ITEM_TYPE }, null)) {
+            while (c != null && c.moveToNext() && list.length() < 2000) if (c.getString(0) != null && c.getString(1) != null) list.put(new JSObject().put("name", c.getString(0)).put("date", c.getString(1)));
+            call.resolve(new JSObject().put("people", list));
+        } catch (RuntimeException e) { call.reject("Nie udało się odczytać urodzin z kontaktów."); }
     }
 
     // Systemowe okno wyboru: oddaje jeden kontakt, bez zgody na całą książkę.
