@@ -23,12 +23,15 @@
 - „Zadzwoń do…” z kontaktów telefonu (APK) albo z kartoteki
 - Dokumenty Word z szablonów wbudowanych, własnych i z pliku .docx
 - Poczta i teksty: tłumaczenie, streszczenie, poprawa, ocena, odpowiedź; schowek + Ctrl+Alt+K na komputerze, udostępnianie i zaznaczenie na Androidzie
+- Nowa ikona z postaci 3D, grafiki do sklepu Play (`brand/sklep-play`), widżet-ikonka na Androida, Windows i Maca
+- Automatyczne wydania na GitHubie oraz agenci: publikacja, redaktor, recenzent-opisow
 - Kopia zapasowa w jednym pliku, sprawdzanie nowej wersji
 
 ## Do zrobienia
 - Nagrania w synchronizacji (na razie tylko tekst notatek)
-- Wydania na GitHubie (Releases): bez nich sprawdzanie nowej wersji niczego nie znajdzie
-- Wtyczka do konkretnego programu pocztowego
+- Sekret MIKO_KLUCZ w ustawieniach GitHuba; bez niego APK do wydania dołącza agent `publikacja`
+- Wtyczka pocztowa: Outlook, Apple Mail i Gmail
+- Sklep Play: konto dewelopera, własny klucz wydania, plik AAB, zrzuty ekranu, formularz o danych
 - Oferta jako PDF z danymi i logo
 - Kalendarz Google w wersji na komputer
 - Stały klucz podpisu APK: wersje z GitHuba mają za każdym razem inny podpis i nie zainstalują się jedna na drugiej
@@ -40,7 +43,7 @@
 - Logowanie i synchronizacja z prawdziwym kontem Google (sprawdzone na udawanym serwerze i w losowych próbach łączenia)
 - Kontakty, dzwonienie, zapis i udostępnianie plików oraz „Pomóż z tekstem” na prawdziwym telefonie
 - Odczyt rachunków i podsumowania rozmów z prawdziwym modelem AI
-- Widżet Androida na prawdziwym telefonie
+- Widżety Androida (plan dnia i ikonka) na prawdziwym telefonie; przeciąganie ikonki na Windows i Macu
 - Zapis spotkania w prawdziwym kalendarzu telefonu
 - Systemowe logowanie Google w APK (skompilowane, sprawdzone tylko z udawanym mostem Androida)
 - Wysyłka pliku do VirusTotal z APK, głosy obcych języków w tłumaczu

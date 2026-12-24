@@ -344,8 +344,9 @@ desktop?.onVisible(v => { android?.pause(!v); if (!v) asleep(); });
 const command = c => ({ listen, note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open() })[c]?.();
 desktop?.onCommand(command); desktop?.onText?.(t => mailView.open(t));
 const widget = createWidget({ onCommand: command, onText: t => mailView.open(t) });
-if (widget.available) { $('btn-widget').hidden = false; $('btn-widget').textContent = desktop ? 'Pokaż widżet na pulpicie' : 'Dodaj widżet do ekranu telefonu'; }
-$('btn-widget').onclick = async () => { try { if (!await widget.pin()) { $('dlg-settings').close(); show('', 'Przytrzymaj palec na pustym miejscu ekranu telefonu, wybierz Widżety i znajdź Mika.'); } } catch (e) { console.warn(e); } };
+if (widget.available) { $('btn-widget').hidden = $('btn-widget-icon').hidden = false; $('btn-widget').textContent = desktop ? 'Pokaż plan dnia na pulpicie' : 'Dodaj plan dnia do ekranu telefonu'; $('btn-widget-icon').textContent = desktop ? 'Pokaż ikonkę Miko na pulpicie' : 'Dodaj ikonkę Miko do ekranu telefonu'; }
+const pin = icon => async () => { try { if (!await widget.pin(icon)) { $('dlg-settings').close(); show('', 'Przytrzymaj palec na pustym miejscu ekranu telefonu, wybierz Widżety i znajdź Mika.'); } } catch (e) { console.warn(e); } };
+$('btn-widget').onclick = pin(false); $('btn-widget-icon').onclick = pin(true);
 
 const CHIPS = ['Co mnie dziś czeka?', ...(isClaudeHost ? [] : ['Moje tematy']), 'Moje listy', 'Dodaj spotkanie', 'Kiedy mam dziś wolne?', 'Znajdź wolny termin', 'Spotkania w tym miesiącu', 'Przypomnienia', 'Zatańcz', 'Nowa notatka', 'Sprawdź podejrzany SMS', 'Tłumacz', 'Jaka jest dziś pogoda?', 'Co mam dziś w kalendarzu?', 'Co nowego na świecie?', 'Ile kosztuje euro?', 'Ustaw minutnik na 5 minut', 'Zrób mi prasówkę', 'Która godzina w Tokio?'];
 const chips = list => $('chips').replaceChildren(...list.map(t =>

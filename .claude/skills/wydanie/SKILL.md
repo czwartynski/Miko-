@@ -4,6 +4,8 @@ description: Przygotowuje nową wersję Mika na wszystkie platformy. Użyj, gdy 
 ---
 1. Wykonaj skill `sprawdz`.
 2. Podnieś wersję w `package.json`, `desktop/package.json` oraz `versionName` i `versionCode` w `android/app/build.gradle`. `versionCode` zawsze rośnie.
-3. Zaktualizuj `docs/STATUS.md`, zrób commit i wyślij na `main`. Wysyłaj tylko wtedy, gdy właściciel o to prosi.
-4. Poczekaj na GitHub Actions (`gh run watch`). Zadania: `pwa`, `apk`, `komputer` (Windows i Mac).
-5. Podaj link do uruchomienia z plikami do pobrania i krótko opisz, co nowego.
+   Zmień też numer w `package-lock.json` (dwa miejsca).
+3. Opis do `docs/wydania/<wersja>.md` pisze agent `redaktor`, a sprawdza `recenzent-opisow`. Nanieś jego poprawki.
+4. Zaktualizuj `docs/STATUS.md`, zrób commit i wyślij na `main`. Właściciel zgodził się, żeby gotowe i sprawdzone wersje trafiały na GitHuba automatycznie.
+5. Agent `publikacja` pilnuje budowania i wydania, aż będzie publiczne i kompletne.
+6. Podaj link do wydania i krótko opisz, co nowego.

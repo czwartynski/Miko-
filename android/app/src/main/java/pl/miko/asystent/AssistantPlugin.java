@@ -352,7 +352,7 @@ public class AssistantPlugin extends Plugin {
     public void widgetPin(PluginCall call) {
         android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(getContext());
         boolean asked = android.os.Build.VERSION.SDK_INT >= 26 && m.isRequestPinAppWidgetSupported()
-            && m.requestPinAppWidget(new android.content.ComponentName(getContext(), MikoWidget.class), null, null);
+            && m.requestPinAppWidget(new android.content.ComponentName(getContext(), Boolean.TRUE.equals(call.getBoolean("icon", false)) ? MikoIcon.class : MikoWidget.class), null, null);
         call.resolve(new JSObject().put("asked", asked));
     }
 

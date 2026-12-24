@@ -42,23 +42,25 @@ function create(hidden = false) {
 }
 // ---- widżet na pulpicie: małe okno z planem dnia; dane przysyła główne okno
 const WFILE = () => path.join(app.getPath('userData'), 'widget.json');
-let widget = null, wdata = null, wstate = { on: false, top: false };
+let widget = null, wdata = null, wstate = { on: false, top: false, icon: false };
 const wsave = () => { try { fs.writeFileSync(WFILE(), JSON.stringify(wstate)); } catch (e) { console.error(e); } };
-function showWidget(on = true) {
-  wstate.on = on; wsave(); if (tray) menu();
+// Dwa rodzaje: plan dnia albo sama głowa Mika. Każdy pamięta własne miejsce.
+function showWidget(on = true, icon = wstate.icon) {
+  if (widget && icon !== wstate.icon) { widget.destroy(); widget = null; }
+  wstate.on = on; wstate.icon = icon; wsave(); if (tray) menu();
   if (!on) { widget?.destroy(); widget = null; return; }
   if (widget) return widget.showInactive();
-  const area = screen.getPrimaryDisplay().workArea, W = 300, { x, y } = wstate;
+  const area = screen.getPrimaryDisplay().workArea, W = icon ? 104 : 300, x = icon ? wstate.ix : wstate.x, y = icon ? wstate.iy : wstate.y;
   const visible = Number.isFinite(x) && Number.isFinite(y) && screen.getAllDisplays().some(({ workArea: a }) => x + W > a.x + 40 && x < a.x + a.width - 40 && y >= a.y - 5 && y < a.y + a.height - 60);
   widget = new BrowserWindow({
-    width: W, height: 160, x: visible ? x : area.x + area.width - W - 20, y: visible ? y : area.y + 20, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: wstate.top, title: 'Miko, widżet',
+    width: W, height: icon ? 104 : 160, x: visible ? x : area.x + area.width - W - 20, y: visible ? y : area.y + 20, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: icon || wstate.top, title: 'Miko, widżet',
     webPreferences: { preload: path.join(__dirname, 'widget-preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
-  widget.loadFile(path.join(__dirname, 'widget.html'));
+  widget.loadFile(path.join(__dirname, icon ? 'miko-icon.html' : 'widget.html'));
   widget.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); widget.webContents.on('will-navigate', e => e.preventDefault());
   widget.webContents.on('did-finish-load', () => { if (wdata) widget?.webContents.send('data', wdata); widget?.showInactive(); });
-  widget.on('moved', () => { [wstate.x, wstate.y] = widget.getPosition(); wsave(); });
-  widget.on('closed', () => { widget = null; });
+  const me = widget; me.on('moved', () => { const [px, py] = me.getPosition(); Object.assign(wstate, icon ? { ix: px, iy: py } : { x: px, y: py }); wsave(); });
+  me.on('closed', () => { if (widget === me) widget = null; });
 }
 function menu() {
   const login = app.getLoginItemSettings().openAtLogin;
@@ -72,8 +74,8 @@ function menu() {
     { label: 'Pomóż ze skopiowanym tekstem', accelerator: 'Control+Alt+K', registerAccelerator: false, click: fromClipboard },
     { label: 'Moje tematy', click: () => show('topics') },
     { type: 'separator' },
-    { label: 'Widżet na pulpicie', type: 'checkbox', checked: wstate.on, click: i => showWidget(i.checked) },
-    { label: 'Widżet zawsze na wierzchu', type: 'checkbox', checked: wstate.top, enabled: wstate.on, click: i => { wstate.top = i.checked; wsave(); widget?.setAlwaysOnTop(i.checked); } },
+    { label: 'Widżet na pulpicie', submenu: [['Wyłączony', false], ['Plan dnia', true, false], ['Ikonka Miko', true, true]].map(([label, on, icon]) => ({ label, type: 'radio', checked: on === wstate.on && (!on || icon === wstate.icon), click: () => showWidget(on, icon) })) },
+    { label: 'Plan dnia zawsze na wierzchu', type: 'checkbox', checked: wstate.top, enabled: wstate.on && !wstate.icon, click: i => { wstate.top = i.checked; wsave(); widget?.setAlwaysOnTop(i.checked); } },
     { label: 'Uruchamiaj razem z komputerem', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },
     { type: 'separator' },
     { label: 'Zakończ', click: () => { quitting = true; app.quit(); } },
@@ -117,9 +119,12 @@ app.whenReady().then(() => {
   });
   const mine = e => widget && e.sender === widget.webContents;
   ipcMain.on('widget', (e, d) => { if (!own(e.senderFrame?.url)) return; wdata = d; widget?.webContents.send('data', d); });
-  ipcMain.on('widget-show', e => { if (own(e.senderFrame?.url)) showWidget(); });
+  ipcMain.on('widget-show', (e, icon) => { if (own(e.senderFrame?.url)) showWidget(true, icon === true); });
+  let grab = null; // przeciąganie ikonki; samo dotknięcie włącza rozmowę
+  ipcMain.on('widget-drag', (e, on) => { if (!mine(e) || !wstate.icon) return; clearInterval(grab); if (!on) return; const p = screen.getCursorScreenPoint(), [x, y] = widget.getPosition(), end = Date.now() + 30000; grab = setInterval(() => { if (!widget || Date.now() > end) return clearInterval(grab); const c = screen.getCursorScreenPoint(); widget.setBounds({ x: x + c.x - p.x, y: y + c.y - p.y, width: 104, height: 104 }); }, 16); });
+  ipcMain.on('widget-menu', e => { if (mine(e)) Menu.buildFromTemplate([{ label: 'Mów do Mika', click: () => show('listen') }, { label: 'Otwórz Mika', click: () => show() }, { label: 'Pokaż plan dnia', click: () => showWidget(true, false) }, { type: 'separator' }, { label: 'Schowaj ikonkę', click: () => showWidget(false) }]).popup({ window: widget }); });
   ipcMain.on('widget-command', (e, c) => { if (!mine(e)) return; if (c === 'hide') showWidget(false); else show(c === 'listen' ? 'listen' : undefined); });
-  ipcMain.on('widget-size', (e, h) => { if (mine(e) && h > 40 && h < 700) { widget.setResizable(true); widget.setSize(300, Math.ceil(h)); widget.setResizable(false); } });
+  ipcMain.on('widget-size', (e, h) => { if (mine(e) && !wstate.icon && h > 40 && h < 700) { widget.setResizable(true); widget.setSize(300, Math.ceil(h)); widget.setResizable(false); } });
   try { wstate = { ...wstate, ...JSON.parse(fs.readFileSync(WFILE(), 'utf8')) }; } catch { /* pierwszy start */ }
   if (!MAC) Menu.setApplicationMenu(null);
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icons', MAC ? 'trayTemplate.png' : 'tray.png')));

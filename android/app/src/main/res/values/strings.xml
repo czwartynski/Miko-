@@ -8,4 +8,6 @@
     <string name="widget_about">Spotkania, przypomnienia i zadania na dziś oraz przycisk rozmowy</string>
     <string name="widget_mic">Mów do Mika</string>
     <string name="process_text">Pomóż z tekstem</string>
+    <string name="widget_icon_name">Miko: ikonka</string>
+    <string name="widget_icon_about">Dotknij Mika i od razu mów</string>
 </resources>

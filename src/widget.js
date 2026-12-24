@@ -24,5 +24,5 @@ export function createWidget({ onCommand, onText }) {
     const take = () => Assistant.takeCommand().then(r => { if (r?.text) onText(r.text); else if (r?.command) onCommand(r.command); }).catch(console.warn);
     Assistant.addListener('command', take); take();
   }
-  return { available: true, async pin() { if (desktop) { desktop.showWidget(); return true; } return (await Assistant.widgetPin()).asked; } };
+  return { available: true, async pin(icon = false) { if (desktop) { desktop.showWidget(icon); return true; } return (await Assistant.widgetPin({ icon })).asked; } };
 }

@@ -1,4 +1,4 @@
-# Po każdej zmianie w main: publikuje PWA na GitHub Pages i buduje APK oraz wersje na Windows i Maca (do pobrania w zakładce Actions).
+# Po każdej zmianie w main: publikuje PWA na GitHub Pages i buduje APK oraz wersje na Windows i Maca (do pobrania w zakładce Actions), a przy nowym numerze wersji tworzy wydanie.
 name: PWA i APK
 on: { push: { branches: [main] }, workflow_dispatch: {} }
 permissions: { contents: read, pages: write, id-token: write }
@@ -17,13 +17,20 @@ jobs:
       - uses: actions/deploy-pages@v4
   apk:
     runs-on: ubuntu-latest
+    outputs: { podpis: '${{ steps.podpis.outputs.dobry }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      # Stały podpis, żeby nowa wersja instalowała się na poprzednią. Bez sekretu MIKO_KLUCZ podpis jest przypadkowy i APK nie trafia do wydania.
+      - env: { KLUCZ: '${{ secrets.MIKO_KLUCZ }}' }
+        run: if [ -n "$KLUCZ" ]; then mkdir -p ~/.android && printf %s "$KLUCZ" | base64 -d > ~/.android/debug.keystore; fi
       - run: npm ci && npm run build && npx cap sync android && cd android && ./gradlew assembleDebug
+      - id: podpis
+        run: |
+          if "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -q 10c08b3918da22cacb8cfae6855705e32071db8a; then echo dobry=tak >> "$GITHUB_OUTPUT"; else echo dobry=nie >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
         with: { name: miko-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
   komputer:
@@ -41,3 +48,26 @@ jobs:
         working-directory: desktop
       - uses: actions/upload-artifact@v4
         with: { name: 'miko-${{ matrix.cel }}', path: 'desktop/out/Miko-*.*', if-no-files-found: error }
+  # Nowy numer wersji = publiczne wydanie z opisem z docs/wydania. Istniejącego wydania nigdy nie zmienia.
+  wydanie:
+    needs: [apk, komputer]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: { group: wydanie }
+    permissions: { contents: write }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', PODPIS: '${{ needs.apk.outputs.podpis }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: pliki }
+      - run: |
+          V=$(node -p "require('./package.json').version"); OPIS=docs/wydania/$V.md
+          STAN=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"v$V\") | .draft" | head -1)
+          if [ "$STAN" = false ]; then echo "Wersja $V jest już wydana."; exit 0; fi
+          [ -f "$OPIS" ] || { echo "::error::Brakuje opisu $OPIS"; exit 1; }
+          mapfile -t PLIKI < <(find pliki/miko-win pliki/miko-mac -name '*.exe' -o -name '*.dmg')
+          [ ${#PLIKI[@]} -ge 2 ] || { echo "::error::Brakuje plików na komputer"; exit 1; }
+          if [ "$PODPIS" = tak ]; then cp pliki/miko-apk/app-debug.apk "Miko-$V.apk"; PLIKI+=("Miko-$V.apk"); fi
+          if [ "$STAN" = true ]; then gh release upload "v$V" "${PLIKI[@]}" --clobber; gh release edit "v$V" --notes-file "$OPIS" --target "$GITHUB_SHA"
+          else gh release create "v$V" "${PLIKI[@]}" --draft --title "Miko $V" --notes-file "$OPIS" --target "$GITHUB_SHA"; fi
+          if [ "$PODPIS" = tak ]; then gh release edit "v$V" --draft=false --latest; else echo "::warning::Szkic wydania czeka na APK z właściwym podpisem (agent publikacja)."; fi

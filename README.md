@@ -65,6 +65,10 @@ Synchronizacja rusza po zmianie, po otwarciu Mika i co 3 minuty, gdy działa. Pr
 - **Zadzwoń do…**: APK dzwoni z kontaktów po trzech sekundach na rozmyślenie się. Moduł AI nie może dzwonić sam.
 - **Kopia zapasowa** i **nowa wersja**: w ustawieniach. Wersje są porównywane z najnowszym wydaniem (Releases) w tym repozytorium.
 
+## Widżety i ikona
+
+Ustawienia → Pomoc albo menu w zasobniku: plan dnia lub sama ikonka Miko, której dotknięcie włącza rozmowę. Ikony i grafiki do sklepu Play robi `node brand/render.cjs && node brand/make.cjs` z postaci 3D.
+
 ## Bezpieczeństwo
 
 - Podejrzany SMS, mail lub link: ocena w urządzeniu, bez AI (`src/scam.js`). W APK i na komputerze także lista ostrzeżeń CERT Polska, pobierana dopiero przy sprawdzaniu linku. Sprawdzany adres nie jest nigdzie wysyłany.
