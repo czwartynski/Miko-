@@ -1,7 +1,7 @@
 import { norm, dayOffset, addDays, localDate, plural } from './util.js';
 import { parseTime } from './alarm.js';
 import { isNative, desktop } from '../native.js';
-import { addReminder, removeReminder, upcoming } from '../reminders.js';
+import { addReminder, markDone, moveReminder, removeReminder, upcoming, nameOf, waiting } from '../reminders.js';
 import { allNotes, titleOf } from '../notes-store.js';
 
 const COUNT = { jedna: 1, jeden: 1, dwie: 2, dwa: 2, trzy: 3, cztery: 4, piec: 5, szesc: 6, siedem: 7, osiem: 8, dziesiec: 10, pietnascie: 15, dwadziescia: 20, trzydziesci: 30 };
@@ -112,13 +112,27 @@ export function describeRepeat({ times, days, monthday }) {
 }
 export const describeReminder = r => r.repeat ? describeRepeat(r.repeat) : when(r.at);
 
+const stems = w => norm(w).split(' ').filter(x => x.length > 2).map(x => x.slice(0, Math.max(3, x.length - 2)));
+const pick = (list, text) => { const w = stems(text); return w.length ? list.filter(r => w.every(x => norm(r.text).includes(x))) : []; };
+// "Odłóż na 18", "Odłóż leki o godzinę", "Przełóż przypomnienie o fakturze na jutro"
+export function parseMove(raw, now = new Date()) {
+  const text = raw.normalize('NFC').replace(/[?!„”"]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim(), t = norm(text);
+  const lead = t.match(/^(?:(?:miko|hej|prosze)[, ]+)*(?:odloz|przeloz|przesun|przypomnij(?: mi)? (?:o tym |to )?(?=pozniej))(?: mi)?(?: (?:to|te|ten|ta|przypomnienie|przypominajke)\b)*/);
+  if (!lead || t.length !== text.length || /\b(spotkani|wizyt|wydarzen|kalendarz|lekcj)/.test(t)) return null;
+  const rest = text.slice(lead[0].length)
+    .replace(/(^|\s)o (?=(?:(?:\d+|dwa|dwie|trzy|cztery|pięć|dziesięć|piętnaście|dwadzieścia|trzydzieści) )?(?:kwadrans|pół godziny|min|godz|dni|dzień|tydzień|tygodni))/giu, '$1za ')
+    .replace(/(^|\s)na później|(^|\s)później/giu, ' za godzinę').replace(/(^|\s)na wieczór/giu, ' wieczorem')
+    .replace(/(^|\s)na (?=(?:jutro|pojutrze|dzisiaj|dziś|rano|poniedziałek|wtorek|środę|czwartek|piątek|sobotę|niedzielę|\d{1,2} \p{L}+(?:a|nia|ca|da|ego)(?:\s|$)))/giu, '$1');
+  const r = parseReminder(`Przypomnij mi ${rest}`, now); if (!r) return null;
+  return r.at ? { action: 'move', at: r.at, text: r.text, ...(r.vague ? { sameHour: true } : {}) } : { action: r.action === 'past' ? 'past' : 'moveask', text: r.text ?? '' };
+}
 export default {
   name: 'przypomnienia',
   direct: true, // gotowe polecenie wykonuje się od razu, bez pytania AI
-  description: `Ustawia, pokazuje i kasuje przypomnienia, także cykliczne, na przykład o lekach. ${isNative ? 'Przychodzą jako powiadomienie telefonu.' : 'Działają tylko przy włączonej aplikacji.'}`,
+  description: `Ustawia, pokazuje, odkłada (move), potwierdza wykonanie (done) i kasuje przypomnienia, także cykliczne, na przykład o lekach. ${isNative ? 'Przychodzą jako powiadomienie telefonu.' : 'Działają tylko przy włączonej aplikacji.'}`,
   inputSchema: { type: 'object', properties: {
-    action: { type: 'string', enum: ['add', 'list', 'clear'] }, text: { type: 'string', description: 'o czym przypomnieć; przy clear które usunąć' },
-    at: { type: 'string', description: 'jednorazowe: czas lokalny RRRR-MM-DDTGG:MM' },
+    action: { type: 'string', enum: ['add', 'list', 'clear', 'move', 'done'] }, text: { type: 'string', description: 'o czym przypomnieć; przy clear, move i done: którego dotyczy' },
+    at: { type: 'string', description: 'jednorazowe i move: czas lokalny RRRR-MM-DDTGG:MM' },
     times: { type: 'array', items: { type: 'string' }, description: 'cykliczne: godziny GG:MM' },
     days: { type: 'array', items: { type: 'integer' }, description: 'cykliczne: dni tygodnia, 0 to niedziela; brak oznacza codziennie' },
     calendar: { type: 'boolean', description: 'wpisz też do kalendarza, tylko na prośbę użytkownika' },
@@ -129,26 +143,42 @@ export default {
     if (del) return del[2] ? { action: 'clear', text: del[2] } : { action: 'clear', all: /przypomnienia|przypominajki/.test(t) };
     if (/^(prosze )?(otworz )?(moje )?(przypomnienia|przypominajki)$/.test(t)) return { action: 'open' };
     if (/^(prosze )?(pokaz|jakie|przeczytaj|czy mam|sprawdz)\b.*(przypomn|przypomin)/.test(t)) return { action: 'list' };
+    const move = parseMove(text); if (move) return move;
+    const did = t.match(/^(?:zrobione|gotowe|zrobilem|zrobilam|odhacz|potwierdzam|wzialem|wzielam)\b[,: ]*(.*)$/);
+    if (did) { const open = waiting(), hit = did[1] ? pick(open, did[1]) : open; if (hit.length) return { action: 'done', id: hit[0].id }; if (!did[1]) return { action: 'done' }; }
     // „…i dodaj do kalendarza”
     const plain = text.replace(/[\s,]*(?:\bi\s+)?(?:(?:dodaj|wpisz|zapisz)\s+)?(?:to\s+)?(?:też\s+|także\s+)?(?:do|w)\s+kalendarz(?:a|u)[.!]?$/iu, ''), r = parseRepeat(plain) ?? parseReminder(plain);
     return r && plain !== text ? { ...r, calendar: true } : r;
   },
-  async run({ action = 'add', at, text = '', vague, repeat, times, days, all, calendar }, ctx) {
-    const mine = upcoming();
+  async run({ action = 'add', at, text = '', vague, repeat, times, days, all, calendar, id, sameHour }, ctx) {
+    const mine = upcoming(), open = waiting();
+    if (action === 'moveask') return { say: 'Na kiedy odłożyć? Powiedz na przykład: odłóż na 18 albo odłóż na jutro.' };
+    if (action === 'done') {
+      const r = id ? open.find(x => x.id === id) : (text ? pick(open, text) : open)[0]; if (!r) return { say: 'Nie mam nic do potwierdzenia.' };
+      await markDone(r.id); return { say: `Odhaczone: ${nameOf(r)}.`, gesture: 'nod' };
+    }
+    if (action === 'move') {
+      const hit = text ? [pick(open, text), pick(mine, text)].find(x => x.length) ?? [] : open.length ? open : mine.length === 1 ? mine : null;
+      if (!hit) return { say: mine.length ? `Które odłożyć? Masz: ${mine.map(r => r.text).join('; ')}.` : 'Nie masz przypomnień do odłożenia.' };
+      if (!hit.length) return { say: 'Nie mam takiego przypomnienia.' };
+      const r = hit[0], to = new Date(at); if (sameHour) { const h = new Date(r.since ?? r.at); to.setHours(h.getHours(), h.getMinutes(), 0, 0); }
+      if (!(to.getTime() > Date.now())) return { say: 'Ta godzina już minęła. Podaj późniejszą.' };
+      const n = await moveReminder(r.id, to.getTime());
+      return { say: `Przypomnę ${when(n.at)}: ${nameOf(r)}.${r.repeat ? ` Stały plan zostaje bez zmian.${n.also ? ' O zwykłej porze też się odezwę.' : ''}` : ''}`, gesture: 'nod' };
+    }
     if (action === 'open') { ctx.openReminders?.(); return { say: 'Oto Twoje przypomnienia.' }; }
     if (action === 'unsupported') return { say: 'Takiego odstępu nie umiem. Mogę przypominać codziennie, w wybrane dni tygodnia, co miesiąc albo co 2, 3, 4, 6, 8 lub 12 godzin.' };
     if (action === 'ask') return { say: 'Powiedz mi też, kiedy. Na przykład: przypomnij mi jutro o 10 zadzwonić do klienta.' };
     if (action === 'past') return { say: 'Ta godzina już dziś minęła. Podaj późniejszą albo inny dzień.' };
     if (action === 'clear') {
-      if (!mine.length) return { say: 'Nie masz przypomnień.' };
-      const stem = w => norm(w).split(' ').filter(x => x.length > 2).map(x => x.slice(0, Math.max(3, x.length - 2)));
-      const hit = text ? mine.filter(r => stem(text).every(w => norm(r.text).includes(w))) : all || mine.length === 1 ? mine : null;
-      if (!hit) return { say: `Które usunąć? Masz: ${mine.map(r => r.text).join('; ')}.` };
+      const every = [...mine, ...open.filter(r => !mine.some(m => m.id === r.id))]; if (!every.length) return { say: 'Nie masz przypomnień.' };
+      const hit = text ? pick(every, text) : all || every.length === 1 ? every : null;
+      if (!hit) return { say: `Które usunąć? Masz: ${every.map(r => r.text).join('; ')}.` };
       if (!hit.length) return { say: 'Nie mam takiego przypomnienia.' };
       for (const r of hit) await removeReminder(r.id);
-      return { say: hit.length === mine.length && !text ? 'Wszystkie przypomnienia usunięte.' : `Usunąłem: ${hit.map(r => r.text).join('; ')}.` };
+      return { say: hit.length === every.length && !text ? 'Wszystkie przypomnienia usunięte.' : `Usunąłem: ${hit.map(r => r.text).join('; ')}.` };
     }
-    if (action === 'list') return { say: mine.length ? `Masz ${mine.length} ${plural(mine.length, 'przypomnienie', 'przypomnienia', 'przypomnień')}: ${mine.map(r => `${describeReminder(r)}, ${r.text}`).join('; ')}.` : 'Nie masz żadnych przypomnień.', data: mine.map(r => ({ kiedy: describeReminder(r), tekst: r.text })) };
+    if (action === 'list') return { say: (open.length ? `Czeka na potwierdzenie: ${open.map(r => nameOf(r)).join('; ')}. ` : '') + (mine.length ? `Masz ${mine.length} ${plural(mine.length, 'przypomnienie', 'przypomnienia', 'przypomnień')}: ${mine.map(r => `${describeReminder(r)}, ${r.text}`).join('; ')}.` : open.length ? '' : 'Nie masz żadnych przypomnień.'), data: [...open.map(r => ({ czeka_na_potwierdzenie: r.text })), ...mine.map(r => ({ kiedy: describeReminder(r), tekst: r.text }))] };
     if (!repeat && times?.length) repeat = { times, ...(days?.length ? { days } : {}) };
     if (repeat && !repeat.times.every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) return { say: 'Nie rozumiem tych godzin.' };
     const ms = repeat ? null : new Date(at).getTime();

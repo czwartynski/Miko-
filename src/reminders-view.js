@@ -1,7 +1,9 @@
 // Okno „Przypomnienia”: dodawanie, zmiana i usuwanie, także cyklicznych (leki, rachunki).
-import { addReminder, removeReminder, upcoming } from './reminders.js';
+import { addReminder, markDone, moveReminder, removeReminder, upcoming, waiting } from './reminders.js';
 import { reminderToCalendar } from './skills/event.js';
-import { describeReminder } from './skills/reminder.js';
+import { isNative } from './native.js';
+import { meetingsOn, setMeetings, todayEvents } from './meetings.js';
+import { describeReminder, when } from './skills/reminder.js';
 import { localDate } from './skills/util.js';
 const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -26,7 +28,13 @@ export function createReminders({ persistent }) {
     $('rem-date').value = localDate(d); $('rem-month').value = p?.monthday ?? d.getDate(); info(''); form(); $('dlg-rem').scrollTop = 0; $('rem-text').focus();
   }
   function list() {
-    const mine = upcoming();
+    const mine = upcoming(), open = waiting();
+    $('rem-wait').replaceChildren(...(open.length ? [el('h3', { textContent: 'Do potwierdzenia' })] : []), ...open.map(r => {
+      const done = el('button', { type: 'button', className: 'primary', textContent: 'Zrobione' }), sel = $('alarm-when').cloneNode(true); sel.removeAttribute('id'); sel.prepend(el('option', { value: '', textContent: 'Odłóż…' })); sel.value = '';
+      done.setAttribute('aria-label', `Zrobione: ${r.text}`); sel.setAttribute('aria-label', `Odłóż: ${r.text}`);
+      done.onclick = () => markDone(r.id).then(list, e => info(e.message)); sel.onchange = () => moveReminder(r.id, Date.now() + sel.value * 6e4).then(n => { list(); info(`Przypomnę ${when(n.at)}.`); }, e => info(e.message));
+      return el('div', { className: 'item' }, el('div', { className: 'rem' }, r.text, el('small', { textContent: `termin: ${when(r.since)}` })), el('div', { className: 'row' }, done, sel));
+    }));
     $('reminders').replaceChildren(...(mine.length ? [el('h3', { textContent: 'Ustawione' })] : [el('p', { textContent: persistent ? 'Nie masz jeszcze przypomnień.' : 'Nie masz jeszcze przypomnień. W przeglądarce działają tylko przy otwartym Miku, a w aplikacji na Androida zawsze.' })]), ...mine.map(r => {
       const done = r.last && new Intl.DateTimeFormat('pl', { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(r.last);
       const b = el('button', { type: 'button', className: 'rem' }, r.text, el('small', { textContent: `${describeReminder(r)}${done ? `, ostatnio zrobione: ${done}` : ''}` })), x = el('button', { type: 'button', className: 'mini', textContent: 'Usuń' });
@@ -35,6 +43,14 @@ export function createReminders({ persistent }) {
       return el('div', { className: 'item' }, b, x);
     }));
   }
+  async function today() {
+    $('rem-meet-row').hidden = !isNative; $('rem-meet').checked = meetingsOn();
+    try {
+      const ev = await todayEvents(), hm = d => new Intl.DateTimeFormat('pl', { hour: 'numeric', minute: '2-digit' }).format(new Date(d));
+      $('rem-today').replaceChildren(...(ev ? [el('h3', { textContent: 'Spotkania dziś' }), ...(ev.length ? ev : [null]).map(e => el('p', { textContent: e ? `${e.allDay ? 'Cały dzień' : hm(e.start)}  ${e.title}` : 'Nic więcej na dziś.' }))] : []));
+    } catch (e) { console.warn(e); $('rem-today').replaceChildren(); }
+  }
+  $('rem-meet').onchange = async () => { const on = $('rem-meet').checked; try { await setMeetings(on); info(on ? 'Będę przypominać o spotkaniach pół godziny wcześniej.' : 'Nie będę przypominać o spotkaniach.'); } catch (e) { console.warn(e); $('rem-meet').checked = false; info(e.message); } today(); };
   $('rem-kind').onchange = form; $('rem-cancel').onclick = () => { reset(); info(''); };
   $('rem-form').onsubmit = async e => {
     e.preventDefault(); $('rem-links').replaceChildren(); const text = $('rem-text').value.trim(), k = $('rem-kind').value, clock = [...new Set(times)].sort();
@@ -53,5 +69,5 @@ export function createReminders({ persistent }) {
       } catch (x) { console.warn(x); info(`Przypomnienie zapisane, ale nie w kalendarzu: ${x.message}`); }
     } catch (x) { console.warn(x); info(x.message); }
   };
-  return { open() { $('rem-links').replaceChildren(); reset(); info(''); list(); if (!$('dlg-rem').open) $('dlg-rem').showModal(); $('dlg-rem').scrollTop = 0; }, refresh: list };
+  return { open() { $('rem-links').replaceChildren(); reset(); info(''); list(); today(); if (!$('dlg-rem').open) $('dlg-rem').showModal(); $('dlg-rem').scrollTop = 0; }, refresh: list };
 }

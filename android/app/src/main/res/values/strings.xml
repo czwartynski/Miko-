@@ -4,4 +4,7 @@
     <string name="title_activity_main">Miko</string>
     <string name="package_name">pl.miko.asystent</string>
     <string name="custom_url_scheme">pl.miko.asystent</string>
+    <string name="widget_name">Miko: plan dnia</string>
+    <string name="widget_about">Spotkania, przypomnienia i zadania na dziś oraz przycisk rozmowy</string>
+    <string name="widget_mic">Mów do Mika</string>
 </resources>

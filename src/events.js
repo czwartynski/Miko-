@@ -1,5 +1,6 @@
 // Dodawanie spotkań. APK zapisuje wprost w kalendarzu telefonu (konto Google synchronizuje się samo),
 // gdzie indziej powstaje link do gotowego wydarzenia w Kalendarzu Google, które użytkownik sam zapisuje.
+import { store } from './settings.js';
 import { isNative, Assistant } from './native.js';
 import { addDays, localDate } from './skills/util.js';
 const p2 = n => String(n).padStart(2, '0');
@@ -21,6 +22,7 @@ export async function addEvent(e) {
   if (!e.allDay && !(e.end > e.start)) throw new Error('Koniec spotkania musi być później niż początek.');
   if (!isNative) return { saved: false, url: calendarLink(e) };
   const utc = Date.UTC(e.start.getFullYear(), e.start.getMonth(), e.start.getDate()); // wydarzenie całodniowe Android liczy w UTC
-  const r = await Assistant.calendarAdd({ title: e.title, start: e.allDay ? utc : e.start.getTime(), end: e.allDay ? utc + 864e5 : e.end.getTime(), allDay: Boolean(e.allDay), rule: rule(e.repeat), alert: !e.quiet, place: e.place ?? '', zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const r = await Assistant.calendarAdd({ title: e.title, start: e.allDay ? utc : e.start.getTime(), end: e.allDay ? utc + 864e5 : e.end.getTime(), allDay: Boolean(e.allDay), rule: rule(e.repeat), alert: !e.quiet && !store.get('meetings-on', false), place: e.place ?? '', zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  if (store.get('meetings-on', false)) import('./meetings.js').then(m => m.refreshMeetings()).catch(console.warn);
   return { saved: true, calendar: r.calendar, clash: r.clash || '', undo: () => Assistant.calendarUndo({ id: r.id }) };
 }

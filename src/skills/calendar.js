@@ -80,6 +80,14 @@ function slotAnswer({ find, days = 14, part, who, label }, events, from) {
   const start = ms => { const d = new Date(ms); return `${localDate(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   return { say: `Wolne terminy${where}: ${list.map(time).join('; ')}. Szukałem ${span}.`, show: `Wolne terminy${where} ${span}. Wybierz, aby dodać spotkanie.`, picks: list.map(ms => ({ label: time(ms), event: { start: start(ms), length: find } })), data: list.map(start) };
 }
+export const canRead = async () => isNative ? (await Assistant.checkPermissions()).calendar === 'granted' : !desktop && googleReady();
+export async function loadEvents(from, to) {
+  if (!isNative) return { events: await googleEvents(from, to), calendars: [] };
+  // APK czyta kalendarz telefonu, z którym konto Google synchronizuje się samo.
+  const { events, calendars = [] } = await Assistant.calendar({ from: from.getTime(), to: to.getTime() }), day = ms => new Date(ms).toISOString().slice(0, 10);
+  return { calendars, events: events.map(e => ({ ...e, start: e.allDay ? day(e.start) : new Date(e.start).toISOString(), ...(e.allDay ? { end: day(e.end) } : {}) }))
+    .filter(e => !e.allDay || (e.end > localDate(from) && e.start < localDate(to))) }; // Android liczy dni w UTC i dorzuca sąsiedni dzień
+}
 export default {
   name: 'kalendarz_google', online: true,
   description: 'Odczytuje wydarzenia z kalendarza użytkownika i szuka w nim wolnych terminów (tylko odczyt). Dla tygodnia ustaw days = 7.',
@@ -99,14 +107,9 @@ export default {
     if (input.write) return { say: 'Umiem dodać spotkanie, ale zmiany i usuwanie zrób w aplikacji kalendarza.' };
     if ((input.names || input.who) && !isNative) return { say: 'Kalendarze innych osób widzę tylko w wersji na telefon z Androidem.' };
     const { from, to } = calendarRange(input.busy || input.free ? { ...input, days: 1 } : input);
-    let events, calendars = [];
-    if (isNative) {
-      // APK czyta kalendarz telefonu, z którym konto Google synchronizuje się samo.
-      ({ events, calendars = [] } = await Assistant.calendar({ from: from.getTime(), to: to.getTime() }));
-      events = events.map(e => ({ ...e, start: e.allDay ? new Date(e.start).toISOString().slice(0, 10) : new Date(e.start).toISOString(), ...(e.allDay ? { end: new Date(e.end).toISOString().slice(0, 10) } : {}) }));
-    } else if (desktop) return { say: 'W wersji na komputer nie mam jeszcze dostępu do Kalendarza Google. Zapytaj mnie o niego w telefonie.', data: { blad: 'niedostępny' } };
-    else if (!googleReady()) return { say: 'Kalendarz Google nie jest jeszcze połączony. Otwórz ustawienia i wybierz „Połącz Kalendarz Google”.', data: { blad: 'niepołączony' } };
-    else events = await googleEvents(from, to);
+    if (desktop) return { say: 'W wersji na komputer nie mam jeszcze dostępu do Kalendarza Google. Zapytaj mnie o niego w telefonie.', data: { blad: 'niedostępny' } };
+    if (!isNative && !googleReady()) return { say: 'Kalendarz Google nie jest jeszcze połączony. Otwórz ustawienia i wybierz „Połącz Kalendarz Google”.', data: { blad: 'niepołączony' } };
+    let { events, calendars } = await loadEvents(from, to);
     if (input.names) return { say: calendars.length ? `Widzę kalendarze: ${calendars.join(', ')}.` : 'Nie widzę w telefonie żadnego kalendarza.', data: calendars };
     if (input.who) {
       const hit = matchCalendar(input.who, calendars);

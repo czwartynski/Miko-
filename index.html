@@ -69,7 +69,10 @@
     <p id="rem-info" role="status"></p><div id="rem-links" class="news"></div>
     <div class="row"><button type="submit" class="primary" id="rem-save">Dodaj przypomnienie</button><button type="button" id="rem-cancel" hidden>Anuluj</button></div>
   </form>
+  <div id="rem-wait"></div>
   <div id="reminders"></div>
+  <div id="rem-today"></div>
+  <label class="check" id="rem-meet-row" hidden><input id="rem-meet" type="checkbox">Przypominaj o spotkaniach pół godziny wcześniej</label>
 </dialog>
 
 <dialog id="dlg-event">
@@ -192,14 +195,14 @@
     <p>W Google Cloud wpisz ten adres przekierowania: <code id="redirect"></code></p>
     <button type="button" class="plain" id="btn-google">Połącz Kalendarz Google</button>
   </fieldset>
-  <fieldset><legend>Pomoc</legend><p id="version"></p><button type="button" class="plain" id="btn-log">Dziennik błędów</button></fieldset>
+  <fieldset><legend>Pomoc</legend><p id="version"></p><button type="button" class="plain" id="btn-widget" hidden>Pokaż widżet</button><button type="button" class="plain" id="btn-log">Dziennik błędów</button></fieldset>
 </dialog>
 
 <dialog id="dlg-log"><form method="dialog"><h2>Dziennik błędów</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <p>Zostaje tylko w tym urządzeniu. Nie zapisuję kluczy ani rozmów, ale przejrzyj go przed wysłaniem.</p>
   <div class="row"><button type="button" id="log-copy" class="primary">Kopiuj</button><button type="button" id="log-clear">Wyczyść</button></div><pre id="log-text" tabindex="0"></pre></dialog>
 
-<dialog id="dlg-alarm"><h2 id="alarm-text"></h2><button class="plain primary" id="alarm-stop">Wyłącz</button><button class="plain" id="alarm-snooze">Odłóż o 10 minut</button><button class="plain" id="alarm-note">Pokaż notatkę</button></dialog>
+<dialog id="dlg-alarm"><h2 id="alarm-text"></h2><button class="plain primary" id="alarm-stop">Wyłącz</button><div class="row" id="alarm-later"><select id="alarm-when" aria-label="Na kiedy odłożyć"><option value="10">Za 10 minut</option><option value="60">Za godzinę</option><option value="180">Za 3 godziny</option><option value="1440">Jutro o tej porze</option></select><button id="alarm-snooze">Odłóż</button></div><button class="plain" id="alarm-note">Pokaż notatkę</button></dialog>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

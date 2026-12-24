@@ -288,3 +288,23 @@ test('kalendarz: miesiąc, wolny termin, cudze kalendarze', async () => {
   const ev = [e(28, 8, 10), e(28, 10, 11), { title: 'Urlop', start: '2026-12-29', end: '2026-12-30', allDay: true }]; assert.deepEqual(slots(ev, o).map(x => new Date(x).toString().slice(8, 21)), ['28 2026 11:00', '30 2026 08:00', '31 2026 08:00']);
   assert.deepEqual(slots([e(28, 9, 17)], { ...o, days: 1 }).map(x => new Date(x).getHours()), [8, 17]); assert.deepEqual(slots([e(28, 8, 18)], { ...o, days: 1 }), []); assert.deepEqual(slots([], { ...o, first: new Date(2026, 11, 26), days: 2 }), []);
 });
+test('dane widżetu', async () => {
+  const { snapshot } = await import('../src/widget.js'), { store } = await import('../src/settings.js'); const now = new Date(2026, 11, 24, 9).getTime(), before = { r: store.get('reminders', []), z: store.get('list-zadania', []) };
+  store.set('reminders', [{ id: 1, at: now + 36e5, text: 'o fakturze' }, { id: 2, at: now - 1, text: 'stare' }, { id: 3, repeat: { times: ['08:00', '20:00'] }, text: 'leki' }]); store.set('list-zadania', ['Zadzwonić']);
+  const s = snapshot(now); assert.equal(s.items.length, 15); assert.deepEqual(s.items[0], { at: now + 36e5, text: 'o fakturze' }); assert.ok(s.items.every((x, i, a) => !i || a[i - 1].at <= x.at)); assert.deepEqual(s.tasks, ['Zadzwonić']);
+  store.set('reminders', before.r); store.set('list-zadania', before.z);
+});
+test('odkładanie i pilnowanie przypomnień', async () => {
+  const R = await import('../src/reminders.js'), { parseMove, default: skill } = await import('../src/skills/reminder.js'), { snapshot, applyChanges } = await import('../src/sync.js'), { store } = await import('../src/settings.js'), { planMeetings } = await import('../src/meetings.js'); const now = new Date(2026, 11, 24, 9), m = q => parseMove(q, now), H = 36e5;
+  assert.deepEqual(m('Odłóż na 18'), { action: 'move', at: '2026-12-24T18:00', text: '' }); assert.deepEqual(m('Odłóż leki o godzinę'), { action: 'move', at: '2026-12-24T10:00', text: 'leki' });
+  assert.deepEqual(m('Przełóż przypomnienie o fakturze na jutro'), { action: 'move', at: '2026-12-25T09:00', text: 'o fakturze', sameHour: true }); assert.deepEqual(m('Odłóż to na jutro na 7:30'), { action: 'move', at: '2026-12-25T07:30', text: '' });
+  assert.equal(m('Odłóż na 28 grudnia o 12').at, '2026-12-28T12:00'); assert.equal(m('Odłóż na później').at, '2026-12-24T10:00'); assert.equal(m('Odłóż na wieczór').at, '2026-12-24T19:00'); assert.equal(m('Odłóż o 15 minut').at, '2026-12-24T09:15'); assert.equal(m('Odłóż').action, 'moveask'); assert.equal(m('Przesuń spotkanie z klientem na piątek'), null);
+  const T = Date.now(), old = store.get('reminders', []), d = new Date(T - H), p = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  store.set('reminders', [{ id: 1, at: T - H, text: 'o fakturze', made: T - 9 * H }, { id: 2, at: T + 23 * H, text: 'o lekach', repeat: { times: [p] }, made: T - 9 * H }, { id: 3, at: T - H, text: 'dawne, bez daty' }, { id: 4, at: T + 5 * H, text: 'pranie', made: T }]);
+  assert.deepEqual(R.waiting().map(r => r.id).sort(), [1, 2]); assert.deepEqual(R.upcoming().map(r => r.id), [4, 2]); assert.ok(snapshot()['R:1'] && !snapshot()['R:3']);
+  await R.moveReminder(1, T + 2 * H); assert.deepEqual(R.waiting().map(r => r.id), [2]);
+  const n = await R.moveReminder(2, T + H); assert.equal(n.of, 2); assert.equal(R.waiting().length, 0); assert.equal(R.allReminders().find(r => r.id === 2).repeat.times[0], p); await R.markDone(n.id); assert.ok(R.allReminders().find(r => r.id === 2).last && !R.allReminders().some(r => r.id === n.id));
+  store.set('reminders', [{ id: 1, at: T - H, text: 'o fakturze', made: T - 9 * H }]); assert.deepEqual(skill.match('Zrobione'), { action: 'done', id: 1 }); assert.equal(skill.match('Zrobiłem pranie'), null); await skill.run({ action: 'done', id: 1 }, {}); assert.equal(R.allReminders().length, 0); assert.deepEqual(skill.match('Zrobione'), { action: 'done' });
+  await applyChanges([{ key: 'R:9', value: { text: 'z telefonu', at: T - 6e4, made: T - H } }]); assert.equal(R.waiting()[0].id, 9); assert.ok(R.allReminders()[0].rang); store.set('reminders', old);
+  assert.equal(planMeetings([{ title: 'a', start: T + 10 * 6e4 }, { title: 'b', start: T + H }, { title: 'c', start: T + H, allDay: true }], T).length, 1);
+});

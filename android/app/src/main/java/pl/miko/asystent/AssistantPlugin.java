@@ -327,6 +327,37 @@ public class AssistantPlugin extends Plugin {
         }
     }
 
+    // ---- widżet na ekranie głównym
+    @PluginMethod
+    public void widgetData(PluginCall call) {
+        MikoWidget.save(getContext(), call.getString("json", "{}"));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void widgetPin(PluginCall call) {
+        android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(getContext());
+        boolean asked = android.os.Build.VERSION.SDK_INT >= 26 && m.isRequestPinAppWidgetSupported()
+            && m.requestPinAppWidget(new android.content.ComponentName(getContext(), MikoWidget.class), null, null);
+        call.resolve(new JSObject().put("asked", asked));
+    }
+
+    // Polecenie z widżetu odbiera się raz; ponowne otwarcie z listy ostatnich aplikacji go nie powtarza.
+    @PluginMethod
+    public void takeCommand(PluginCall call) {
+        Intent i = getActivity().getIntent();
+        String command = i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 ? null : i.getStringExtra(MikoWidget.COMMAND);
+        if (i != null) i.removeExtra(MikoWidget.COMMAND);
+        call.resolve(new JSObject().put("command", command));
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        getActivity().setIntent(intent);
+        if (intent.hasExtra(MikoWidget.COMMAND)) notifyListeners("command", new JSObject());
+    }
+
     // ---- nowe spotkanie w kalendarzu telefonu
     private final ArrayList<Long> added = new ArrayList<>(); // cofnąć można tylko to, co dodał Miko od uruchomienia
 
@@ -382,6 +413,7 @@ public class AssistantPlugin extends Plugin {
                 getContext().getContentResolver().insert(Reminders.CONTENT_URI, r);
             } catch (RuntimeException e) { /* spotkanie jest zapisane, brakuje tylko powiadomienia */ }
             call.resolve(new JSObject().put("id", id).put("calendar", name).put("clash", clash.toString()));
+            MikoWidget.refreshSoon(getContext());
         } catch (RuntimeException e) { call.reject("Nie udało się zapisać spotkania w kalendarzu telefonu."); }
     }
 
@@ -389,7 +421,7 @@ public class AssistantPlugin extends Plugin {
     public void calendarUndo(PluginCall call) {
         Long id = call.getLong("id");
         if (id == null || !added.remove(id)) { call.reject("Nie znam tego spotkania."); return; }
-        try { getContext().getContentResolver().delete(ContentUris.withAppendedId(Events.CONTENT_URI, id), null, null); call.resolve(); }
+        try { getContext().getContentResolver().delete(ContentUris.withAppendedId(Events.CONTENT_URI, id), null, null); call.resolve(); MikoWidget.refreshSoon(getContext()); }
         catch (RuntimeException e) { call.reject("Nie udało się usunąć spotkania."); }
     }
 

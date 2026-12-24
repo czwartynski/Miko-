@@ -18,10 +18,12 @@ import { applyTheme, showThemes } from './themes.js';
 import { createTranslator } from './translate.js';
 import { account, configured, signedIn, signIn, signOut } from './account.js';
 import { createSync } from './sync.js';
+import { createWidget } from './widget.js';
 import { createEvents } from './event-view.js';
 import { createSafety } from './safety.js';
 import { createReminders } from './reminders-view.js';
-import { markDone, snooze, watchReminders } from './reminders.js';
+import { refreshMeetings } from './meetings.js';
+import { markDone, moveReminder, watchReminders } from './reminders.js';
 import { createTopics } from './topics.js';
 import { toWav } from './recorder.js';
 import { createLists } from './lists.js';
@@ -242,10 +244,11 @@ function applyAgent() { const a = byId(settings.agent); android?.setGlow(a?.colo
 // ---- budzik w aplikacji
 let bell = 0, audio = null;
 function ring(text, noteId, due) {
-  interrupt(); $('alarm-text').textContent = text; $('alarm-stop').textContent = due ? 'Zrobione' : 'Wyłącz'; $('alarm-snooze').hidden = !due; $('alarm-note').hidden = !noteId;
-  $('alarm-stop').onclick = () => { $('dlg-alarm').close(); due?.ids.forEach(id => markDone(id)); };
-  $('alarm-snooze').onclick = () => { $('dlg-alarm').close(); snooze(due.body, noteId).then(() => show('', 'Przypomnę za 10 minut.'), e => show('', e.message)); };
+  interrupt(); $('alarm-text').textContent = text; $('alarm-stop').textContent = due?.ids.length ? 'Zrobione' : due ? 'Dobrze' : 'Wyłącz'; $('alarm-later').hidden = !due?.ids.length; $('alarm-when').value = '10'; $('alarm-note').hidden = !noteId;
+  $('alarm-stop').onclick = () => { $('dlg-alarm').close(); for (const id of due?.ids ?? []) markDone(id).catch(e => show('', e.message)); };
+  $('alarm-snooze').onclick = () => { $('dlg-alarm').close(); const o = $('alarm-when').selectedOptions[0]; Promise.all(due.ids.map(id => moveReminder(id, Date.now() + o.value * 6e4))).then(() => show('', `Przypomnę: ${o.textContent.toLowerCase()}.`), e => show('', e.message)); };
   $('alarm-note').onclick = () => { $('dlg-alarm').close(); notebook.open(noteId); }; if (!$('dlg-alarm').open) $('dlg-alarm').showModal();
+  clearInterval(bell); if (due?.quiet) return; // dotknięte powiadomienie już zadzwoniło
   android?.gesture('wave');
   if (desktop) audio ??= new AudioContext();
   const beep = () => {
@@ -261,7 +264,8 @@ function ring(text, noteId, due) {
 }
 $('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
 watchAlarms(text => ring(text));
-watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: (noteId, text) => { if (noteId) notebook.open(noteId); else show('', text); } }).catch(console.warn);
+watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text) }).catch(console.warn);
+if (isNative) { refreshMeetings().catch(console.warn); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetings().catch(console.warn); }); }
 
 // ---- ekran
 $('btn-mic').onclick = () => {
@@ -291,7 +295,11 @@ addEventListener('pointerdown', () => {
 const asleep = () => { if (camera.on) closeCamera(); notebook.stop(); translator.stop(); hearing.abort(); if (state === 'listening') setState('idle'); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) asleep(); });
 desktop?.onVisible(v => { android?.pause(!v); if (!v) asleep(); });
-desktop?.onCommand(c => ({ listen, note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open() })[c]?.());
+const command = c => ({ listen, note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open() })[c]?.();
+desktop?.onCommand(command);
+const widget = createWidget({ onCommand: command });
+if (widget.available) { $('btn-widget').hidden = false; $('btn-widget').textContent = desktop ? 'Pokaż widżet na pulpicie' : 'Dodaj widżet do ekranu telefonu'; }
+$('btn-widget').onclick = async () => { try { if (!await widget.pin()) { $('dlg-settings').close(); show('', 'Przytrzymaj palec na pustym miejscu ekranu telefonu, wybierz Widżety i znajdź Mika.'); } } catch (e) { console.warn(e); } };
 
 const CHIPS = ['Co mnie dziś czeka?', ...(isClaudeHost ? [] : ['Moje tematy']), 'Moje listy', 'Dodaj spotkanie', 'Kiedy mam dziś wolne?', 'Znajdź wolny termin', 'Spotkania w tym miesiącu', 'Przypomnienia', 'Zatańcz', 'Nowa notatka', 'Sprawdź podejrzany SMS', 'Tłumacz', 'Jaka jest dziś pogoda?', 'Co mam dziś w kalendarzu?', 'Co nowego na świecie?', 'Ile kosztuje euro?', 'Ustaw minutnik na 5 minut', 'Zrób mi prasówkę', 'Która godzina w Tokio?'];
 const chips = list => $('chips').replaceChildren(...list.map(t =>

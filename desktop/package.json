@@ -1,7 +1,7 @@
 {
   "name": "miko",
   "productName": "Miko",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Miko, osobisty asystent",
   "author": "Miko",
@@ -15,7 +15,7 @@
   "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
   "build": {
     "appId": "pl.miko.asystent",
-    "files": ["main.cjs", "preload.cjs", "icons/**", "app/**"],
+    "files": ["main.cjs", "preload.cjs", "widget-preload.cjs", "widget.html", "widget.js", "icons/**", "app/**"],
     "directories": { "output": "out" },
     "icon": "app/icon-512.png",
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Miko-Windows.${ext}" },

@@ -3,7 +3,7 @@
 import { settings, saveSettings, store } from './settings.js';
 import { accessToken, signedIn } from './account.js';
 import { allNotes, addNote, replaceNotes } from './notes-store.js';
-import { allReminders, putReminder, removeReminder, retryNative } from './reminders.js';
+import { allReminders, putReminder, removeReminder, retryNative, waitingSince } from './reminders.js';
 import { merge } from './merge.js';
 // Plik leży na Dysku użytkownika. Szukam go po znaczniku, więc można go przenieść albo zmienić mu nazwę.
 const FILE = 'Miko - wspólne dane.json', MARK = { miko: 'wspolne' }, FIND = "appProperties has { key='miko' and value='wspolne' } and trashed = false", LISTS = ['zakupy', 'zadania'];
@@ -13,7 +13,7 @@ export function snapshot(now = Date.now()) {
   const out = {};
   for (const { id, text, kind, at, audio } of allNotes()) out[`N:${id}`] = clean({ text, kind, at, audio });
   for (const l of LISTS) for (const [f, list] of [['o', store.get(`list-${l}`, [])], ['d', store.get(`done-${l}`, [])]]) for (const t of list) { const k = `L:${l}:${t}`; out[k] ??= { o: 0, d: 0 }; out[k][f]++; }
-  for (const r of allReminders()) if (r.repeat || r.at > now) out[`R:${r.id}`] = clean({ text: r.text, noteId: r.noteId, repeat: r.repeat, last: r.last, at: r.repeat ? undefined : r.at });
+  for (const r of allReminders()) if (r.repeat || r.at > now || waitingSince(r, now)) out[`R:${r.id}`] = clean({ text: r.text, noteId: r.noteId, repeat: r.repeat, last: r.last, handled: r.handled, made: r.made, of: r.of, at: r.repeat ? undefined : r.at });
   for (const t of settings.topics) out[`T:${t}`] = 1;
   return out;
 }

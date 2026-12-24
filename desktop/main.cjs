@@ -1,6 +1,6 @@
 // Miko na Windows i Maca: ta sama aplikacja co PWA, a po zamknięciu okna zostaje w zasobniku (Windows) lub na pasku menu (Mac).
-const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, protocol, net, ipcMain, shell, session, systemPreferences } = require('electron');
-const path = require('node:path'), { pathToFileURL } = require('node:url');
+const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, protocol, net, ipcMain, screen, shell, session, systemPreferences } = require('electron');
+const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const MAC = process.platform === 'darwin', ROOT = path.join(__dirname, 'app'), ORIGIN = 'app://miko';
 const FEEDS = ['www.polsatnews.pl', 'tvn24.pl', 'www.rmf24.pl', 'news.google.com', 'cert.pl', 'hole.cert.pl']; // tylko te adresy strona może czytać z pominięciem CORS
 let win = null, tray = null, quitting = false;
@@ -38,6 +38,26 @@ function create(hidden = false) {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`${ORIGIN}/`)) e.preventDefault(); });
 }
+// ---- widżet na pulpicie: małe okno z planem dnia; dane przysyła główne okno
+const WFILE = () => path.join(app.getPath('userData'), 'widget.json');
+let widget = null, wdata = null, wstate = { on: false, top: false };
+const wsave = () => { try { fs.writeFileSync(WFILE(), JSON.stringify(wstate)); } catch (e) { console.error(e); } };
+function showWidget(on = true) {
+  wstate.on = on; wsave(); if (tray) menu();
+  if (!on) { widget?.destroy(); widget = null; return; }
+  if (widget) return widget.showInactive();
+  const area = screen.getPrimaryDisplay().workArea, W = 300, { x, y } = wstate;
+  const visible = Number.isFinite(x) && Number.isFinite(y) && screen.getAllDisplays().some(({ workArea: a }) => x + W > a.x + 40 && x < a.x + a.width - 40 && y >= a.y - 5 && y < a.y + a.height - 60);
+  widget = new BrowserWindow({
+    width: W, height: 160, x: visible ? x : area.x + area.width - W - 20, y: visible ? y : area.y + 20, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: wstate.top, title: 'Miko, widżet',
+    webPreferences: { preload: path.join(__dirname, 'widget-preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  widget.loadFile(path.join(__dirname, 'widget.html'));
+  widget.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); widget.webContents.on('will-navigate', e => e.preventDefault());
+  widget.webContents.on('did-finish-load', () => { if (wdata) widget?.webContents.send('data', wdata); widget?.showInactive(); });
+  widget.on('moved', () => { [wstate.x, wstate.y] = widget.getPosition(); wsave(); });
+  widget.on('closed', () => { widget = null; });
+}
 function menu() {
   const login = app.getLoginItemSettings().openAtLogin;
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -49,6 +69,8 @@ function menu() {
     { label: 'Sprawdź podejrzaną wiadomość', click: () => show('safe') },
     { label: 'Moje tematy', click: () => show('topics') },
     { type: 'separator' },
+    { label: 'Widżet na pulpicie', type: 'checkbox', checked: wstate.on, click: i => showWidget(i.checked) },
+    { label: 'Widżet zawsze na wierzchu', type: 'checkbox', checked: wstate.top, enabled: wstate.on, click: i => { wstate.top = i.checked; wsave(); widget?.setAlwaysOnTop(i.checked); } },
     { label: 'Uruchamiaj razem z komputerem', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },
     { type: 'separator' },
     { label: 'Zakończ', click: () => { quitting = true; app.quit(); } },
@@ -89,10 +111,17 @@ app.whenReady().then(() => {
     if (win.isVisible() && win.isFocused()) return;
     const n = new Notification({ title: 'Miko', body: String(text).slice(0, 300) }); n.on('click', () => show()); n.show();
   });
+  const mine = e => widget && e.sender === widget.webContents;
+  ipcMain.on('widget', (e, d) => { if (!own(e.senderFrame?.url)) return; wdata = d; widget?.webContents.send('data', d); });
+  ipcMain.on('widget-show', e => { if (own(e.senderFrame?.url)) showWidget(); });
+  ipcMain.on('widget-command', (e, c) => { if (!mine(e)) return; if (c === 'hide') showWidget(false); else show(c === 'listen' ? 'listen' : undefined); });
+  ipcMain.on('widget-size', (e, h) => { if (mine(e) && h > 40 && h < 700) { widget.setResizable(true); widget.setSize(300, Math.ceil(h)); widget.setResizable(false); } });
+  try { wstate = { ...wstate, ...JSON.parse(fs.readFileSync(WFILE(), 'utf8')) }; } catch { /* pierwszy start */ }
   if (!MAC) Menu.setApplicationMenu(null);
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icons', MAC ? 'trayTemplate.png' : 'tray.png')));
   tray.setToolTip('Miko'); menu();
   if (!MAC) tray.on('click', toggle);
   const hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
   create(hidden); if (hidden && MAC) app.dock.hide();
+  if (wstate.on) showWidget();
 });
