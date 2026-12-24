@@ -3,7 +3,7 @@ const { app, BrowserWindow, Tray, Menu, clipboard, globalShortcut, Notification,
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const MAC = process.platform === 'darwin', ROOT = path.join(__dirname, 'app'), ORIGIN = 'app://miko';
 const FEEDS = ['www.polsatnews.pl', 'tvn24.pl', 'www.rmf24.pl', 'news.google.com', 'cert.pl', 'hole.cert.pl']; // tylko te adresy strona może czytać z pominięciem CORS
-const mail = require('./mail.cjs'), capture = require('./capture.cjs');
+const mail = require('./mail.cjs'), capture = require('./capture.cjs'), ear = require('./ear-host.cjs');
 let win = null, tray = null, quitting = false;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
@@ -131,6 +131,7 @@ app.whenReady().then(() => {
     if (MAC && p === 'media') for (const t of d.mediaTypes ?? []) if (!await systemPreferences.askForMediaAccess(t === 'video' ? 'camera' : 'microphone')) { capture.pane(t === 'video' ? 'camera' : 'microphone'); return done(false); }
     done(true);
   });
+  ear.setup({ ipcMain, own, tell });
   capture.setup({ ipcMain, session: session.defaultSession, own, onChange: () => { if (!tray) return; tray.setToolTip(capture.recording() ? 'Miko nagrywa ekran' : 'Miko'); menu(); } });
   ipcMain.on('hide', e => { if (own(e.senderFrame?.url)) win.hide(); });
   ipcMain.handle('fetch-text', async (e, url) => {

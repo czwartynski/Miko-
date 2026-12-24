@@ -1,30 +1,85 @@
 {
   "name": "miko",
   "productName": "Miko",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "private": true,
   "description": "Miko, osobisty asystent",
   "author": "Miko",
   "main": "main.cjs",
   "scripts": {
     "poczta": "node mail-check.cjs",
+    "mowa": "node ear-check.cjs",
     "app": "node copy.cjs",
     "start": "npm run app && electron .",
     "win": "npm run app && electron-builder --win --publish never",
     "mac": "npm run app && electron-builder --mac --publish never"
   },
-  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
   "build": {
     "appId": "pl.miko.asystent",
-    "protocols": [{ "name": "Miko", "schemes": ["miko"] }],
-    "files": ["main.cjs", "mail.cjs", "capture.cjs", "preload.cjs", "widget-preload.cjs", "widget.html", "widget.js", "talk.js", "bubble.html", "bubble.js", "miko-icon.html", "miko-icon.js", "miko-head.png", "icons/**", "app/**"],
-    "directories": { "output": "out" },
+    "protocols": [
+      {
+        "name": "Miko",
+        "schemes": [
+          "miko"
+        ]
+      }
+    ],
+    "files": [
+      "main.cjs",
+      "mail.cjs",
+      "capture.cjs",
+      "ear.cjs",
+      "ear-host.cjs",
+      "preload.cjs",
+      "widget-preload.cjs",
+      "widget.html",
+      "widget.js",
+      "talk.js",
+      "bubble.html",
+      "bubble.js",
+      "miko-icon.html",
+      "miko-icon.js",
+      "miko-head.png",
+      "icons/**",
+      "app/**"
+    ],
+    "directories": {
+      "output": "out"
+    },
     "icon": "app/icon-512.png",
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Miko-Windows.${ext}" },
-    "nsis": { "oneClick": true, "perMachine": false, "language": "1045" },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Miko-Windows.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "language": "1045"
+    },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["universal"] }], "artifactName": "Miko-Mac.${ext}",
-      "category": "public.app-category.productivity", "identity": "-", "hardenedRuntime": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "artifactName": "Miko-Mac.${ext}",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Miko słucha poleceń, dyktowania i nagrywa notatki głosowe.",
         "NSAudioCaptureUsageDescription": "Miko dołącza dźwięk do nagrania ekranu, gdy o to poprosisz.",
@@ -33,7 +88,15 @@
         "NSDownloadsFolderUsageDescription": "Miko otwiera i zapisuje pliki, które wskażesz.",
         "NSCameraUsageDescription": "Miko opisuje to, co pokażesz mu w kamerze.",
         "NSAppleEventsUsageDescription": "Miko odczytuje zaznaczoną wiadomość i otwiera okno odpowiedzi, gdy o to poprosisz."
-      }
-    }
+      },
+      "x64ArchFiles": "**/node_modules/sherpa-onnx-darwin-*/**"
+    },
+    "asarUnpack": [
+      "**/node_modules/sherpa-onnx-*/**"
+    ]
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.4",
+    "unbzip2-stream": "1.4.3"
   }
 }

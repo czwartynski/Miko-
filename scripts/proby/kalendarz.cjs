@@ -1,0 +1,21 @@
+const { chromium } = require('playwright'), S = process.argv[2], assert = require('assert');
+(async () => { const b = await chromium.launch({ args: ['--disable-3d-apis'] });
+ const open = async native => { const p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', e => { console.log('E', e.message); process.exitCode = 1; }); await p.route(/^https:/, r => r.abort());
+ if (native) await p.addInitScript(() => { window.androidBridge = { postMessage() {} }; window.calls = []; const m = n => ({ name: n, rtype: 'promise' });
+  const at = (d, h) => { const x = new Date(); return new Date(x.getFullYear(), x.getMonth(), x.getDate() + d, h).getTime(); };
+  window.Capacitor = { PluginHeaders: [{ name: 'Assistant', methods: ['calendar', 'calendarAdd', 'calendarUndo', 'checkPermissions', 'widgetData', 'widgetPin', 'takeCommand', 'googleToken', 'appIdentity', 'speak', 'stopSpeaking', 'listen', 'cancelListening', 'stopListening'].map(m).concat([{ name: 'addListener', rtype: 'callback' }, m('removeListener')]) }, { name: 'LocalNotifications', methods: ['requestPermissions', 'checkPermissions', 'createChannel', 'schedule', 'cancel', 'getPending', 'registerActionTypes'].map(m).concat([{ name: 'addListener', rtype: 'callback' }]) }],
+   nativeCallback: () => 'x', nativePromise: async (pl, me, o) => { calls.push([me, o]); if (/Permissions/.test(me)) return { display: 'granted', calendar: 'granted' }; if (me === 'getPending') return { notifications: [] };
+    if (me === 'calendarAdd') return { id: 7, calendar: 'Główny', clash: 'Dentysta' };
+    if (me === 'calendar') { const ev = []; for (let d = 1; d < 40; d++) { ev.push({ title: 'Klient ' + d, start: at(d, 10), end: at(d, 12), allDay: false, calendar: 'Główny', mine: true, free: false }); if (d % 2) ev.push({ title: 'zajęte', start: at(d, 14), end: at(d, 15), allDay: false, calendar: 'Ania Kowalska', mine: false, free: false }); } return { events: ev.filter(e => e.start < o.to && e.end > o.from), calendars: ['Główny', 'Ania Kowalska'] }; } return {}; } }; });
+ await p.goto('http://localhost:4181/'); await p.waitForTimeout(500);
+ const say = async q => { await p.fill('#text', q); await p.press('#text', 'Enter'); await p.waitForTimeout(350); const r = await p.textContent('#reply'); console.log(`\n> ${q}\n  ${r}`); return r; }; return { p, say }; };
+ const { p, say } = await open(true);
+ assert.match(await say('Czy jutro o 14 jestem wolny?'), /^Nie.*Ania Kowalska/); assert.match(await say('Kiedy mam jutro wolne?'), /od 8:00 do 10:00/);
+ assert.match(await say('Czy Ania jest wolna jutro o 10?'), /^Tak.*Ania Kowalska/); assert.match(await say('Czy Zosia jest wolna jutro o 10?'), /Nie widzę/); await say('Jakie mam kalendarze?');
+ await say('Pokaż spotkania w przyszłym miesiącu'); assert.ok(await p.locator('#links li').count() > 20); await p.waitForTimeout(300); await p.screenshot({ path: `${S}/c1.png` });
+ await say('Znajdź wolny termin na 2 godziny w przyszłym tygodniu'); assert.equal(await p.locator('#links .copy').count(), 3); await p.screenshot({ path: `${S}/c2.png` });
+ await p.locator('#links .copy').first().click(); await p.fill('#ev-title', 'Warsztat'); await p.selectOption('#ev-repeat', 'week'); await p.waitForTimeout(400); await p.screenshot({ path: `${S}/c3.png` }); await p.click('#ev-save'); await p.waitForTimeout(300); console.log(await p.textContent('#reply'));
+ await say('Dodaj spotkanie z klientem jutro o 10'); await p.click('#links .copy'); await p.waitForTimeout(300); console.log('cofnij:', await p.textContent('#reply')); await say('Przypominaj mi codziennie o 8 i 20 o lekach i dodaj do kalendarza');
+ console.log(JSON.stringify(await p.evaluate(() => calls.filter(c => /Add|Undo/.test(c[0])))));
+ const w = await open(false); await w.say('Dodaj spotkanie z klientem jutro o 10'); console.log(await w.p.getAttribute('#links a', 'href')); await w.say('Czy Ania jest wolna jutro o 10?'); await w.say('Dodaj spotkanie z klientem'); assert.ok(await w.p.isVisible('#ev-save')); 
+ await b.close(); })().catch(e => { console.log('BŁĄD', e.message); process.exit(1); });

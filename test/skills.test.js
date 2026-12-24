@@ -401,3 +401,21 @@ test('dźwięk Mika: cicho bez głośnika, każda melodia ma koniec', async () =
   for (let i = 0; i < 4; i++) assert.equal(chirp(audio, i), 420); assert.equal(on, off); assert.ok(on >= 8);
 });
 test('jak podłączyć AI', () => { for (const q of ['Jak podłączyć AI?', 'Jak podpiąć Gemini?', 'Jak włączyć moduł AI?']) assert.deepEqual(first(q), ['sterowanie', { k: 'ai' }], q); });
+test('wydatki: zapis i suma', async () => {
+  const ok = { 'Wydałem 50 zł na paliwo': [50, 'PLN', 'paliwo'], 'wydałam 12,50 na kawę': [12.5, 'PLN', 'kawę'], 'Zapłaciłem 1 200 zł za czynsz': [1200, 'PLN', 'czynsz'], 'Dodaj wydatek 20 euro parking': [20, 'EUR', 'parking'] };
+  for (const [q, [amount, currency, what]] of Object.entries(ok)) { const [n, i] = first(q); assert.equal(n, 'wydatki', q); assert.deepEqual([i.amount, i.currency, i.what], [amount, currency, what], q); }
+  assert.deepEqual(first('Ile wydałem w tym miesiącu na paliwo?'), ['wydatki', { action: 'sum', period: 'month', what: 'paliwo' }]); assert.deepEqual(first('Ile wydałam wczoraj?'), ['wydatki', { action: 'sum', period: 'yesterday' }]); assert.equal(first('Pokaż wydatki')[0], 'wydatki');
+  assert.notEqual(first('Ile kosztuje euro?')[0], 'wydatki');
+  const s = skills.find(x => x.name === 'wydatki'); localStorage.removeItem('android-agent:expenses'); const r = await s.run(first('Wydałem 50 zł na paliwo')[1]); await s.run(first('Wydałem 30,50 zł na paliwo')[1]); await s.run(first('Wydałem 10 euro na lody')[1]);
+  assert.match((await s.run({ action: 'sum', what: 'paliwa' })).say, /80,50 zł/); assert.match((await s.run({ action: 'sum' })).say, /80,50 zł i 10 EUR/); await r.undo(); assert.match((await s.run({ action: 'sum', what: 'paliwo' })).say, /30,50 zł/);
+});
+test('poranny skrót: godzina i spóźnienie', async () => {
+  assert.deepEqual(first('Poranny skrót codziennie o 7:30'), ['poranny_skrot', { time: '07:30' }]); assert.deepEqual(first('Wyłącz poranny skrót'), ['poranny_skrot', { time: '' }]); assert.equal(first('Skrót dnia')[0], 'skrot_dnia'); assert.equal(first('Co mnie dziś czeka?')[0], 'skrot_dnia');
+  const { isDue } = await import('../src/morning.js'), at = (h, m) => new Date(2026, 0, 5, h, m);
+  assert.equal(isDue('07:30', null, at(7, 29)), false); assert.equal(isDue('07:30', null, at(7, 30)), true); assert.equal(isDue('07:30', '2026-01-05', at(8, 0)), false); assert.equal(isDue('07:30', null, at(11, 0)), false); assert.equal(isDue('', null, at(8, 0)), false);
+});
+test('Hej Miko: wołanie i pytanie w jednym zdaniu', async () => {
+  const { wakeWord } = await import('../src/ear.js');
+  assert.equal(wakeWord('Hej Miko, która jest godzina?'), 'która jest godzina?'); assert.equal(wakeWord('Hej Micho.'), ''); assert.equal(wakeWord('Hey Mika!'), '');
+  for (const t of ['Hej Mikołaj, chodź tu', 'Która godzina?', 'Mówiłem hej Miko wczoraj', 'Hej, co słychać']) assert.equal(wakeWord(t), null, t);
+});

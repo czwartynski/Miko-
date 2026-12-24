@@ -38,7 +38,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: miko-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
   komputer:
-    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, cel: win }, { os: macos-latest, cel: mac }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, cel: win }, { os: macos-15-intel, cel: mac }] } }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +48,12 @@ jobs:
       - run: npm run build
       - run: npm ci && npm run poczta
         working-directory: desktop
+      - if: matrix.cel == 'mac' # aplikacja działa na Macach z Intelem i z Apple Silicon, więc potrzebuje obu wersji
+        run: npm i --no-save --force sherpa-onnx-darwin-x64@2.0.4 sherpa-onnx-darwin-arm64@2.0.4
+        working-directory: desktop
       - run: npm run ${{ matrix.cel }}
+        working-directory: desktop
+      - run: npm run mowa
         working-directory: desktop
       - uses: actions/upload-artifact@v4
         with: { name: 'miko-${{ matrix.cel }}', path: 'desktop/out/Miko-*.*', if-no-files-found: error }

@@ -19,11 +19,13 @@ export function createTalk({ greet, state, listen, stopListening, interrupt, ask
   };
   const eye = new MutationObserver(tell); eye.observe($('captions'), { childList: true, characterData: true, subtree: true }); eye.observe(document.body, { attributes: true, attributeFilter: ['data-state', 'class'] });
   for (const d of document.querySelectorAll('dialog')) eye.observe(d, { attributes: true, attributeFilter: ['open'] });
-  desktop.onTalk(t => {
+  const start = t => {
     closeAll(); quiet = true;
     if (typeof t === 'string') ask(t); else if (state() === 'listening') stopListening(); else if (state() === 'idle' || state() === 'error') setTimeout(() => { if (quiet && state() !== 'listening') listen(); }, greet()); else interrupt();
     tell();
-  });
+  };
+  desktop.onTalk(start);
   desktop.onTalkEnd(() => { if (!quiet) return; quiet = false; interrupt(); desktop.talk(null); });
   desktop.onVisible(v => { if (v && quiet) { quiet = false; desktop.talk(null); } });
+  return start;
 }

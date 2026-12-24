@@ -1,0 +1,23 @@
+const { chromium } = require('playwright'), S = process.argv[2], fs = require('fs'), assert = require('assert');
+const n = 16000 * 2, w = Buffer.alloc(44 + n * 2); w.write('RIFF', 0); w.writeUInt32LE(36 + n * 2, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22); w.writeUInt32LE(16000, 24); w.writeUInt32LE(32000, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) w.writeInt16LE(Math.sin(i / 9) * 9000, 44 + i * 2);
+(async () => { const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+ for (const provider of ['gemini', 'claude']) { const p = await b.newPage({ viewport: { width: 390, height: 844 } }), calls = []; p.on('pageerror', e => console.log('E', e.message));
+  await p.addInitScript(v => { localStorage['android-agent:settings'] = JSON.stringify({ provider: v, geminiKey: 'k', apiKey: 'k', theme: 'jasny' }); }, provider);
+  await p.route('https://generativelanguage.googleapis.com/**', r => { const u = r.request().url(); calls.push(u.split('/').pop().slice(0, 40));
+   if (/:generateContent/.test(u)) return r.fulfill({ json: { candidates: [{ content: { parts: [{ text: 'Dzień dobry, kiedy będzie paczka?' }] } }] } });
+   if (/stream/.test(u)) return r.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Good morning, when will the parcel arrive?' }] }, finishReason: 'STOP' }] }) + '\n\n' }); r.fulfill({ json: { models: [] } }); });
+  await p.route('https://api.anthropic.com/**', r => { calls.push(r.request().postDataJSON()); const e = (t, d) => `event: ${t}\ndata: ${JSON.stringify({ type: t, ...d })}\n\n`;
+   r.fulfill({ contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: e('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } } }) + e('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) + e('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'Good morning (Claude)' } }) + e('content_block_stop', { index: 0 }) + e('message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }) + e('message_stop', {}) }); });
+  await p.goto('http://localhost:4181/'); await p.waitForTimeout(700);
+  await p.fill('#text', 'Przetłumacz na angielski: dzień dobry'); await p.press('#text', 'Enter'); await p.waitForSelector('#dlg-tr[open]'); await p.waitForTimeout(400);
+  assert.equal(await p.inputValue('#tr-text'), 'dzień dobry'); assert.equal(calls.length, 0, 'zapytanie przed dotknięciem');
+  if (provider === 'gemini') await p.setInputFiles('#tr-pick', { name: 'glos.wav', mimeType: 'audio/wav', buffer: w });
+  await p.waitForTimeout(100); console.log(provider, 'nagranie:', await p.textContent('#tr-tape')); assert.equal(calls.length, 0);
+  await p.click('#tr-go'); await p.waitForFunction(() => document.getElementById('tr-out').value || /\S/.test(document.getElementById('tr-info').textContent) && !/Tłumaczę|Zamieniam/.test(document.getElementById('tr-info').textContent), null, { timeout: 8000 });
+  console.log(await p.inputValue('#tr-text'), '=>', await p.inputValue('#tr-out'), '|', await p.textContent('#tr-info'), '| zapytań', calls.length);
+  if (provider === 'claude') console.log(JSON.stringify({ ...calls[0], system: undefined }).slice(0, 300));
+  await p.click('#tr-save'); await p.screenshot({ path: `${S}/tr-${provider}.png` });
+  await p.click('#dlg-tr .close'); await p.click('#btn-menu'); await p.waitForTimeout(350); await p.screenshot({ path: `${S}/tr-menu.png` }); await p.click('#btn-notes'); console.log('notatka:', (await p.textContent('#notes')).slice(0, 120));
+  await p.click('#notes button'); await p.click('#note-tr'); await p.waitForSelector('#dlg-tr[open]'); await p.close(); }
+ const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); await p.goto('http://localhost:4181/'); await p.waitForTimeout(800); await p.screenshot({ path: `${S}/wide.png` });
+ await b.close(); })().catch(e => { console.log('BŁĄD', e.message); process.exit(1); });

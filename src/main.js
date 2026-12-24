@@ -35,12 +35,14 @@ import { createReminders } from './reminders-view.js';
 import { refreshMeetings } from './meetings.js';
 import { markDone, moveChannel, moveReminder, watchReminders } from './reminders.js';
 import { createTopics } from './topics.js';
-import { toWav } from './recorder.js';
+import { samples, toWav } from './recorder.js';
 import { createLists } from './lists.js';
 import { listModels, transcribe } from './gemini.js';
 import { canScan } from './vt.js';
 import { isNative, desktop, Assistant } from './native.js';
 import { chirp } from './chirp.js';
+import { createEar, earReady, hearLocal, wakeWord } from './ear.js';
+import { setMorning, watchMorning } from './morning.js';
 import { createTalk, talk } from './talk.js';
 
 watchErrors(); applyTheme();
@@ -91,8 +93,8 @@ const hearing = createHearing({
     viaVoice = false; setState('idle'); show('', message);
   },
 });
-const NO_MIC = desktop ? 'Do rozmowy głosem na komputerze potrzebuję klucza Gemini, wpiszesz go w ustawieniach. Możesz też pisać albo dyktować systemowo w polu tekstowym.' : 'Tu nie mam dostępu do mikrofonu. Użyj mikrofonu na klawiaturze telefonu albo napisz.';
-if (desktop) hearing.useRemote({ ready: () => Boolean(settings.geminiKey), transcribe: async (blob, signal) => transcribe({ key: settings.geminiKey, model: settings.geminiModel, wav: await toWav(blob), signal }) });
+const NO_MIC = desktop ? 'Żebym rozumiał mowę na komputerze, pobierz ją raz w ustawieniach. Klucz nie jest potrzebny. Możesz też pisać.' : 'Tu nie mam dostępu do mikrofonu. Użyj mikrofonu na klawiaturze telefonu albo napisz.';
+if (desktop) hearing.useRemote({ ready: () => earReady() || Boolean(settings.geminiKey), transcribe: async (blob, signal) => earReady() ? hearLocal(await samples(blob)) : transcribe({ key: settings.geminiKey, model: settings.geminiModel, wav: await toWav(blob), signal }) });
 if (isNative) { hearing.useNative(Assistant); speaker.useNative(Assistant); }
 
 let follow = false; // dalszy ciąg rozmowy: poprzednia odpowiedź zostaje na ekranie
@@ -100,7 +102,7 @@ function listen(next = false) {
   speaker.stop();
   if (hearing.start()) { follow = next === true; viaVoice = true; setState('listening'); android?.gesture(null); if (!follow) show('', 'Słucham…'); return; }
   $('text').focus();
-  show(null, NO_MIC);
+  show(null, NO_MIC); if (ear.available) $('links').append(Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Włącz rozumienie mowy', onclick: () => { if (!$('dlg-settings').open) $('btn-settings').click(); ear.open(); } }));
 }
 const translator = createTranslator({
   aiReady: aiAvailable, translate: translateText, hearing, speaker, before: () => interrupt(), explain: explainError, noMic: NO_MIC, recordings: !isClaudeHost,
@@ -168,7 +170,7 @@ function answer(you, r) {
   lastSaid = r.say;
   show(you, r.show ?? r.say, r.links);
   if (r.lines) { const ul = document.createElement('ul'); ul.append(...r.lines.map(t => Object.assign(document.createElement('li'), { textContent: t }))); $('links').append(ul); }
-  for (const p of r.picks ?? []) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: p.label }); b.onclick = () => p.run ? p.run() : p.call ? answer('', { say: `Dzwonię: ${p.call.name}.`, call: p.call }) : eventsView.open(p.event); $('links').append(b); }
+  for (const p of r.picks ?? []) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: p.label }); b.onclick = () => p.ask ? b.dataset.sure ? (p.run(), answer('', { say: 'Usunięte.' })) : (b.dataset.sure = 1, b.textContent = 'Na pewno?') : p.run ? p.run() : p.call ? answer('', { say: `Dzwonię: ${p.call.name}.`, call: p.call }) : eventsView.open(p.event); $('links').append(b); }
   if (r.call) dial(r.call);
   if (r.undo) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Cofnij' });
@@ -198,7 +200,7 @@ const ctx = {
 };
 
 async function ask(text, photo = null, agentId = null) {
-  text = text.trim(); if (!text) return;
+  text = text.trim(); text = wakeWord(text) || text; if (!text) return; // „Hej Miko, która godzina?” to po prostu pytanie
   if (/^(nowa notatka|(po)?dyktuj(ę|e)? notatk[ęe]|(chcę |chce )?podyktować notatkę|nagraj notatkę|zrób notatkę|notatka głosowa)[.!]?$/i.test(text)) return notebook.dictate();
   if (/^(włącz|otwórz|uruchom|pokaż) (aparat|kamerę)|^co widzisz\??$/i.test(text) && !camera.on && !photo) return openCamera();
   if (/^(wyłącz|zamknij) (aparat|kamerę)/i.test(text)) { closeCamera(); return answer(text, { say: 'Aparat wyłączony.' }); }
@@ -325,7 +327,7 @@ function ring(text, noteId, due) {
 }
 $('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
 if (!talk) watchAlarms(text => ring(text));
-if (!talk) watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text) }).catch(console.warn);
+if (!talk) watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text), onMorning: () => { closeAll(); ask('Skrót dnia'); } }).catch(console.warn);
 if (isNative && !talk) { moveChannel().then(refreshMeetings).then(async () => (await import('@capacitor/local-notifications')).LocalNotifications.deleteChannel({ id: 'przypomnienia' })).catch(console.warn); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetings().catch(console.warn); }); }
 
 // ---- ekran
@@ -346,7 +348,16 @@ $('btn-menu').onclick = () => $('dlg-menu').showModal();
 $('menu').addEventListener('click', e => { if (e.target.closest('button')) $('dlg-menu').close(); });
 $('btn-lists').onclick = () => listsView.open(); $('btn-rem').onclick = () => remindersView.open(); $('btn-topics').onclick = () => topicsView.open(); $('btn-safe').onclick = () => safety.open(); $('btn-clients').onclick = () => clientsView.open(); $('btn-docs').onclick = () => docsView.open(); $('btn-mail').onclick = () => mailView.open(); $('btn-bill').onclick = scanBill; $('btn-event').onclick = () => eventsView.open(); $('btn-tr').onclick = () => translator.open();
 const greet = () => { if (speaker.muted) return 0; if (desktop) audio ??= new AudioContext(); return chirp(audio); };
-createTalk({ greet, state: () => state, listen, stopListening: () => hearing.stop(), interrupt: () => interrupt(), ask: t => { viaVoice = false; ask(t); }, closeAll: () => closeAll() });
+const hiddenTalk = createTalk({ greet, state: () => state, listen, stopListening: () => hearing.stop(), interrupt: () => interrupt(), ask: t => { viaVoice = false; ask(t); }, closeAll: () => closeAll() });
+let shown = true; desktop?.onVisible(v => { shown = v; });
+const ear = createEar({
+  idle: () => state === 'idle' && !document.querySelector('#dlg-alarm[open]') && !notebook.dictating && !translator.dictating && !screenView.busy?.(),
+  onWake: q => { if (!shown) return hiddenTalk?.(q || undefined); closeAll(); if (q) { viaVoice = true; ask(q); } else setTimeout(() => { if (state === 'idle') listen(); }, greet()); },
+});
+const morningNow = () => ask('Skrót dnia');
+if (!talk) watchMorning({ idle: () => state === 'idle', tell: morningNow });
+$('btn-spend').onclick = () => ask('Pokaż wydatki');
+$('morning').onchange = e => setMorning(e.target.value).then(() => { $('morning-info').textContent = settings.morning ? isNative ? 'O tej godzinie przyjdzie powiadomienie.' : 'Opowiem Ci o dniu, jeśli będę wtedy włączony.' : 'Wyłączony.'; }, x => { $('morning-info').textContent = x.message; e.target.value = settings.morning; });
 $('btn-topics').hidden = isClaudeHost;
 $('btn-agents').onclick = showAgents;
 $('btn-clear').onclick = () => { clearHistory(); $('dlg-history').close(); };
@@ -434,7 +445,7 @@ $('btn-settings').onclick = () => { showPermissions($('perms')).catch(console.wa
   $('redirect').textContent = redirectUri();
   $('google-state').textContent = googleReady() ? 'Połączony, tylko do odczytu.' : 'Niepołączony. Potrzebny jest darmowy identyfikator z Google Cloud, instrukcja jest w pliku README.';
   $('btn-google').textContent = googleReady() ? 'Rozłącz' : 'Połącz Kalendarz Google';
-  $('dlg-settings').showModal();
+  $('morning').value = settings.morning; $('morning-info').textContent = ''; $('dlg-settings').showModal();
 };
 for (const f of FIELDS) $(f).addEventListener('change', e => {
   const el = e.target, v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value.trim();

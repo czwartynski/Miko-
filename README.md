@@ -66,6 +66,8 @@ Godzina i data na wiele sposobów (także w innych miastach), święta, odliczan
 - **Klienci**: „Dodaj klienta Jan Kowalski, telefon…”, „Co ustaliłem z Kowalskim?”. Karta zbiera wpisy przypisane oraz te, w których pada nazwisko.
 - **Rozmowy**: nagranie w notatniku → „Zamień na tekst” (Gemini) → „Podsumuj rozmowę”. Nic nie zapisuje się bez zatwierdzenia.
 - **Skan paragonu**: „Zeskanuj fakturę”. Potrzebny moduł AI.
+- **Wydatki**: „Wydałem 50 zł na paliwo”, „Ile wydałem w tym miesiącu?”. Działa bez AI, a zeskanowany paragon dolicza się po zatwierdzeniu. Wydatki zostają w urządzeniu i w kopii zapasowej, nie trafiają na Dysk Google.
+- **Poranny skrót**: „Poranny skrót codziennie o 7:30” albo godzina w ustawieniach. Komputer mówi sam, telefon wysyła powiadomienie. Bez AI.
 - **Dokumenty**: szablony z polami `{{nazwa}}`, także z własnego pliku Word. Wynik to edytowalny plik .docx.
 - **Poczta i teksty**: na komputerze skopiuj mail i naciśnij Ctrl+Alt+K (Mac: Control+Option+K), na Androidzie zaznacz tekst i wybierz „Pomóż z tekstem”. Z Apple Mail i klasycznego Outlooka Miko sam pobiera zaznaczoną wiadomość (`desktop/mail.cjs`), a do Gmaila i Outlooka w przeglądarce jest [wtyczka](wtyczka/README.md).
 - **Zadzwoń do…**: APK dzwoni z kontaktów po trzech sekundach na rozmyślenie się. Moduł AI nie może dzwonić sam.
@@ -123,9 +125,17 @@ export default {
 
 ## Windows i Mac
 
-Folder `desktop/` to ta sama aplikacja w oknie Electrona. Zamknięcie okna chowa Mika do zasobnika (Windows) albo na pasek menu (Mac), a przypomnienia działają dalej. Pliki `Miko-Windows.exe` i `Miko-Mac.dmg` buduje GitHub: zakładka Actions, ostatnie uruchomienie, sekcja Artifacts. Aplikacje nie są podpisane, więc system ostrzeże przy pierwszym uruchomieniu. Mowę na tekst zamienia tam Gemini, dlatego rozmowa głosem wymaga klucza Gemini. Kalendarza Google w tej wersji nie ma.
+Folder `desktop/` to ta sama aplikacja w oknie Electrona. Zamknięcie okna chowa Mika do zasobnika (Windows) albo na pasek menu (Mac), a przypomnienia działają dalej. Pliki `Miko-Windows.exe` i `Miko-Mac.dmg` buduje GitHub: zakładka Actions, ostatnie uruchomienie, sekcja Artifacts. Aplikacje nie są podpisane, więc system ostrzeże przy pierwszym uruchomieniu. Mowę na tekst zamienia tam model pobierany raz w Ustawieniach (patrz niżej), a bez niego Gemini. Kalendarza Google w tej wersji nie ma.
 
 Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
+
+## Mowa na komputerze i „Hej Miko”
+
+Ustawienia → „Rozumienie mowy bez klucza”. Miko pobiera raz około 490 MB i sprawdza sumę kontrolną, a potem rozumie mowę bez internetu. Silnik: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), model: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) firmy NVIDIA (CC BY 4.0), wykrywanie mowy: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Kod: `desktop/ear.cjs`, `desktop/ear-host.cjs`, `src/ear.js`. „Hej Miko” jest domyślnie wyłączone.
+
+## Próby
+
+`npm run proby` klika po Miku jak użytkownik, w widoku telefonu i na komputerze (`scripts/proby/`).
 
 ## Moje tematy
 

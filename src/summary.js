@@ -4,6 +4,7 @@ import { review } from './review.js';
 import { allClients, findClients } from './clients.js';
 import { addNote } from './notes-store.js';
 import { addReminder } from './reminders.js';
+import { addExpense } from './expenses.js';
 import { saveEvent } from './skills/event.js';
 import { when } from './skills/reminder.js';
 import { store } from './settings.js';
@@ -47,10 +48,11 @@ export async function readBill(image, { signal, done }) {
   if (!b.seller && !b.amount) throw new Error('Nie widzę tu rachunku. Zrób wyraźniejsze zdjęcie całego dokumentu.');
   review({
     title: b.kind, note: 'Porównaj z dokumentem, bo odczyt ze zdjęcia bywa niedokładny. Numeru konta nie kopiuj stąd do przelewu bez sprawdzenia.',
-    fields: [{ key: 'seller', label: 'Sprzedawca', value: b.seller }, { key: 'amount', label: `Kwota (${b.currency})`, value: b.amount }, { key: 'number', label: 'Numer', value: b.number }, { key: 'date', label: 'Data wystawienia', type: 'date', value: b.date }, { key: 'due', label: 'Termin płatności', type: 'date', value: b.due }, { key: 'account', label: 'Numer konta', value: b.account }, { key: 'remind', label: 'Przypomnij dzień przed terminem', type: 'checkbox', value: Boolean(b.due) }, ...(allClients().length ? [{ key: 'client', label: 'Klient', value: b.seller ? findClients(b.seller)[0]?.id ?? '' : '', options: clientOptions() }] : [])],
+    fields: [{ key: 'seller', label: 'Sprzedawca', value: b.seller }, { key: 'amount', label: `Kwota (${b.currency})`, value: b.amount }, { key: 'number', label: 'Numer', value: b.number }, { key: 'date', label: 'Data wystawienia', type: 'date', value: b.date }, { key: 'due', label: 'Termin płatności', type: 'date', value: b.due }, { key: 'account', label: 'Numer konta', value: b.account }, { key: 'spend', label: 'Dolicz do moich wydatków', type: 'checkbox', value: b.kind === 'Paragon' }, { key: 'remind', label: 'Przypomnij dzień przed terminem', type: 'checkbox', value: Boolean(b.due) }, ...(allClients().length ? [{ key: 'client', label: 'Klient', value: b.seller ? findClients(b.seller)[0]?.id ?? '' : '', options: clientOptions() }] : [])],
     async save({ values: v }) {
       const name = `${b.kind}: ${v.seller || 'bez nazwy'}${v.amount ? `, ${v.amount} ${b.currency}` : ''}`; let say = 'Rachunek zapisany w notatniku.';
       const n = addNote([name, '', v.number && `Numer: ${v.number}`, v.date && `Wystawiono: ${v.date}`, v.due && `Termin płatności: ${v.due}`, v.account && `Konto: ${v.account}`].filter(x => x !== '' || x === '').filter((x, i) => x || i === 1).join('\n').trim(), 'rachunek', v.client);
+      if (v.spend) try { const day = goodDate(v.date) ? new Date(`${v.date}T12:00`).getTime() : Date.now(); addExpense({ amount: Number(String(v.amount).replace(/[^\d,.]/g, '').replace(',', '.')), currency: b.currency, what: v.seller, at: Math.min(day, Date.now()) }); say += ' Doliczyłem go do wydatków.'; } catch (e) { console.warn(e); say += ' Do wydatków go nie doliczyłem, bo nie rozumiem kwoty.'; }
       if (v.remind && v.due) {
         const day = new Date(`${v.due}T09:00`), before = new Date(day); before.setDate(before.getDate() - 1);
         const at = before > new Date() ? before : day > new Date() ? day : null;

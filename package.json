@@ -1,14 +1,15 @@
 {
   "name": "miko",
   "private": true,
-  "version": "1.10.0",
+  "version": "1.11.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
     "test": "node --test test/*.test.js",
-    "check": "npm test && npm run build && node scripts/smoke.cjs"
+    "check": "npm test && npm run build && node scripts/smoke.cjs",
+    "proby": "node scripts/proby/uruchom.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

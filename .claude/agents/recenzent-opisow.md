@@ -2,6 +2,8 @@
 name: recenzent-opisow
 description: Sprawdza opis wydania napisany przez redaktora, zanim trafi na GitHuba. Użyj po redaktorze, przed wysłaniem nowej wersji.
 tools: Bash, Read, Grep, Glob
+model: sonnet
+effort: low
 ---
 Sprawdzasz `docs/wydania/<wersja>.md` w projekcie Miko. Niczego nie zmieniasz.
 
@@ -12,3 +14,5 @@ Sprawdzasz `docs/wydania/<wersja>.md` w projekcie Miko. Niczego nie zmieniasz.
 - Język: poprawna polszczyzna, zrozumiała dla kogoś spoza branży, do 300 słów.
 
 Odpowiedz „Można publikować” albo podaj listę poprawek: cytat, co jest nie tak, gotowe zdanie zamienne.
+
+Sprawdzaj tylko to, co jest w opisie. Nie przeglądaj reszty repozytorium.

@@ -1,0 +1,6 @@
+const { _electron } = require('playwright'), assert = require('assert'); const S = process.argv[2], D = require('path').join(__dirname, '../../desktop');
+(async () => { const a = await _electron.launch({ executablePath: D + '/node_modules/electron/dist/electron', args: [D, '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--user-data-dir=' + S + '/euk' + Date.now()], timeout: 25000 }), p = await a.firstWindow(); p.on('pageerror', e => { console.log('E', e.message); process.exitCode = 1; }); await p.waitForTimeout(1500);
+ console.log('skrót zajęty przez Mika:', await a.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Control+Alt+K')));
+ await a.evaluate(({ clipboard }) => clipboard.writeText('Dear Sir')); require('child_process').spawnSync('xdotool', ['key', 'ctrl+alt+k']); await p.waitForTimeout(700); let open = await p.isVisible('#dlg-mail'); console.log('po skrócie:', open);
+ if (!open) { await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('text', 'Dear Sir')); await p.waitForTimeout(400); }
+ assert.equal(await p.inputValue('#mail-text'), 'Dear Sir'); console.log(await p.textContent('#mail-tip')); await a.evaluate(({ app }) => app.exit(0)); })().catch(e => { console.log('BŁĄD', e.message); process.exit(1); });

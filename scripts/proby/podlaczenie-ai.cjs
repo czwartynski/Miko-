@@ -1,0 +1,7 @@
+const { chromium } = require('playwright'), S = process.argv[2], assert = require('assert');
+(async () => { const b = await chromium.launch({ args: ['--disable-3d-apis'] });
+ await Promise.all(['claude', 'gemini'].map(async pr => { const p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.setDefaultTimeout(6000); p.on('pageerror', e => { console.log('E', e.message); process.exitCode = 1; });
+ await p.addInitScript(x => { localStorage['android-agent:settings'] = JSON.stringify({ provider: x }); }, pr); await p.goto('http://localhost:4181/'); await p.waitForTimeout(500);
+ await p.fill('#text', 'Napisz wesoły wierszyk dla córki'); await p.press('#text', 'Enter'); await p.waitForTimeout(500); console.log(await p.textContent('#reply'), '|', await p.locator('#links button').allTextContents()); await p.click('text=Jak to podłączyć?'); await p.waitForTimeout(600); assert.ok(await p.isVisible(`#how-${pr} ol`)); await p.screenshot({ path: `${S}/g-${pr}.png` });
+ await p.evaluate(() => document.getElementById('dlg-settings').close()); await p.fill('#text', 'Jak podłączyć AI?'); await p.press('#text', 'Enter'); await p.waitForTimeout(500); assert.ok(await p.isVisible(`#how-${pr} ol`));
+ await p.evaluate(() => document.getElementById('dlg-settings').close()); await p.click('#stage', { force: true }).catch(() => {}); })); await b.close(); })().catch(e => { console.log('BŁĄD', e.message.slice(0, 400)); process.exit(1); });

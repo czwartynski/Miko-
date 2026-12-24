@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('mikoDesktop', {
   platform: process.platform,
   fetchText: url => ipcRenderer.invoke('fetch-text', url),
   vt: req => ipcRenderer.invoke('vt', req),
+  ear: { state: () => ipcRenderer.invoke('ear-state'), get: () => ipcRenderer.invoke('ear-get'), stop: () => ipcRenderer.invoke('ear-stop'), remove: () => ipcRenderer.invoke('ear-remove'), hear: pcm => ipcRenderer.invoke('ear-hear', pcm), watch: on => ipcRenderer.invoke('ear-watch', on === true), stream: pcm => ipcRenderer.send('ear-stream', pcm), onState: f => ipcRenderer.on('ear-state', (_, s) => f(s)), onHeard: f => ipcRenderer.on('ear-heard', (_, t) => f(t)), onLost: f => ipcRenderer.on('ear-lost', () => f()) },
   mail: ['darwin', 'win32'].includes(process.platform) ? { read: () => ipcRenderer.invoke('mail-read'), reply: m => ipcRenderer.invoke('mail-reply', m) } : null,
   screen: { perms: () => ipcRenderer.invoke('perm-state'), allow: k => ipcRenderer.invoke('perm-ask', k), list: () => ipcRenderer.invoke('screen-list'), choose: o => ipcRenderer.invoke('screen-choose', o), start: ext => ipcRenderer.invoke('rec-start', ext), chunk: d => ipcRenderer.invoke('rec-chunk', d), end: () => ipcRenderer.invoke('rec-end'), show: () => ipcRenderer.invoke('rec-show') },
   onTalk: f => ipcRenderer.on('talk', (_, t) => f(t)),

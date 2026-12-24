@@ -1,6 +1,6 @@
 // Nagrania notatek: dźwięk trzymany w IndexedDB pod identyfikatorem notatki, tylko w tym urządzeniu.
 // Nagranie -> WAV 16 kHz mono (base64), taki format przyjmuje Gemini. Długie nagrania idą w częściach po 5 minut.
-async function samples(blob) {
+export async function samples(blob) {
   const ctx = new OfflineAudioContext(1, 1, 16000), src = await ctx.decodeAudioData(await blob.arrayBuffer());
   const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(src.duration * 16000)), 16000), node = off.createBufferSource();
   node.buffer = src; node.connect(off.destination); node.start();
