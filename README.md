@@ -1,5 +1,7 @@
 # Miko, osobisty asystent w postaci androida
 
+**[Instrukcja w PDF, ze zrzutami ekranu](docs/Instrukcja-Miko.pdf)** · **[Pobierz najnowszą wersję](https://github.com/czwartynski/Miko-/releases/latest)**
+
 Mówisz po polsku, a Miko odpowiada głosem, rusza ustami i gestykuluje. Jeden kod daje trzy wersje.
 
 | | PWA (iPhone, komputer, Android) | APK (Android) | claude.ai |

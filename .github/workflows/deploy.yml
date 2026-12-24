@@ -72,6 +72,7 @@ jobs:
           mapfile -t PLIKI < <(find pliki/miko-win pliki/miko-mac -name '*.exe' -o -name '*.dmg')
           [ ${#PLIKI[@]} -ge 2 ] || { echo "::error::Brakuje plików na komputer"; exit 1; }
           (cd wtyczka && zip -qr ../Miko-Wtyczka.zip . -x README.md); PLIKI+=(Miko-Wtyczka.zip)
+          [ -f docs/Instrukcja-Miko.pdf ] && { cp docs/Instrukcja-Miko.pdf Instrukcja-Miko.pdf; PLIKI+=(Instrukcja-Miko.pdf); }
           if [ "$PODPIS" = tak ]; then cp pliki/miko-apk/app-debug.apk "Miko-$V.apk"; PLIKI+=("Miko-$V.apk"); fi
           if [ "$STAN" = true ]; then gh release upload "v$V" "${PLIKI[@]}" --clobber; gh release edit "v$V" --notes-file "$OPIS" --target "$GITHUB_SHA"
           else gh release create "v$V" "${PLIKI[@]}" --draft --title "Miko $V" --notes-file "$OPIS" --target "$GITHUB_SHA"; fi
