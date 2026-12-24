@@ -2,6 +2,7 @@ package pl.miko.asystent;
 
 import android.Manifest;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -9,6 +10,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.AlarmClock;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.CalendarContract.Attendees;
 import android.provider.CalendarContract.Calendars;
 import android.provider.CalendarContract.Events;
@@ -19,7 +21,11 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.util.Base64;
+import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.annotation.ActivityCallback;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
@@ -40,6 +46,12 @@ import com.getcapacitor.annotation.PermissionCallback;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.os.Build;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -53,7 +65,9 @@ import java.util.concurrent.ConcurrentHashMap;
     permissions = {
         @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }),
         @Permission(alias = "calendar", strings = { Manifest.permission.READ_CALENDAR }),
-        @Permission(alias = "calendarWrite", strings = { Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR })
+        @Permission(alias = "calendarWrite", strings = { Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR }),
+        @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }),
+        @Permission(alias = "phone", strings = { Manifest.permission.CALL_PHONE })
     }
 )
 public class AssistantPlugin extends Plugin {
@@ -347,15 +361,131 @@ public class AssistantPlugin extends Plugin {
     public void takeCommand(PluginCall call) {
         Intent i = getActivity().getIntent();
         String command = i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 ? null : i.getStringExtra(MikoWidget.COMMAND);
-        if (i != null) i.removeExtra(MikoWidget.COMMAND);
-        call.resolve(new JSObject().put("command", command));
+        String text = i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 ? null : sharedText(i);
+        if (i != null) { i.removeExtra(MikoWidget.COMMAND); i.removeExtra(Intent.EXTRA_TEXT); i.removeExtra(Intent.EXTRA_PROCESS_TEXT); }
+        call.resolve(new JSObject().put("command", command).put("text", text));
     }
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
         getActivity().setIntent(intent);
-        if (intent.hasExtra(MikoWidget.COMMAND)) notifyListeners("command", new JSObject());
+        if (intent.hasExtra(MikoWidget.COMMAND) || sharedText(intent) != null) notifyListeners("command", new JSObject());
+    }
+
+    // Tekst zaznaczony albo udostępniony z innej aplikacji, np. z poczty.
+    private static String sharedText(Intent i) {
+        CharSequence t = Intent.ACTION_PROCESS_TEXT.equals(i.getAction()) ? i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+            : Intent.ACTION_SEND.equals(i.getAction()) ? i.getCharSequenceExtra(Intent.EXTRA_TEXT) : null;
+        return t == null || t.length() == 0 ? null : t.subSequence(0, Math.min(t.length(), 100000)).toString();
+    }
+
+    // ---- kontakty i telefon
+    @PluginMethod
+    public void contacts(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) requestPermissionForAlias("contacts", call, "contactsAnswer");
+        else readContacts(call);
+    }
+
+    @PermissionCallback
+    private void contactsAnswer(PluginCall call) {
+        if (getPermissionState("contacts") == PermissionState.GRANTED) readContacts(call);
+        else call.reject("Bez zgody na kontakty nie znajdę numeru. Włącz ją dla Mika w ustawieniach telefonu.");
+    }
+
+    private void readContacts(PluginCall call) {
+        String[] columns = { Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE, Phone.LABEL };
+        JSArray list = new JSArray();
+        try (Cursor c = getContext().getContentResolver().query(Phone.CONTENT_URI, columns, null, null, Phone.IS_SUPER_PRIMARY + " DESC, " + Phone.DISPLAY_NAME + " ASC")) {
+            while (c != null && c.moveToNext() && list.length() < 5000) {
+                if (c.getString(0) == null || c.getString(1) == null) continue;
+                list.put(new JSObject().put("name", c.getString(0)).put("number", c.getString(1)).put("kind", Phone.getTypeLabel(getContext().getResources(), c.getInt(2), c.getString(3)).toString().toLowerCase(Locale.getDefault())));
+            }
+            call.resolve(new JSObject().put("contacts", list));
+        } catch (RuntimeException e) { call.reject("Nie udało się odczytać kontaktów."); }
+    }
+
+    // Systemowe okno wyboru: oddaje jeden kontakt, bez zgody na całą książkę.
+    @PluginMethod
+    public void pickContact(PluginCall call) {
+        try { startActivityForResult(call, new Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), "contactPicked"); }
+        catch (ActivityNotFoundException e) { call.reject("W tym telefonie nie ma aplikacji z kontaktami."); }
+    }
+
+    @ActivityCallback
+    private void contactPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        if (uri == null) { call.resolve(new JSObject()); return; }
+        try (Cursor c = getContext().getContentResolver().query(uri, new String[] { Phone.DISPLAY_NAME, Phone.NUMBER }, null, null, null)) {
+            if (c != null && c.moveToFirst()) call.resolve(new JSObject().put("name", c.getString(0)).put("number", c.getString(1)));
+            else call.resolve(new JSObject());
+        } catch (RuntimeException e) { call.reject("Nie udało się odczytać kontaktu."); }
+    }
+
+    @PluginMethod
+    public void call(PluginCall call) {
+        if (getPermissionState("phone") != PermissionState.GRANTED) requestPermissionForAlias("phone", call, "phoneAnswer");
+        else dial(call, true);
+    }
+
+    @PermissionCallback
+    private void phoneAnswer(PluginCall call) { dial(call, getPermissionState("phone") == PermissionState.GRANTED); }
+
+    // Bez zgody, a także przy numerach alarmowych, otwiera klawiaturę z wpisanym numerem.
+    private void dial(PluginCall call, boolean direct) {
+        String number = call.getString("number", "");
+        if (number.isEmpty()) { call.reject("Brakuje numeru."); return; }
+        Uri uri = Uri.fromParts("tel", number, null);
+        try { getActivity().startActivity(new Intent(direct && number.length() > 3 ? Intent.ACTION_CALL : Intent.ACTION_DIAL, uri)); call.resolve(); }
+        catch (ActivityNotFoundException | SecurityException e) {
+            try { getActivity().startActivity(new Intent(Intent.ACTION_DIAL, uri)); call.resolve(); }
+            catch (ActivityNotFoundException x) { call.reject("To urządzenie nie umie dzwonić."); }
+        }
+    }
+
+    // ---- pliki: dokumenty Word i kopia zapasowa
+    private File outFile(PluginCall call) {
+        File dir = new File(getContext().getCacheDir(), "wyjscie"); dir.mkdirs();
+        String name = call.getString("name", "plik").replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", " ").trim();
+        return new File(dir, name.isEmpty() || name.startsWith(".") ? "plik" : name);
+    }
+
+    @PluginMethod
+    public void fileWrite(PluginCall call) {
+        File f = outFile(call); boolean append = Boolean.TRUE.equals(call.getBoolean("append", false));
+        if (!append) { File[] old = f.getParentFile().listFiles(); if (old != null) for (File o : old) if (System.currentTimeMillis() - o.lastModified() > 86400000L) o.delete(); }
+        try (FileOutputStream out = new FileOutputStream(f, append)) { out.write(Base64.decode(call.getString("data", ""), Base64.DEFAULT)); call.resolve(); }
+        catch (IOException | IllegalArgumentException e) { call.reject("Nie udało się przygotować pliku. Sprawdź, czy w telefonie jest miejsce."); }
+    }
+
+    @PluginMethod
+    public void fileOut(PluginCall call) {
+        File f = outFile(call); String mime = call.getString("mime", "application/octet-stream"), action = call.getString("action", "save");
+        if (!f.exists()) { call.reject("Nie znalazłem pliku."); return; }
+        try {
+            if ("save".equals(action)) {
+                startActivityForResult(call, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, f.getName()), "fileSaved");
+                return;
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+            Intent i = "open".equals(action) ? new Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime) : new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri);
+            i.setClipData(ClipData.newRawUri(f.getName(), uri));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | ("open".equals(action) ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0));
+            getActivity().startActivity("open".equals(action) ? i : Intent.createChooser(i, f.getName()));
+            call.resolve(new JSObject().put("done", true));
+        } catch (ActivityNotFoundException e) { call.reject("Nie masz aplikacji, która otwiera takie pliki. Użyj „Zapisz” albo zainstaluj Dokumenty Google."); }
+    }
+
+    @ActivityCallback
+    private void fileSaved(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri to = result.getData() == null ? null : result.getData().getData();
+        if (to == null) { call.resolve(new JSObject().put("done", false)); return; }
+        try (InputStream in = new FileInputStream(outFile(call)); OutputStream out = getContext().getContentResolver().openOutputStream(to, "w")) {
+            byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0;) out.write(b, 0, n);
+            call.resolve(new JSObject().put("done", true));
+        } catch (IOException | RuntimeException e) { call.reject("Nie udało się zapisać pliku."); }
     }
 
     // ---- nowe spotkanie w kalendarzu telefonu

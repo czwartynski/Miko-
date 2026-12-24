@@ -4,6 +4,7 @@ import { settings, saveSettings, store } from './settings.js';
 import { accessToken, signedIn } from './account.js';
 import { allNotes, addNote, replaceNotes } from './notes-store.js';
 import { allReminders, putReminder, removeReminder, retryNative, waitingSince } from './reminders.js';
+import { allClients, replaceClients } from './clients.js';
 import { merge } from './merge.js';
 // Plik leży na Dysku użytkownika. Szukam go po znaczniku, więc można go przenieść albo zmienić mu nazwę.
 const FILE = 'Miko - wspólne dane.json', MARK = { miko: 'wspolne' }, FIND = "appProperties has { key='miko' and value='wspolne' } and trashed = false", LISTS = ['zakupy', 'zadania'];
@@ -11,7 +12,9 @@ const clean = o => JSON.parse(JSON.stringify(o)); // bez undefined
 
 export function snapshot(now = Date.now()) {
   const out = {};
-  for (const { id, text, kind, at, audio } of allNotes()) out[`N:${id}`] = clean({ text, kind, at, audio });
+  for (const { id, text, kind, at, audio, client } of allNotes()) out[`N:${id}`] = clean({ text, kind, at, audio, client });
+  for (const { id, ...c } of allClients()) out[`C:${id}`] = clean(c);
+  for (const { id, ...t } of store.get('templates', []).filter(x => !x.word)) out[`S:${id}`] = clean(t); // szablony Worda zostają w urządzeniu
   for (const l of LISTS) for (const [f, list] of [['o', store.get(`list-${l}`, [])], ['d', store.get(`done-${l}`, [])]]) for (const t of list) { const k = `L:${l}:${t}`; out[k] ??= { o: 0, d: 0 }; out[k][f]++; }
   for (const r of allReminders()) if (r.repeat || r.at > now || waitingSince(r, now)) out[`R:${r.id}`] = clean({ text: r.text, noteId: r.noteId, repeat: r.repeat, last: r.last, handled: r.handled, made: r.made, of: r.of, at: r.repeat ? undefined : r.at });
   for (const t of settings.topics) out[`T:${t}`] = 1;
@@ -36,6 +39,10 @@ export async function applyChanges(changes, losers = []) {
       if (!store.set(k, kept)) throw new Error('Pamięć urządzenia jest pełna.');
     }
   }
+  const cards = of('C:');
+  if (cards.length) { const map = new Map(allClients().map(c => [c.id, c])); for (const { id, value } of cards) if (value) map.set(id, { id, ...value }); else map.delete(id); replaceClients([...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'pl'))); }
+  const forms = of('S:');
+  if (forms.length) { const map = new Map(store.get('templates', []).map(t => [t.id, t])); for (const { id, value } of forms) if (value) map.set(id, { id, ...value }); else map.delete(id); store.set('templates', [...map.values()]); }
   const topics = of('T:');
   if (topics.length) { const gone = topics.filter(t => !t.value).map(t => t.id); saveSettings({ topics: [...new Set([...settings.topics.filter(t => !gone.includes(t)), ...topics.filter(t => t.value).map(t => t.id)])] }); }
   for (const { id, value } of of('R:')) { if (value) await putReminder({ id: Number(id), ...value }); else await removeReminder(Number(id)); }
@@ -52,12 +59,13 @@ async function download() {
   const q = new URLSearchParams({ q: FIND, orderBy: 'createdTime', fields: 'files(id)', pageSize: '10' });
   const id = (await (await drive(`drive/v3/files?${q}`)).json()).files?.[0]?.id; if (!id) return { id: null, items: {} };
   const data = await (await drive(`drive/v3/files/${id}?alt=media`)).json();
-  if (data?.v !== 1 || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
+  if (!(data?.v === 1 || data?.v === 2) || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
   return { id, items: data.items };
 }
+// v: 2 od kartoteki klientów. Starszy Miko odmówi zapisu, zamiast uznać nieznane wpisy za skasowane.
 async function save(id, items) {
   id ??= (await (await drive('drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FILE, appProperties: MARK, description: 'Notatki, listy i przypomnienia Mika. Nie usuwaj ani nie zmieniaj zawartości.' }) })).json()).id;
-  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 1, items }) });
+  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 2, items }) });
 }
 // Pusty plik po przerwanym pierwszym zapisie traktuję jak brak danych.
 async function once() {
@@ -86,7 +94,7 @@ export function createSync({ onChange, onState, always = false }) {
     await busy; busy = null; if (again) { again = false; soon(); }
   }
   const soon = (ms = 3000) => { clearTimeout(timer); timer = setTimeout(run, ms); };
-  store.watch(k => { if (/^(notes|reminders|settings|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(); } });
+  store.watch(k => { if (/^(notes|reminders|settings|clients|templates|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(); } });
   addEventListener('online', () => soon(1000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(500); });
   setInterval(() => { if (always || !document.hidden) run(); }, 3 * 6e4);

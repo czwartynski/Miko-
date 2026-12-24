@@ -1,8 +1,7 @@
 // Tłumacz: tekst wpisany, podyktowany albo z nagrania. Pyta AI dopiero po dotknięciu „Przetłumacz”.
 import { settings, saveSettings } from './settings.js';
 import { LANGS } from './languages.js';
-import { toWavs } from './recorder.js';
-import { transcribe } from './gemini.js';
+import { hearBlob } from './hear.js';
 import { addNote } from './notes-store.js';
 const $ = id => document.getElementById(id);
 const LIMIT = 20000;
@@ -31,16 +30,7 @@ export function createTranslator({ aiReady, translate, hearing, speaker, before,
   }
   async function hear(signal) {
     if (!recordings) throw new Error('Nagrania przetłumaczę w aplikacji na telefon lub komputer.');
-    if (!settings.geminiKey) throw new Error('Do nagrań potrzebuję klucza Gemini. Wpiszesz go w ustawieniach.');
-    info('Zamieniam nagranie na tekst.'); let parts;
-    try { parts = await toWavs(tape.blob); } catch (e) { console.warn(e); throw new Error('Nie umiem odczytać tego nagrania.'); }
-    const out = [];
-    for (const [i, wav] of parts.entries()) {
-      if (parts.length > 1) info(`Zamieniam nagranie na tekst, część ${i + 1} z ${parts.length}.`);
-      out.push(await transcribe({ key: settings.geminiKey, model: settings.geminiModel, wav, signal, anyLanguage: true }));
-    }
-    const text = out.filter(Boolean).join(' ').trim(); if (!text) throw new Error('W tym nagraniu nie słyszę mowy.');
-    return text;
+    return hearBlob(tape.blob, { signal, info });
   }
   $('tr-go').onclick = async () => {
     if (job) { stop(); info('Przerwane.'); return; }

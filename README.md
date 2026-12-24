@@ -55,6 +55,16 @@ W APK jest zwykły wybór konta Google, bez kodu i wklejania. W tym samym projek
 
 Synchronizacja rusza po zmianie, po otwarciu Mika i co 3 minuty, gdy działa. Przypomnienie dodane na komputerze trafi do telefonu dopiero, gdy otworzysz tam Mika. Gdy zmienisz tę samą notatkę w dwóch miejscach, zostaną obie wersje.
 
+## Klienci, dokumenty i poczta
+
+- **Klienci**: „Dodaj klienta Jan Kowalski, telefon…”, „Co ustaliłem z Kowalskim?”. Karta zbiera wpisy przypisane oraz te, w których pada nazwisko.
+- **Rozmowy**: nagranie w notatniku → „Zamień na tekst” (Gemini) → „Podsumuj rozmowę”. Nic nie zapisuje się bez zatwierdzenia.
+- **Rachunek**: „Zeskanuj fakturę”. Potrzebny moduł AI.
+- **Dokumenty**: szablony z polami `{{nazwa}}`, także z własnego pliku Word. Wynik to edytowalny plik .docx.
+- **Poczta i teksty**: na komputerze skopiuj mail i naciśnij Ctrl+Alt+K (Mac: Control+Option+K), na Androidzie zaznacz tekst i wybierz „Pomóż z tekstem”.
+- **Zadzwoń do…**: APK dzwoni z kontaktów po trzech sekundach na rozmyślenie się. Moduł AI nie może dzwonić sam.
+- **Kopia zapasowa** i **nowa wersja**: w ustawieniach. Wersje są porównywane z najnowszym wydaniem (Releases) w tym repozytorium.
+
 ## Bezpieczeństwo
 
 - Podejrzany SMS, mail lub link: ocena w urządzeniu, bez AI (`src/scam.js`). W APK i na komputerze także lista ostrzeżeń CERT Polska, pobierana dopiero przy sprawdzaniu linku. Sprawdzany adres nie jest nigdzie wysyłany.
@@ -83,6 +93,7 @@ export default {
 };
 ```
 
+- `src/clients.js`, `src/names.js` kartoteka i polska odmiana nazwisk, `src/docs.js`, `src/docx.js` dokumenty Word, `src/mail.js` poczta, `src/summary.js` podsumowania i rachunki, `src/backup.js`, `src/update.js`
 - `src/themes.js` motywy, `src/reminders-view.js` okno przypomnień, `src/translate.js` tłumacz tekstów i nagrań
 - `src/account.js`, `src/sync.js`, `src/merge.js` konto Google i łączenie danych z kilku urządzeń
 - `src/android.js` wygląd i animacja postaci

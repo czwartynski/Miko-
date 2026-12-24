@@ -3,10 +3,15 @@
 Miko to osobisty asystent działający na urządzeniu użytkownika. Autor nie prowadzi serwera i nie otrzymuje danych użytkowników. W aplikacji nie ma reklam ani śledzenia.
 
 ## Co zostaje w urządzeniu
-Notatki, listy, przypomnienia, rozmowy, nagrania, ustawienia i klucze do usług.
+Notatki, listy, przypomnienia, kartoteka klientów, szablony dokumentów, rozmowy, nagrania, ustawienia i klucze do usług.
+
+Kopię zapasową użytkownik tworzy sam i sam wybiera, gdzie zapisać plik. Nie ma w nim kluczy ani haseł, ale nie jest zaszyfrowany.
+
+## Kontakty i telefon
+Na Androidzie, po zgodzie użytkownika, Miko odczytuje kontakty dopiero na polecenie „zadzwoń do…”, żeby znaleźć numer. Nie zapisuje ich i nigdzie nie wysyła, także do modułu AI. Połączenie rusza tylko na polecenie użytkownika. Do kartoteki trafia tylko kontakt wskazany w systemowym oknie wyboru.
 
 ## Konto Google (opcjonalne)
-- Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia i śledzone tematy. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
+- Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia, śledzone tematy, kartoteka klientów i własne szablony tekstowe. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
 - Miko używa zakresu `drive.file`, więc widzi tylko pliki, które sam utworzył. Adres e-mail pokazuje w ustawieniach, żeby było wiadomo, które konto jest połączone.
 - W wersji przeglądarkowej można osobno połączyć Kalendarz Google, tylko do odczytu.
 - Dane z konta Google nie są sprzedawane ani używane do reklam lub trenowania modeli przez autora.
@@ -17,9 +22,10 @@ Na Androidzie, po zgodzie użytkownika, Miko odczytuje kalendarz telefonu i doda
 
 ## Usługi, z których korzysta użytkownik
 Gdy użytkownik zada pytanie lub włączy daną funkcję, potrzebne do tego dane trafiają bezpośrednio do wybranej usługi:
-- moduł AI: Claude (Anthropic) lub Gemini (Google), z własnym kluczem użytkownika; treść pytania, ostatnia część rozmowy, a na żądanie zdjęcie, nagranie, tekst do tłumaczenia lub wynik użytej umiejętności, np. wydarzenia z kalendarza albo pozycje list
+- moduł AI: Claude (Anthropic) lub Gemini (Google), z własnym kluczem użytkownika; treść pytania, ostatnia część rozmowy, a na żądanie zdjęcie, nagranie, tekst do tłumaczenia lub wynik użytej umiejętności, np. wydarzenia z kalendarza, pozycje list albo notatki o kliencie; po naciśnięciu odpowiedniego przycisku także treść maila, zdjęcie rachunku lub notatki do podsumowania
 - rozpoznawanie mowy: usługa systemu lub przeglądarki, a na komputerze Gemini
 - pogoda, kursy walut, encyklopedia i wiadomości: nazwa miejscowości lub szukane hasło
+- GitHub: raz dziennie pytanie o numer najnowszej wersji, bez danych użytkownika; można to wyłączyć w ustawieniach
 - VirusTotal: odcisk pliku, a cały plik dopiero po potwierdzeniu
 
 Te usługi mają własne zasady prywatności.

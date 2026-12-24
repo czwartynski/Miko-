@@ -36,6 +36,7 @@
   <div id="chips"></div>
   <form id="ask">
     <input id="text" type="text" autocomplete="off" enterkeyhint="send" placeholder="Napisz do mnie" aria-label="Wiadomość">
+    <input id="bill-pick" type="file" accept="image/*" hidden>
     <input id="photo" type="file" accept="image/*" capture="environment" hidden>
     <button type="button" id="btn-cam" aria-pressed="false" aria-label="Aparat"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
     <button type="submit" id="btn-send" aria-label="Wyślij"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
@@ -47,6 +48,10 @@
   <button type="button" id="btn-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500h7.500L19 8v11.500a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM9.500 12.500h6m-6 4h4"/></svg>Notatnik</button>
   <button type="button" id="btn-lists"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 1.500 1.500L8.500 5.500M4 16.500 5.500 18l3-3M12.500 7H20m-7.500 9.500H20"/></svg>Listy</button>
   <button type="button" id="btn-rem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg>Przypomnienia</button>
+  <button type="button" id="btn-clients"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 19.500c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500M15.500 5a3.200 3.200 0 0 1 0 6M18 14.500c2.200.700 3.500 2.500 3.500 5"/></svg>Klienci</button>
+  <button type="button" id="btn-docs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h8l4.500 4.500v11.500a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM14 3.500V8h4.500M8.500 12h6.500m-6.500 4h6.500"/></svg>Dokumenty</button>
+  <button type="button" id="btn-mail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3.500 7.500 12 13l8.500-5.500"/></svg>Poczta i teksty</button>
+  <button type="button" id="btn-bill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h12v17l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500-2 1.500zM9 8h6m-6 4h6"/></svg>Rachunek</button>
   <button type="button" id="btn-event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 5.500h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1zM4.500 9.500h15M8.500 3.500v3.500m7-3.500v3.500M12 12v5m-2.500-2.500h5"/></svg>Spotkanie</button>
   <button type="button" id="btn-topics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h12.500v13H5.500A1.500 1.500 0 0 1 4 17zM16.500 9H20v8a1.500 1.500 0 0 1-3 0M7 9h6.500M7 12.500h6.500M7 16h3.500"/></svg>Tematy</button>
   <button type="button" id="btn-tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6h10M8.500 3.500V6c0 4-2 7-5 8.500M5.500 9.500c1 2.500 3 4.500 6 5M11.500 20.500l4.500-10 4.500 10M13 17.500h6"/></svg>Tłumacz</button>
@@ -73,6 +78,41 @@
   <div id="reminders"></div>
   <div id="rem-today"></div>
   <label class="check" id="rem-meet-row" hidden><input id="rem-meet" type="checkbox">Przypominaj o spotkaniach pół godziny wcześniej</label>
+</dialog>
+
+<dialog id="dlg-review">
+  <form method="dialog"><h2 id="rev-title"></h2><button class="close" aria-label="Zamknij bez zapisu"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <form id="rev-form"><p id="rev-info" role="status"></p><div id="rev-body"></div><button type="submit" class="plain primary" id="rev-save">Zapisz</button></form>
+</dialog>
+
+<dialog id="dlg-mail"><form method="dialog"><h2>Poczta i teksty</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <label>Mail albo inny tekst<textarea id="mail-text" rows="7" placeholder="Wklej treść"></textarea></label><p id="mail-tip"></p>
+  <label>Wskazówka (niekonieczna)<input id="mail-wish" type="text" autocomplete="off" placeholder="np. odmów uprzejmie, zaproponuj wtorek"></label>
+  <div class="row" id="mail-jobs"></div>
+  <p id="mail-info" role="status"></p><button type="button" class="plain" id="mail-stop" hidden>Przerwij</button>
+  <div id="mail-result" hidden><label>Wynik<textarea id="mail-out" rows="8"></textarea></label><div class="row"><button type="button" id="mail-copy" class="primary">Kopiuj</button><button type="button" id="mail-use">Pracuj dalej na wyniku</button><button type="button" id="mail-save">Zapisz w notatniku</button></div></div>
+  <button type="button" class="plain" id="mail-scam">Sprawdź, czy to oszustwo</button>
+</dialog>
+
+<dialog id="dlg-docs"><form method="dialog"><h2>Dokumenty</h2><button type="button" class="close" id="doc-back" aria-label="Wróć" hidden><svg viewBox="0 0 24 24"><path d="M14.5 6 8.500 12l6 6"/></svg></button><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <div id="doc-list"><div id="doc-templates"></div><div class="row"><button type="button" id="doc-new">Nowy szablon</button><button type="button" id="doc-word">Dodaj szablon Word</button></div><input id="doc-pick" type="file" accept=".docx" hidden>
+    <p>W szablonie wpisz pola w podwójnych klamrach, np. {{klient}} albo {{cena}}. Działa to też w pliku Word.</p></div>
+  <div id="doc-fill" hidden><h3 id="doc-name"></h3><label id="doc-client-row">Klient<select id="doc-client"></select></label>
+    <details><summary>Wypełnij z rozmowy lub notatki</summary><label>Tekst<textarea id="doc-source" rows="4" placeholder="Wklej rozmowę albo ustalenia"></textarea></label><button type="button" class="plain" id="doc-ai">Wypełnij pola</button></details>
+    <div id="doc-fields"></div></div>
+  <div id="doc-edit" hidden><label>Nazwa<input id="doc-title" type="text" autocomplete="off"></label><label>Treść<textarea id="doc-body" rows="14"></textarea></label><p># tytuł, ## nagłówek, - punkt listy, | kolumna | kolumna |, {{pole}}</p>
+    <div class="row"><button type="button" class="primary" id="doc-store">Zapisz szablon</button><button type="button" id="doc-del">Usuń szablon</button></div></div>
+  <p id="doc-info" role="status"></p>
+  <div class="row" id="doc-actions"><button type="button" class="primary" id="doc-make">Zapisz plik Word</button><button type="button" id="doc-open">Otwórz</button><button type="button" id="doc-share">Udostępnij</button><button type="button" id="doc-note">Zapisz w notatniku</button><button type="button" id="doc-modify">Edytuj szablon</button></div>
+</dialog>
+
+<dialog id="dlg-clients"><form method="dialog"><h2>Klienci</h2><button type="button" class="close" id="cl-back" aria-label="Wróć" hidden><svg viewBox="0 0 24 24"><path d="M14.5 6 8.500 12l6 6"/></svg></button><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <div id="cl-list-view"><div class="row"><button type="button" class="primary" id="cl-new">Dodaj klienta</button><button type="button" id="cl-phone">Z kontaktów</button></div><div id="clients"></div></div>
+  <div id="cl-card" hidden>
+    <form id="cl-form"><label>Imię i nazwisko albo firma<input id="cl-name" type="text" autocomplete="off"></label><label>Telefon<input id="cl-tel" type="tel" autocomplete="off"></label><label>E-mail<input id="cl-email" type="email" autocomplete="off"></label><label>Adres i uwagi<textarea id="cl-info-text" rows="2"></textarea></label><button type="submit" class="plain" id="cl-save">Zapisz dane</button></form>
+    <div class="row" id="cl-actions"><button type="button" id="cl-call">Zadzwoń</button><button type="button" id="cl-mail">Napisz mail</button><button type="button" id="cl-note">Nowa notatka</button><button type="button" id="cl-doc">Oferta</button><button type="button" id="cl-ask">Podsumuj ustalenia</button></div>
+    <p id="cl-sum" hidden></p><div id="cl-history"></div><button type="button" class="plain" id="cl-del">Usuń klienta</button></div>
+  <p id="cl-info" role="status"></p>
 </dialog>
 
 <dialog id="dlg-event">
@@ -130,7 +170,8 @@
     <audio id="note-audio" controls hidden aria-label="Nagranie"></audio>
     <textarea id="note-text" rows="14" aria-label="Treść notatki"></textarea>
     <p id="note-saved" role="status"></p>
-    <div class="row"><button type="button" id="note-copy" class="primary">Kopiuj</button><button type="button" id="note-share">Udostępnij</button><button type="button" id="note-tr">Przetłumacz</button><button type="button" id="note-offer2">Zrób ofertę</button><button type="button" id="note-del">Usuń</button></div>
+    <div class="row"><button type="button" id="note-copy" class="primary">Kopiuj</button><button type="button" id="note-hear">Zamień na tekst</button><button type="button" id="note-sum">Podsumuj rozmowę</button><button type="button" id="note-word">Plik Word</button><button type="button" id="note-share">Udostępnij</button><button type="button" id="note-tr">Przetłumacz</button><button type="button" id="note-offer2">Zrób ofertę</button><button type="button" id="note-del">Usuń</button></div>
+    <label id="note-client-row">Klient<select id="note-client"></select></label>
     <label>Przypomnij mi o tym<input id="note-when" type="datetime-local"></label>
     <div class="row"><button type="button" id="note-remind">Ustaw przypomnienie</button></div>
   </div>
@@ -195,7 +236,10 @@
     <p>W Google Cloud wpisz ten adres przekierowania: <code id="redirect"></code></p>
     <button type="button" class="plain" id="btn-google">Połącz Kalendarz Google</button>
   </fieldset>
-  <fieldset><legend>Pomoc</legend><p id="version"></p><button type="button" class="plain" id="btn-widget" hidden>Pokaż widżet</button><button type="button" class="plain" id="btn-log">Dziennik błędów</button></fieldset>
+  <fieldset id="backup"><legend>Kopia zapasowa</legend><p>Notatki, klienci, szablony, listy, przypomnienia i podstawowe ustawienia w jednym pliku. Klucze i hasła do niego nie trafiają. Plik nie jest zaszyfrowany.</p>
+    <label class="check"><input id="bk-audio" type="checkbox">Dołącz nagrania</label>
+    <div class="row"><button type="button" id="bk-make">Zrób kopię</button><button type="button" id="bk-load">Przywróć z pliku</button></div><input id="bk-pick" type="file" accept=".json,application/json" hidden><p id="bk-info" role="status"></p></fieldset>
+  <fieldset><legend>Pomoc</legend><p id="version"></p><div id="upd" hidden><label class="check"><input id="updates" type="checkbox">Sprawdzaj raz dziennie, czy jest nowa wersja</label><button type="button" class="plain" id="btn-update">Sprawdź teraz</button><p id="upd-info" role="status"></p></div><button type="button" class="plain" id="btn-widget" hidden>Pokaż widżet</button><button type="button" class="plain" id="btn-log">Dziennik błędów</button></fieldset>
 </dialog>
 
 <dialog id="dlg-log"><form method="dialog"><h2>Dziennik błędów</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>

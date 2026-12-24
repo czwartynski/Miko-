@@ -308,3 +308,36 @@ test('odkładanie i pilnowanie przypomnień', async () => {
   await applyChanges([{ key: 'R:9', value: { text: 'z telefonu', at: T - 6e4, made: T - H } }]); assert.equal(R.waiting()[0].id, 9); assert.ok(R.allReminders()[0].rang); store.set('reminders', old);
   assert.equal(planMeetings([{ title: 'a', start: T + 10 * 6e4 }, { title: 'b', start: T + H }, { title: 'c', start: T + H, allDay: true }], T).length, 1);
 });
+test('nazwiska, klienci i telefon', async () => {
+  const { bestNames, mentions } = await import('../src/names.js'), { default: clients } = await import('../src/skills/clients.js'), { default: phone, pickPeople } = await import('../src/skills/phone.js'), C = await import('../src/clients.js'), N = await import('../src/notes-store.js'), { store } = await import('../src/settings.js');
+  const L = ['Ania Kowalska', 'Anna Nowak', 'Marek Zieliński', 'Maria Lis', 'Mama', 'Żona', 'Piotr Wójcik', 'Jan Kowalski', 'Serwis pieca'].map(name => ({ name })), b = q => bestNames(q, L).map(x => x.name);
+  assert.deepEqual(b('Ani'), ['Ania Kowalska']); assert.deepEqual(b('Marka'), ['Marek Zieliński']); assert.deepEqual(b('mamy'), ['Mama']); assert.deepEqual(b('żony'), ['Żona']); assert.deepEqual(b('Piotra Wójcika'), ['Piotr Wójcik']); assert.deepEqual(b('Jana Kowalskiego'), ['Jan Kowalski']); assert.deepEqual(b('serwisu pieca'), ['Serwis pieca']); assert.deepEqual(b('hydraulika'), []);
+  assert.ok(mentions('Rozmowa z panem Kowalskim o dachu', 'Jan Kowalski') && mentions('Oferta dla Nowaka', 'Adam Nowak') && !mentions('Nowy dach', 'Adam Nowak') && !mentions('Lista rzeczy', 'Maria Lis'));
+  assert.equal(phone.match('Zadzwoń do Ani')?.who, 'Ani'); assert.equal(phone.match('Przypomnij mi zadzwonić do Ani'), null); assert.equal(first('Zadzwoń do Ani')[0], 'telefon'); assert.equal((await phone.run({ who: '500 600 700' })).call.number, '500600700');
+  assert.equal(pickPeople('Ani', [{ name: 'Ania', number: '500 600 700' }, { name: 'Ania', number: '+48500600700' }, { name: 'Ania', number: '22 111 22 33' }]).length, 2);
+  const old = [store.get('clients', []), store.get('notes', [])]; store.set('notes', []);
+  await clients.run(clients.match('Dodaj klienta Jan Kowalski, telefon 500 600 700, jan@example.com'), {}); assert.deepEqual((({ name, phone, email }) => ({ name, phone, email }))(C.allClients()[0]), { name: 'Jan Kowalski', phone: '500 600 700', email: 'jan@example.com' });
+  N.addNote('Kowalski chce dach do maja'); N.addNote('coś innego', 'notatka', C.allClients()[0].id); N.addNote('Zakupy'); assert.equal(C.historyOf(C.allClients()[0]).notes.length, 2);
+  assert.match((await clients.run(clients.match('Co ustaliłem z Kowalskim?'), {})).say, /Jan Kowalski: wpisów: 2/); assert.equal(clients.match('Co wiesz o Wenus?'), null); C.removeClient(C.allClients()[0].id); assert.ok(!N.allNotes().some(n => n.client)); store.set('clients', old[0]); store.set('notes', old[1]);
+});
+test('dokumenty Word i szablony', async () => {
+  const D = await import('../src/docx.js'), { autoFill, fileName, BUILTIN } = await import('../src/docs.js'), { strFromU8, unzipSync, zipSync, strToU8 } = await import('fflate'), fs = await import('node:fs');
+  const x = strFromU8(unzipSync(D.textToDocx('# A & B\n- punkt\n| Poz | Cena |\n|---|---|\n| **x** | 5 <zł> |\nźdźbło'))['word/document.xml']); assert.ok(x.includes('A &amp; B') && x.includes('5 &lt;zł&gt;') && x.includes('<w:tbl>') && x.includes('źdźbło') && !x.includes('---'));
+  assert.deepEqual(D.fieldsOf('{{a}} {{ b c }} {{a}}'), ['a', 'b c']); assert.equal(D.fillText('{{a}} {{b}}', { a: 'X', b: '' }), 'X {{b}}');
+  const p = '<w:p><w:r><w:t>Dla {{kli</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>ent}} z </w:t></w:r><w:r><w:t>{{miasto}}</w:t></w:r></w:p>', w = zipSync({ 'word/document.xml': strToU8(p), 'word/header1.xml': strToU8('<w:p><w:t>{{data}}</w:t></w:p>') });
+  assert.deepEqual(D.docxFields(w).sort(), ['data', 'klient', 'miasto']); const o = strFromU8(unzipSync(D.fillDocx(w, { klient: 'A&B\nII', miasto: '{{klient}}' }))['word/document.xml']); assert.equal(o.replace(/<w:br\/>/g, '/').replace(/<[^>]+>/g, ''), 'Dla A&amp;B/II z {{klient}}');
+  assert.throws(() => D.docxFields(new Uint8Array(9)), /nie jest dokument/); assert.equal(fileName('Oferta: Jan/Kowalski "x"'), 'Oferta Jan Kowalski x.docx'); assert.deepEqual(autoFill(['klient', 'telefon klienta', 'moje dane'], { name: 'J', phone: '5' }, 'Ja'), { klient: 'J', 'telefon klienta': '5', 'moje dane': 'Ja' });
+  assert.equal(strFromU8(unzipSync(D.textToDocx('| a | b |\n|---|---|\n|  |  |'))['word/document.xml']).match(/<w:tr>/g).length, 2); // pusty wiersz na podpisy
+  if (process.env.DOCX_OUT) for (const t of BUILTIN) fs.writeFileSync(`${process.env.DOCX_OUT}/${t.id}.docx`, D.textToDocx(D.fillText(t.body, Object.fromEntries(D.fieldsOf(t.body).map(f => [f, `Próba: ${f}`])))));
+});
+test('rachunki, podsumowania, kopia i wersje', async () => {
+  const S = await import('../src/summary.js'), B = await import('../src/backup.js'), { newer } = await import('../src/update.js'), { store, settings } = await import('../src/settings.js'), { readJson } = await import('../src/brain.js'), { mailQuery } = await import('../src/mail.js'), N = await import('../src/notes-store.js');
+  for (const [k, v] of [['1 234,56 zł', '1234,56'], ['1.234,56', '1234,56'], [99.9, '99,90'], ['1,234.56', ''], [null, '']]) assert.equal(S.cleanBill({ kwota: k }).amount.replace('NaN', ''), v, String(k));
+  assert.equal(S.cleanBill({ termin: '2026-13-40' }).due, ''); assert.deepEqual(S.cleanSummary({ ustalenia: ['a', null], zadania: 'x', terminy: [{ nazwa: 'z', data: '2027-01-05', godzina: '25:00' }, { nazwa: 'y', data: 'jutro' }] }), { title: 'Rozmowa', facts: ['a'], tasks: [], open: [], dates: [{ text: 'z', date: '2027-01-05', time: null }] });
+  assert.ok(newer('v1.10.0', '1.9.9') && !newer('1.6.0', '1.6.0') && !newer('1.5.9', '1.6.0')); assert.deepEqual(readJson('```json\n{"a":1}\n```'), { a: 1 }); assert.throws(() => readJson('nie wiem'));
+  const old = ['notes', 'reminders', 'clients'].map(k => [k, store.get(k, [])]); Object.assign(settings, { apiKey: 'TAJNE1', geminiKey: 'TAJNE2', vtKey: 'TAJNE3', googleSyncSecret: 'TAJNE4' });
+  store.set('notes', []); N.addNote('ważne'); store.set('reminders', [{ id: 5, at: Date.now() + 9e6, text: 'r', made: 1 }]); store.set('list-zakupy', ['mleko']); const f = JSON.stringify(await B.makeBackup(false)); assert.ok(!/TAJNE/.test(f));
+  store.set('notes', []); store.set('reminders', []); store.set('list-zakupy', ['chleb']); assert.equal((await B.restoreBackup(f)).notes, 1); assert.deepEqual(store.get('list-zakupy'), ['chleb', 'mleko']); assert.equal(store.get('reminders').length, 1); assert.equal((await B.restoreBackup(f)).notes, 0); await assert.rejects(B.restoreBackup('{}'), /nie jest kopia/);
+  Object.assign(settings, { apiKey: '', geminiKey: '', vtKey: '', googleSyncSecret: '' }); store.set('list-zakupy', []); for (const [k, v] of old) store.set(k, v); assert.match(mailQuery('reply', 'x', 'odmów', 'Jan').system, /odmów[\s\S]*Jan/);
+  for (const [q, d] of [['Zeskanuj fakturę', 'bill'], ['Moje dokumenty', 'docs'], ['Zrób protokół odbioru', 'docs'], ['Zrób kopię zapasową', 'backup'], ['Poczta', 'mail']]) assert.deepEqual([first(q)[0], first(q)[1].do], ['biuro', d], q);
+});

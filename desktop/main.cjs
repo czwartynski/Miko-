@@ -1,5 +1,5 @@
 // Miko na Windows i Maca: ta sama aplikacja co PWA, a po zamknięciu okna zostaje w zasobniku (Windows) lub na pasku menu (Mac).
-const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, protocol, net, ipcMain, screen, shell, session, systemPreferences } = require('electron');
+const { app, BrowserWindow, Tray, Menu, clipboard, globalShortcut, Notification, nativeImage, protocol, net, ipcMain, screen, shell, session, systemPreferences } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const MAC = process.platform === 'darwin', ROOT = path.join(__dirname, 'app'), ORIGIN = 'app://miko';
 const FEEDS = ['www.polsatnews.pl', 'tvn24.pl', 'www.rmf24.pl', 'news.google.com', 'cert.pl', 'hole.cert.pl']; // tylko te adresy strona może czytać z pominięciem CORS
@@ -18,6 +18,8 @@ function show(command) {
   if (win.isMinimized()) win.restore();
   win.show(); win.focus(); if (command) tell('command', command);
 }
+// Mail z dowolnego programu: użytkownik kopiuje treść, a skrót otwiera ją w oknie „Poczta i teksty”.
+const fromClipboard = () => { const t = clipboard.readText().slice(0, 100000); show(); tell('text', t); };
 const toggle = () => win?.isVisible() && win.isFocused() ? win.hide() : show();
 
 function create(hidden = false) {
@@ -35,7 +37,7 @@ function create(hidden = false) {
     if (quitting || crashes++ > 2) return;
     win.webContents.once('did-finish-load', () => tell('problem', `Okno zamknęło się awaryjnie: ${d.reason}`)); win.reload();
   });
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?:\/\/|mailto:|tel:)/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`${ORIGIN}/`)) e.preventDefault(); });
 }
 // ---- widżet na pulpicie: małe okno z planem dnia; dane przysyła główne okno
@@ -67,6 +69,7 @@ function menu() {
     { label: 'Moje listy', click: () => show('lists') },
     { label: 'Przypomnienia', click: () => show('rem') },
     { label: 'Sprawdź podejrzaną wiadomość', click: () => show('safe') },
+    { label: 'Pomóż ze skopiowanym tekstem', accelerator: 'Control+Alt+K', registerAccelerator: false, click: fromClipboard },
     { label: 'Moje tematy', click: () => show('topics') },
     { type: 'separator' },
     { label: 'Widżet na pulpicie', type: 'checkbox', checked: wstate.on, click: i => showWidget(i.checked) },
@@ -77,6 +80,7 @@ function menu() {
   ]));
 }
 app.on('before-quit', () => { quitting = true; });
+app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => {});
 app.on('activate', () => show());
 
@@ -124,4 +128,5 @@ app.whenReady().then(() => {
   const hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
   create(hidden); if (hidden && MAC) app.dock.hide();
   if (wstate.on) showWidget();
+  if (!globalShortcut.register('Control+Alt+K', fromClipboard)) console.warn('Skrót Control+Alt+K zajmuje inny program.');
 });

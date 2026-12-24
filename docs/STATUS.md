@@ -17,9 +17,18 @@
 - Kalendarz w APK: zajętość, wolne terminy, tydzień i miesiąc, kalendarze udostępnione, spotkania cykliczne, przypomnienia jako wpisy
 - Dodawanie spotkań: APK wprost do kalendarza telefonu, gdzie indziej gotowy link do Kalendarza Google
 - Windows i Mac: okno, zasobnik, autostart
+- Kartoteka klientów: notatki, oferty, nagrania, przypomnienia i spotkania pod jednym nazwiskiem
+- Zapis nagranej rozmowy jako tekst, podsumowanie z ustaleniami, zadaniami i terminami do zatwierdzenia
+- Rachunek ze zdjęcia z przypomnieniem o płatności
+- „Zadzwoń do…” z kontaktów telefonu (APK) albo z kartoteki
+- Dokumenty Word z szablonów wbudowanych, własnych i z pliku .docx
+- Poczta i teksty: tłumaczenie, streszczenie, poprawa, ocena, odpowiedź; schowek + Ctrl+Alt+K na komputerze, udostępnianie i zaznaczenie na Androidzie
+- Kopia zapasowa w jednym pliku, sprawdzanie nowej wersji
 
 ## Do zrobienia
 - Nagrania w synchronizacji (na razie tylko tekst notatek)
+- Wydania na GitHubie (Releases): bez nich sprawdzanie nowej wersji niczego nie znajdzie
+- Wtyczka do konkretnego programu pocztowego
 - Oferta jako PDF z danymi i logo
 - Kalendarz Google w wersji na komputer
 - Stały klucz podpisu APK: wersje z GitHuba mają za każdym razem inny podpis i nie zainstalują się jedna na drugiej
@@ -29,6 +38,8 @@
 - Instalator Windows i aplikacja na Macu
 - Prawdziwe klucze Claude, Gemini i VirusTotal
 - Logowanie i synchronizacja z prawdziwym kontem Google (sprawdzone na udawanym serwerze i w losowych próbach łączenia)
+- Kontakty, dzwonienie, zapis i udostępnianie plików oraz „Pomóż z tekstem” na prawdziwym telefonie
+- Odczyt rachunków i podsumowania rozmów z prawdziwym modelem AI
 - Widżet Androida na prawdziwym telefonie
 - Zapis spotkania w prawdziwym kalendarzu telefonu
 - Systemowe logowanie Google w APK (skompilowane, sprawdzone tylko z udawanym mostem Androida)

@@ -16,15 +16,15 @@ export function createCamera(video) {
   };
 }
 // Zmniejsza obraz do 1024 px: wystarcza do opisu i tekstu, a wysyła się szybko.
-function toJpeg(source, w, h) {
-  const k = Math.min(1, 1024 / Math.max(w, h)), c = document.createElement('canvas');
+function toJpeg(source, w, h, max = 1024) {
+  const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
   c.width = Math.round(w * k); c.height = Math.round(h * k);
   c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
 }
-export async function fileToJpeg(file) {
+export async function fileToJpeg(file, max) {
   const url = URL.createObjectURL(file), img = new Image();
-  try { img.src = url; await img.decode(); return await toJpeg(img, img.naturalWidth, img.naturalHeight); } finally { URL.revokeObjectURL(url); }
+  try { img.src = url; await img.decode(); return await toJpeg(img, img.naturalWidth, img.naturalHeight, max); } finally { URL.revokeObjectURL(url); }
 }
 export const toBase64 = async blob => {
   const b = new Uint8Array(await blob.arrayBuffer()); let s = '';

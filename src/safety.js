@@ -56,5 +56,5 @@ export function createSafety({ aiReady, askAi, warn }) {
     try { const [n] = await load(), seen = store.get('alert-seen'); store.set('alert-seen', n.url); if (seen && seen !== n.url) warn(n); } catch (e) { console.warn(e); }
   }
   setTimeout(daily, 6000); setInterval(daily, 6e5);
-  return { open() { $('file-box').hidden = !canScan; $('file-web').hidden = canScan; $('safe-ai').hidden = !aiReady(); if (!$('dlg-safe').open) $('dlg-safe').showModal(); $('dlg-safe').scrollTop = 0; news(); } };
+  return { open(text) { if (typeof text === 'string') $('safe-text').value = text; $('file-box').hidden = !canScan; $('file-web').hidden = canScan; $('safe-ai').hidden = !aiReady(); if (!$('dlg-safe').open) $('dlg-safe').showModal(); $('dlg-safe').scrollTop = 0; news(); } };
 }

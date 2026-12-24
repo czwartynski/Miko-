@@ -1,0 +1,29 @@
+// Kopia zapasowa w jednym pliku. Bez kluczy, haseł i rozmów. Odtwarzanie dokłada dane, niczego nie kasuje.
+import { store, settings, saveSettings } from './settings.js';
+import { allNotes, replaceNotes } from './notes-store.js';
+import { allClients, replaceClients } from './clients.js';
+import { allReminders, putReminder } from './reminders.js';
+import { getAudio, putAudio } from './recorder.js';
+import { toBase64 } from './camera.js';
+const SAFE = ['agentName', 'userName', 'city', 'rate', 'handsFree', 'offerFrom', 'topics', 'theme', 'trTo'], LISTS = ['list-zakupy', 'list-zadania', 'done-zakupy', 'done-zadania'];
+export async function makeBackup(withAudio) {
+  const audio = {}, files = {}, templates = store.get('templates', []);
+  if (withAudio) for (const n of allNotes().filter(x => x.audio)) { const b = await getAudio(n.id).catch(() => null); if (b) audio[n.id] = { type: b.type, data: await toBase64(b) }; }
+  for (const t of templates.filter(x => x.word)) { const b = await getAudio(`szablon-${t.id}`).catch(() => null); if (b) files[t.id] = await toBase64(b); }
+  return { miko: 1, at: Date.now(), notes: allNotes(), clients: allClients(), templates, files, reminders: allReminders().map(({ nids, rang, nags, ...r }) => r), lists: Object.fromEntries(LISTS.map(k => [k, store.get(k, [])])), settings: Object.fromEntries(SAFE.map(k => [k, settings[k]])), audio };
+}
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const join = (mine, theirs) => [...mine, ...theirs.filter(x => x?.id !== undefined && !mine.some(m => m.id === x.id))];
+export async function restoreBackup(text) {
+  let d; try { d = JSON.parse(text); } catch { d = null; }
+  if (d?.miko !== 1 || !['notes', 'clients', 'templates', 'reminders'].every(k => Array.isArray(d[k]))) throw new Error('To nie jest kopia zapasowa Mika.');
+  const before = allNotes(), notes = join(before, d.notes.filter(n => typeof n?.text === 'string')); replaceNotes(notes.sort((a, b) => a.at - b.at));
+  replaceClients(join(allClients(), d.clients.filter(c => typeof c?.name === 'string')));
+  if (!store.set('templates', join(store.get('templates', []), d.templates.filter(t => typeof t?.name === 'string')))) throw new Error('Pamięć urządzenia jest pełna.');
+  for (const k of LISTS) { const mine = store.get(k, []); store.set(k, [...mine, ...(d.lists?.[k] ?? []).filter(t => typeof t === 'string' && !mine.includes(t))]); }
+  const had = new Set(allReminders().map(r => r.id)); for (const r of d.reminders) if (typeof r?.text === 'string' && !had.has(r.id)) await putReminder(r);
+  for (const [id, a] of Object.entries(d.audio ?? {})) if (notes.some(n => n.id === id) && !await getAudio(id).catch(() => null)) await putAudio(id, new Blob([bytes(a.data)], { type: a.type }));
+  for (const [id, f] of Object.entries(d.files ?? {})) if (!await getAudio(`szablon-${id}`).catch(() => null)) await putAudio(`szablon-${id}`, new Blob([bytes(f)]));
+  const patch = {}; for (const k of SAFE) if (d.settings?.[k] !== undefined && (settings[k] === '' || (k === 'topics' && !settings.topics.length))) patch[k] = d.settings[k];
+  saveSettings(patch); return { notes: notes.length - before.length, clients: d.clients.length };
+}

@@ -28,3 +28,4 @@ export async function setMeetings(on) {
   }
   store.set('meetings-on', on); await refreshMeetings();
 }
+export async function upcomingEvents(days) { return await canRead() ? (await loadEvents(new Date(), addDays(new Date(), days))).events : null; }

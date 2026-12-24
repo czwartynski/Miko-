@@ -10,7 +10,7 @@ export function snapshot(now = Date.now()) {
   }
   return { items: items.sort((a, b) => a.at - b.at).slice(0, 80).map(i => ({ at: i.at, text: i.text.slice(0, 80) })), tasks: [...waiting(now).map(r => `Potwierdź: ${nameOf(r)}`), ...store.get('list-zadania', [])].slice(0, 8).map(t => String(t).slice(0, 80)) };
 }
-export function createWidget({ onCommand }) {
+export function createWidget({ onCommand, onText }) {
   if (!isNative && !desktop?.widget) return { available: false };
   let timer = null;
   const send = () => {
@@ -21,7 +21,7 @@ export function createWidget({ onCommand }) {
   store.watch(k => { if (k === 'reminders' || k === 'list-zadania' || k === 'settings') soon(); });
   document.addEventListener('visibilitychange', soon); setInterval(send, 30 * 6e4); soon();
   if (isNative) {
-    const take = () => Assistant.takeCommand().then(r => { if (r?.command) onCommand(r.command); }).catch(console.warn);
+    const take = () => Assistant.takeCommand().then(r => { if (r?.text) onText(r.text); else if (r?.command) onCommand(r.command); }).catch(console.warn);
     Assistant.addListener('command', take); take();
   }
   return { available: true, async pin() { if (desktop) { desktop.showWidget(); return true; } return (await Assistant.widgetPin()).asked; } };

@@ -3,14 +3,19 @@ import { addReminder } from './reminders.js';
 import { when } from './skills/reminder.js';
 import { localDate } from './skills/util.js';
 import { settings, saveSettings, store } from './settings.js';
+import { RAW, hearBlob } from './hear.js';
+import { allClients } from './clients.js';
+import { noteToWord } from './docs.js';
+import { summarize } from './summary.js';
+import { isNative } from './native.js';
 import { canRecord, getAudio, putAudio, startRecording } from './recorder.js';
-import { allNotes, addNote, markAudio, updateNote, removeNote, titleOf } from './notes-store.js';
+import { allNotes, addNote, markAudio, setNoteClient, updateNote, removeNote, titleOf } from './notes-store.js';
 const $ = id => document.getElementById(id);
 const el = (tag, props) => Object.assign(document.createElement(tag), props);
 const END = /[\s,.]*\b(koniec|zakończ|zapisz) (notatki|notatkę|dyktowania|dyktowanie)[\s.!]*$/iu;
 
-export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, openTranslator, record = true, both = false, persistent = false, noMic }) {
-  let editing = null, on = false, base = '', quiet = 0, side = null, tape = null, clock = 0;
+export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, explain, openTranslator, record = true, both = false, persistent = false, noMic }) {
+  let editing = null, job = null, forClient = null, on = false, base = '', quiet = 0, side = null, tape = null, clock = 0;
   const box = $('note-new'), info = t => { $('note-info').textContent = t; };
   const draft = () => store.set('draft', box.value);
   box.value = store.get('draft', '');
@@ -21,20 +26,21 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, o
     const notes = allNotes().reverse();
     $('notes').replaceChildren(...(notes.length ? notes.map(n => {
       const b = el('button', { type: 'button' }), rest = n.text.trim().split('\n').slice(1).join(' ').trim();
-      b.append(el('b', { textContent: titleOf(n) }), el('span', { textContent: [new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(n.at), n.audio && 'z nagraniem', rest].filter(Boolean).join(', ') }));
+      b.append(el('b', { textContent: titleOf(n) }), el('span', { textContent: [new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(n.at), n.audio && 'z nagraniem', allClients().find(c => c.id === n.client)?.name, rest].filter(Boolean).join(', ') }));
       b.onclick = () => edit(n.id); return b;
     }) : [el('p', { textContent: 'Tu pojawią się Twoje notatki i oferty.' })]));
   }
   function edit(id) {
     const n = allNotes().find(x => x.id === id); if (!n) return;
     editing = id; $('note-text').value = n.text; $('note-copy').textContent = 'Kopiuj'; $('note-del').textContent = 'Usuń'; $('note-saved').textContent = '';
-    $('note-share').hidden = !navigator.share; $('note-offer2').hidden = n.kind === 'oferta' || (n.audio && /^Nagranie, \d+:\d\d$/.test(n.text));
+    $('note-share').hidden = !navigator.share; $('note-offer2').hidden = n.kind === 'oferta' || RAW.test(n.text.trim()); $('note-sum').hidden = n.kind !== 'notatka'; $('note-hear').hidden = !record || !n.audio; $('note-word').hidden = RAW.test(n.text.trim());
+    $('note-client').replaceChildren(new Option('Nieprzypisany', ''), ...allClients().map(c => new Option(c.name, c.id))); $('note-client').value = n.client ?? ''; $('note-client-row').hidden = !allClients().length;
     const d = new Date(Date.now() + 864e5); $('note-when').value = `${localDate(d)}T09:00`;
     view(true);
     if (n.audio) getAudio(id).then(b => { if (editing !== id) return; if (!b) throw new Error('brak'); $('note-audio').src = URL.createObjectURL(b); $('note-audio').hidden = false; }).catch(() => { $('note-saved').textContent = 'Nagrania do tej notatki nie ma w tym urządzeniu.'; });
   }
   function silence() { const a = $('note-audio'); a.pause(); if (a.src) URL.revokeObjectURL(a.src); a.removeAttribute('src'); a.hidden = true; }
-  function view(one) { silence(); $('note-list-view').hidden = one; $('note-edit-view').hidden = !one; $('note-back').hidden = !one; $('dlg-notes').scrollTop = 0; if (!one) { editing = null; list(); } }
+  function view(one) { silence(); job?.abort(); job = null; $('note-list-view').hidden = one; $('note-edit-view').hidden = !one; $('note-back').hidden = !one; $('dlg-notes').scrollTop = 0; if (!one) { editing = null; list(); } }
   function open(id) {
     info(''); $('offerFrom').value = settings.offerFrom; view(false); if (id) edit(id);
     if (!$('dlg-notes').open) $('dlg-notes').showModal();
@@ -53,10 +59,31 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, o
   $('note-del').onclick = () => { if ($('note-del').textContent === 'Usuń') { $('note-del').textContent = 'Na pewno usunąć?'; return; } if (guard(() => removeNote(editing))) view(false); };
   $('note-tr').onclick = async () => {
     const n = allNotes().find(x => x.id === editing); if (!n) return;
-    if (!n.audio || !/^Nagranie, \d+:\d\d$/.test(n.text.trim())) { $('dlg-notes').close(); openTranslator({ text: n.text }); return; }
+    if (!n.audio || !RAW.test(n.text.trim())) { $('dlg-notes').close(); openTranslator({ text: n.text }); return; }
     const blob = await getAudio(n.id).catch(() => null); if (!blob) { $('note-saved').textContent = 'Nie znalazłem nagrania do tej notatki.'; return; }
     $('dlg-notes').close(); openTranslator({ blob, name: n.text.trim() });
   };
+  const said = t => { $('note-saved').textContent = t; };
+  $('note-client').onchange = () => guard(() => { setNoteClient(editing, $('note-client').value); said('Zapisane'); });
+  $('note-word').onclick = () => noteToWord($('note-text').value, isNative ? 'share' : 'save').then(() => said('Plik Word gotowy do edycji.'), e => { console.warn(e); said(e.message); });
+  // Zapis rozmowy: tekst trafia pod nagranie, samo nagranie zostaje.
+  async function hear(id, ctl) {
+    const blob = await getAudio(id); if (!blob) throw new Error('Nagrania do tej notatki nie ma w tym urządzeniu.');
+    const text = await hearBlob(blob, { signal: ctl.signal, info: said }), n = allNotes().find(x => x.id === id); if (!n || job !== ctl) return null;
+    const next = `${n.text.trim()}\n\n${text}`; updateNote(id, next); if (editing === id) { $('note-text').value = next; $('note-offer2').hidden = $('note-word').hidden = false; } return next;
+  }
+  async function work(f) {
+    if (job) { job.abort(); job = null; said('Przerwane.'); return; }
+    if (!aiReady() && f !== only) return said('Do podsumowania potrzebuję modułu AI. Włączysz go w ustawieniach.');
+    const ctl = job = new AbortController(), id = editing;
+    try { await f(id, ctl); } catch (e) { if (job !== ctl) return; console.warn(e); said(explain(e)); } if (job === ctl) job = null;
+  }
+  const only = async (id, ctl) => { if (await hear(id, ctl)) said('Zapisałem rozmowę jako tekst.'); };
+  $('note-hear').onclick = () => work(only);
+  $('note-sum').onclick = () => work(async (id, ctl) => {
+    const n = allNotes().find(x => x.id === id), text = RAW.test(n.text.trim()) ? await hear(id, ctl) : n.text; if (!text) return;
+    said('Podsumowuję rozmowę.'); await summarize(text, { signal: ctl.signal, client: n.client, noteId: id, done(made, say) { edit(made.id); said(say); } }); if (job === ctl) said('');
+  });
   $('note-offer2').onclick = () => offer($('note-text').value);
   $('offerFrom').onchange = e => saveSettings({ offerFrom: e.target.value.trim() });
 
@@ -65,7 +92,7 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, o
     const text = box.value.replace(END, '').trim();
     if (!text) { info('Najpierw coś napisz, wklej albo podyktuj.'); return null; }
     let note = null;
-    if (guard(() => { note = addNote(text); })) { box.value = ''; draft(); list(); info('Zapisane w notatniku.'); }
+    if (guard(() => { note = addNote(text, 'notatka', forClient); })) { box.value = ''; draft(); list(); info('Zapisane w notatniku.'); }
     return note;
   }
   function offer(text) {
@@ -111,16 +138,16 @@ export function createNotebook({ hearing, beforeDictation, makeOffer, aiReady, o
     const t = tape, length = mmss(t.seconds()); tape = null; clearInterval(clock); paint(); info('Zapisuję nagranie.');
     const blob = await t.stop(); if (!blob.size) { info('Nagranie jest puste.'); return; }
     let note = null;
-    if (!guard(() => { note = addNote(`Nagranie, ${length}`); })) return;
+    if (!guard(() => { note = addNote(`Nagranie, ${length}`, 'notatka', forClient); })) return;
     if (await keep(note, blob)) info('Nagranie zapisane w notatniku.'); else guard(() => { removeNote(note.id); list(); });
   }
   $('note-rec').onclick = () => { if (tape) finishTape(); else tapeStart(); };
   $('note-mic').onclick = () => { if (on) stop(); else dictate(); };
-  $('dlg-notes').addEventListener('close', () => { stop(); silence(); });
+  $('dlg-notes').addEventListener('close', () => { stop(); silence(); job?.abort(); job = null; forClient = null; });
   paint();
 
   return {
-    open, dictate, stop, refresh() { if (!editing) list(); },
+    open, dictate, stop, openFor(client) { open(); forClient = client; info(`Notatka dla klienta: ${allClients().find(c => c.id === client)?.name ?? ''}.`); }, refresh() { if (!editing) list(); },
     get dictating() { return on; },
     // wołane przez słuch zamiast zwykłej rozmowy
     partial(t) { if (/^Zapisuję słowa/.test(t)) return info('Zapisuję słowa.'); box.value = join(t); box.scrollTop = 1e6; },

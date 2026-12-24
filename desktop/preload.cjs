@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('mikoDesktop', {
   notify: text => ipcRenderer.send('notify', text),
   widget: data => ipcRenderer.send('widget', data),
   showWidget: () => ipcRenderer.send('widget-show'),
+  onText: f => ipcRenderer.on('text', (_, t) => f(t)),
   onProblem: f => ipcRenderer.on('problem', (_, t) => f(t)),
   onVisible: f => ipcRenderer.on('visible', (_, v) => f(v)),
   onCommand: f => ipcRenderer.on('command', (_, c) => f(c)),

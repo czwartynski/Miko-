@@ -104,3 +104,6 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
 #links .copy { text-align: left; }
 .row select { flex: 1 1 150px; min-width: 0; }
 #rem-wait .item { flex-wrap: wrap; } #rem-wait .row { flex: 1 1 100%; margin: 0 0 10px; } #rem-today p { margin: 0; padding: 9px 0; border-top: 1px solid var(--line); }
+.pick { display: flex; gap: 10px; align-items: flex-start; } .pick textarea { flex: 1; min-width: 0; } .pick input { flex: none; margin-top: 16px; }
+#cl-sum { white-space: pre-wrap; padding: 12px 14px; border-radius: 14px; background: var(--raise); } #cl-history p { margin: 0; padding: 9px 0; border-top: 1px solid var(--line); }
+#doc-fill:not([hidden]) ~ #doc-actions { display: flex; } #doc-actions { display: none; }

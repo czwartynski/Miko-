@@ -1,0 +1,23 @@
+import { norm } from './util.js';
+import { templates } from '../docs.js';
+// Otwiera okna do pracy: dokumenty, poczta i teksty, rachunek ze zdjęcia, kopia zapasowa.
+export default {
+  name: 'biuro', direct: true, ui: true, description: 'Dokumenty, poczta i rachunki.', inputSchema: { type: 'object', properties: {} },
+  match(text) {
+    const t = norm(text).replace(/[.]$/, '');
+    if (/^(prosze )?(zeskanuj|skanuj|zapisz|odczytaj|dodaj)( mi)? (ten |ta )?(paragon|fakture|rachunek)( ze zdjecia)?$/.test(t)) return { do: 'bill' };
+    if (/^(prosze )?((otworz|pokaz)( mi)? )?(moje )?(dokumenty|szablony)$/.test(t)) return { do: 'docs' };
+    const m = t.match(/^(?:prosze )?(?:zrob|utworz|przygotuj|stworz|wypelnij)(?: mi)? (?:nowy |nowe )?(?:dokument|szablon|plik word)(?: word)?[: ]*(.*)$/); if (m) return { do: 'docs', template: m[1] };
+    const own = t.match(/^(?:prosze )?(?:zrob|utworz|przygotuj|stworz)(?: mi)? (.+?) z szablonu$/)?.[1]; if (own) return { do: 'docs', template: own };
+    const p = t.match(/^(?:prosze )?(?:zrob|utworz|przygotuj)(?: mi)? (protokol(?: odbioru)?|pismo|notatke ze spotkania)$/)?.[1]; if (p) return { do: 'docs', template: p.startsWith('notatk') ? 'notatka' : p };
+    if (/^(prosze )?((otworz|pokaz) )?(poczta|poczte)$|^pomoz mi (z|w) (mailem|mailu|poczta|tekstem)|^(odpisz|odpowiedz) na (tego |ten )?maila?$|^(stresc|skroc|popraw|zrecenzuj|ocen) (mi )?(ten |tego )?(mail|maila)$/.test(t)) return { do: 'mail' };
+    if (/^(prosze )?(zrob|zapisz|utworz) (kopie( zapasowa)?|backup)( danych)?$/.test(t)) return { do: 'backup' };
+    return null;
+  },
+  run(i, ctx) {
+    if (i.do === 'bill') { ctx.scanBill(); return { say: 'Zrób zdjęcie całego rachunku albo wybierz je z galerii.' }; }
+    if (i.do === 'docs') { const t = i.template && templates().find(x => norm(x.name).startsWith(i.template)); ctx.openDocs({ template: t?.name }); return { say: t ? `Otwieram szablon: ${t.name}.` : 'Wybierz szablon.' }; }
+    if (i.do === 'mail') { ctx.openMail(); return { say: 'Wklej treść maila i wybierz, co mam z nim zrobić.' }; }
+    ctx.backup(); return { say: 'Przygotowuję kopię zapasową.' };
+  },
+};
