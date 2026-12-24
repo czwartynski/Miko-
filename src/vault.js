@@ -3,7 +3,7 @@
 import { settings, saveSettings, store } from './settings.js';
 import { drive } from './sync.js';
 import { hash } from './merge.js';
-export const KEYS = ['apiKey', 'geminiKey', 'vtKey'];
+export const KEYS = ['apiKey', 'geminiKey', 'deepseekKey', 'openrouterKey', 'vtKey'];
 const FILE = 'Miko - klucze.json', FIND = "appProperties has { key='miko' and value='klucze' } and trashed = false", JSONS = { 'Content-Type': 'application/json' }, ROUNDS = 600000;
 const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))), raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function fromPassword(password, salt) {
@@ -26,7 +26,8 @@ async function write(id, box) {
 }
 const mine = () => Object.fromEntries(KEYS.map(k => [k, settings[k] ?? '']));
 // base: skróty wartości z ostatniej synchronizacji. Bez base (pierwsze włączenie) puste pole nigdy nie kasuje klucza.
-export function join(local, remote, base) { return Object.fromEntries(KEYS.map(k => { const l = local[k] ?? '', r = typeof remote?.[k] === 'string' ? remote[k] : ''; return [k, !base ? r || l : hash(l) !== base[k] ? l : r]; })); }
+// Tak samo przy kluczach, których starsza wersja jeszcze nie znała: ani jej plik, ani jej pamięć nic o nich nie mówią.
+export function join(local, remote, base) { return Object.fromEntries(KEYS.map(k => { const l = local[k] ?? '', r = typeof remote?.[k] === 'string' ? remote[k] : ''; return [k, !base || base[k] === undefined ? r || l : remote && remote[k] === undefined ? l : hash(l) !== base[k] ? l : r]; })); }
 async function meet(file, key, salt, base) {
   const remote = file?.box ? await unseal(key, file.box) : {}; if (!remote) return false;
   const local = mine(), keys = join(local, remote, base), changed = KEYS.some(k => keys[k] !== local[k]);

@@ -49,6 +49,8 @@ import { createTopics } from './topics.js';
 import { samples, toWav } from './recorder.js';
 import { createLists } from './lists.js';
 import { listModels, transcribe } from './gemini.js';
+import { chatModels } from './chat.js';
+import { PROVIDERS, FREE, QWEN, aiName, modelOf, readyAIs } from './providers.js';
 import { canScan } from './vt.js';
 import { isNative, desktop, Assistant } from './native.js';
 import { chirp } from './chirp.js';
@@ -86,9 +88,9 @@ function setState(s) {
 }
 const plain = s => s.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
 
-function aiGuide(gemini = settings.provider === 'gemini') {
+function aiGuide(which = settings.provider) {
   if (talk) return Assistant.openApp(); if (!$('dlg-settings').open) $('btn-settings').click();
-  const d = $(gemini ? 'how-gemini' : 'how-claude'); d.closest('[data-provider]').hidden = false; d.open = true; d.scrollIntoView({ block: 'center' });
+  const d = $(`how-${which}`); d.closest('[data-provider]').hidden = false; d.open = true; d.scrollIntoView({ block: 'center' });
 }
 function show(you, reply, links = []) {
   if (reply) wait.stop();
@@ -98,7 +100,7 @@ function show(you, reply, links = []) {
     const a = Object.assign(document.createElement('a'), { href: l.url, target: '_blank', rel: 'noopener', textContent: l.title || l.url });
     return a;
   }));
-  if (!isClaudeHost && (/klucza Gemini/.test(reply) || (/modułu AI/.test(reply) && !aiAvailable()))) $('links').append(Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Jak to podłączyć?', onclick: () => aiGuide(/Gemini/.test(reply) || undefined) }));
+  if (!isClaudeHost && (/klucza Gemini/.test(reply) || (/modułu AI/.test(reply) && !aiAvailable()))) $('links').append(Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Jak to podłączyć?', onclick: () => aiGuide(/Gemini/.test(reply) ? 'gemini' : undefined) }));
 }
 
 // ---- głos i słuch
@@ -210,7 +212,7 @@ function answer(you, r) {
 let wake = null;
 const ctx = {
   ask: q => ask(q), mute: on => { if (speaker.muted !== on) $('btn-mute').click(); }, openPart: w => w === 'ai' && !isClaudeHost ? aiGuide() : talk ? Assistant.openApp() : w === 'camera' ? openCamera() : $(w === 'settings' ? 'btn-settings' : 'btn-history').click(), reply: r => answer('', r), last: () => lastSaid,
-  ...(isClaudeHost ? {} : { aiGuide }), aiChanged: () => { if ($('dlg-settings').open) { $('provider').value = settings.provider; showProvider(); } },
+  ...(isClaudeHost ? {} : { aiGuide }), aiChanged: () => { if ($('dlg-settings').open) { $('provider').value = settings.provider; showProvider(); loadFor(settings.provider); } },
   announce: text => ring(text),
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
@@ -289,7 +291,7 @@ async function converse(text, mine, ctl, extra, image, agentId) {
   let whole = '';
   const agent = pickAgent(text, agentId ?? settings.agent);
   android?.setGlow(agent.color); $('status').textContent = agent.id === 'rozmowa' ? 'Myślę' : `Myśli ${agent.name}`;
-  speaker.begin(); wait.start($('status').textContent, () => { if (mine !== turn) return; interrupt(); answer(text, { say: 'Nie dostałem odpowiedzi od AI przez półtorej minuty, więc przestałem czekać. Sprawdź internet albo spróbuj jeszcze raz.', picks: [{ label: 'Spróbuj ponownie', run: () => ask(text, image, agentId) }] }); }, isClaudeHost || settings.provider !== 'gemini' ? 'Claude' : 'Gemini');
+  speaker.begin(); wait.start($('status').textContent, () => { if (mine !== turn) return; interrupt(); answer(text, { say: 'Nie dostałem odpowiedzi od AI przez półtorej minuty, więc przestałem czekać. Sprawdź internet albo spróbuj jeszcze raz.', picks: [{ label: 'Spróbuj ponownie', run: () => ask(text, image, agentId) }] }); }, isClaudeHost ? 'Claude' : aiName());
   const split = sentenceSplitter(s => speaker.push(plain(s)));
   const r = await askAI(text, { signal: ctl.signal, ctx, extra, image, agent, hostCalendar, onWait: e => { if (mine === turn) wait.note(e); }, onText: d => {
     if (mine !== turn) return;
@@ -339,8 +341,11 @@ function showAgents() {
   $('agents-note').hidden = aiAvailable(); showPick();
   $('dlg-agents').showModal();
 }
-// Dwa klucze naraz: wybór, kto odpowiada, bez wchodzenia w ustawienia.
-function showPick() { $('ai-pick').hidden = isClaudeHost || !settings.apiKey || !settings.geminiKey; for (const b of document.querySelectorAll('[data-ai]')) { b.setAttribute('aria-pressed', settings.provider === b.dataset.ai); b.onclick = () => { saveSettings({ provider: b.dataset.ai, aiEnabled: true }); showPick(); $('agents-note').hidden = true; }; } }
+// Kilka AI naraz: wybór, kto odpowiada, bez wchodzenia w ustawienia.
+function showPick() {
+  const list = readyAIs(); $('ai-pick').hidden = isClaudeHost || list.length < 2;
+  $('ai-tabs').replaceChildren(...list.map(p => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: aiName(p), onclick: () => { saveSettings({ provider: p, aiEnabled: true }); showPick(); $('agents-note').hidden = true; } }); b.dataset.ai = p; b.setAttribute('aria-pressed', settings.provider === p); return b; }));
+}
 function applyAgent() { const a = byId(settings.agent); android?.setGlow(a?.color ?? null); STATUS.idle = a ? `Gotowy: ${a.name}` : 'Gotowy do rozmowy'; if (state === 'idle') $('status').textContent = STATUS.idle; }
 
 // ---- budzik w aplikacji
@@ -464,7 +469,7 @@ const keysDo = f => async () => { const b = [$('keys-on'), $('keys-off'), $('key
 $('keys-on').onclick = keysDo(async () => { $('keys-info').textContent = 'Szyfruję i łączę.'; const r = await vaultStart($('keys-pass').value); $('keys-pass').value = ''; keysNote = r.joined ? 'Gotowe. Klucze z innych urządzeń są już tutaj.' : 'Gotowe. Teraz zrób to samo na drugim urządzeniu, z tym samym hasłem.'; if (r.changed) keysChanged(); });
 $('keys-off').onclick = keysDo(async () => { vaultOff(); keysNote = 'Wyłączone w tym urządzeniu. Klucze zostają tutaj i na Dysku.'; });
 $('keys-del').onclick = () => { if (!$('keys-del').dataset.sure) { $('keys-del').dataset.sure = 1; $('keys-del').textContent = 'Na pewno usunąć z Dysku?'; return; } keysDo(async () => { await vaultDelete(); keysNote = 'Usunięte z Dysku. W urządzeniach klucze zostają.'; })(); };
-for (const [id, pr] of [['gemini', 'gemini'], ['claude', 'claude']]) $(`${id}-check`).onclick = async () => { const b = $(`${id}-check`), out = $(`${id}-state`); b.disabled = true; out.textContent = 'Sprawdzam.'; out.textContent = (await checkKey(pr)).say; b.disabled = false; };
+for (const id of Object.keys(PROVIDERS)) $(`${id}-check`).onclick = async () => { const b = $(`${id}-check`), out = $(`${id}-state`); b.disabled = true; out.textContent = 'Sprawdzam.'; out.textContent = (await checkKey(id)).say; b.disabled = false; };
 function showAccount() {
   showKeys();
   const inside = signedIn(), at = store.get('synced');
@@ -493,22 +498,36 @@ $('acc-sync').onclick = () => sync.run();
 $('acc-pin').onclick = () => navigator.clipboard.writeText($('acc-pin').textContent).catch(() => {});
 
 // ---- ustawienia
-const FIELDS = ['agentName', 'userName', 'city', 'voice', 'rate', 'handsFree', 'aiEnabled', 'provider', 'apiKey', 'model', 'geminiKey', 'geminiModel', 'vtKey', 'googleSyncId', 'googleSyncSecret', 'googleClientId'];
+const FIELDS = ['agentName', 'userName', 'city', 'voice', 'rate', 'handsFree', 'aiEnabled', 'provider', 'apiKey', 'model', 'geminiKey', 'geminiModel', 'deepseekKey', 'deepseekModel', 'openrouterKey', 'openrouterModel', 'openrouterFree', 'vtKey', 'googleSyncId', 'googleSyncSecret', 'googleClientId'];
 function applyName() { $('name').textContent = settings.agentName; }
 function showProvider() { for (const b of document.querySelectorAll('[data-provider]')) b.hidden = b.dataset.provider !== settings.provider && !(desktop && b.dataset.provider === 'gemini'); }
+// Lista modeli: OpenRouter ma ich setki, więc na górze polecane.
+const STARS = [[FREE, 'Darmowy, dobierany automatycznie'], [QWEN, 'Qwen 4, tani'], ['qwen/qwen4-max', 'Qwen 4 Max, mądrzejszy i droższy'], ['mistralai/mistral-5-flash', 'Mistral 5 Flash, europejski'], ['mistralai/mistral-large-4-0', 'Mistral Large 4, europejski, droższy']];
+const group = (label, list) => { const g = Object.assign(document.createElement('optgroup'), { label }); g.append(...list.map(m => new Option(m.name, m.id))); return g; };
+async function loadOpenRouter() {
+  const sel = $('openrouterModel'), stars = STARS.map(([id, name]) => ({ id, name })), now = modelOf('openrouter');
+  const only = settings.openrouterFree, fill = all => {
+    const list = all.filter(m => !only || m.free), rest = list.filter(m => !STARS.some(([id]) => id === m.id)), known = [...stars, ...rest].some(m => m.id === now);
+    sel.replaceChildren(group('Polecane', stars.filter(s => s.id === FREE || (!only && (!all.length || list.some(m => m.id === s.id))))), ...(known ? [] : [new Option(now, now)]), ...(rest.some(m => m.free) ? [group('Darmowe', rest.filter(m => m.free))] : []), ...(rest.some(m => !m.free) ? [group('Płatne', rest.filter(m => !m.free).sort((a, b) => a.name.localeCompare(b.name)))] : []));
+    sel.value = now;
+  };
+  fill([]); try { fill(await chatModels()); } catch (e) { console.warn(e); }
+}
+const loadFor = p => p === 'openrouter' ? loadOpenRouter() : null;
 async function loadGeminiModels() {
   const sel = $('geminiModel'), known = [{ id: settings.geminiModel, name: settings.geminiModel }];
   const fill = list => { sel.replaceChildren(...list.map(m => new Option(m.name, m.id))); sel.value = settings.geminiModel; };
-  fill(known); $('gemini-state').textContent = '';
+  const note = t => { if (!$('gemini-check').disabled) $('gemini-state').textContent = t; }; // trwające „Sprawdź klucz” ma pierwszeństwo
+  fill(known); note('');
   if (!settings.geminiKey) return;
   try {
     const list = await listModels(settings.geminiKey);
     fill(list.some(m => m.id === settings.geminiModel) ? list : [...known, ...list]);
-    $('gemini-state').textContent = 'Klucz działa.';
-  } catch (e) { $('gemini-state').textContent = explainError(e); }
+    note('Klucz działa.');
+  } catch (e) { note(explainError(e)); }
 }
 $('btn-settings').onclick = () => { showPermissions($('perms')).catch(console.warn);
-  showThemes($('themes')); showProvider(); loadGeminiModels();
+  showThemes($('themes')); showProvider(); loadGeminiModels(); loadFor(settings.provider);
   const voices = polishVoices();
   $('voice').replaceChildren(new Option(voices.length ? 'Automatyczny' : 'Brak polskiego głosu w systemie', ''), ...voices.map(v => new Option(v.name, v.voiceURI)));
   $('voice-row').hidden = isClaudeHost || isNative;
@@ -523,9 +542,10 @@ $('btn-settings').onclick = () => { showPermissions($('perms')).catch(console.wa
 };
 for (const f of FIELDS) $(f).addEventListener('change', e => {
   const el = e.target, v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value.trim();
-  saveSettings({ [f]: f === 'agentName' && !v ? 'Miko' : v }); applyName(); showProvider(); if (f === 'geminiKey') loadGeminiModels(); if (f === 'apiKey' || f === 'model') $('claude-state').textContent = '';
+  saveSettings({ [f]: f === 'agentName' && !v ? 'Miko' : v }); applyName(); showProvider(); if (f === 'geminiKey') loadGeminiModels(); if (f === 'provider') loadFor(v); if (f === 'openrouterFree') loadOpenRouter();
+  const state = { apiKey: 'claude', model: 'claude', deepseekKey: 'deepseek', deepseekModel: 'deepseek', openrouterKey: 'openrouter', openrouterModel: 'openrouter', openrouterFree: 'openrouter' }[f]; if (state) $(`${state}-state`).textContent = '';
 });
-const about = () => [`Miko ${__APP__}`, isNative ? 'APK' : desktop ? `komputer (${desktop.platform})` : isClaudeHost ? 'claude.ai' : 'PWA', `AI: ${aiAvailable() ? isClaudeHost ? 'claude.ai' : `${settings.provider}, ${settings.provider === 'gemini' ? settings.geminiModel : settings.model}` : 'wyłączone'}`, navigator.userAgent].join('\n');
+const about = () => [`Miko ${__APP__}`, isNative ? 'APK' : desktop ? `komputer (${desktop.platform})` : isClaudeHost ? 'claude.ai' : 'PWA', `AI: ${aiAvailable() ? isClaudeHost ? 'claude.ai' : `${settings.provider}, ${PROVIDERS[settings.provider].model ? modelOf(settings.provider) : settings[settings.provider === 'gemini' ? 'geminiModel' : 'model']}` : 'wyłączone'}`, navigator.userAgent].join('\n');
 $('version').textContent = `Miko ${__APP__}, ${isNative ? 'Android' : desktop ? desktop.platform === 'darwin' ? 'Mac' : 'Windows' : isClaudeHost ? 'claude.ai' : 'przeglądarka'}`;
 $('btn-log').onclick = () => { $('log-text').textContent = report(about()); $('log-copy').textContent = 'Kopiuj'; $('dlg-log').showModal(); };
 $('log-copy').onclick = () => navigator.clipboard.writeText($('log-text').textContent).then(() => { $('log-copy').textContent = 'Skopiowane'; }, () => { getSelection().selectAllChildren($('log-text')); $('log-copy').textContent = 'Zaznaczone, skopiuj z menu'; });

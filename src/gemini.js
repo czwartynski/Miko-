@@ -20,7 +20,7 @@ export function declaration(s) {
   if (Object.keys(schema.properties ?? {}).length) d.parameters = schema;
   return d;
 }
-const pause = (ms, signal) => new Promise((ok, no) => { const stop = () => { clearTimeout(t); no(signal.reason); }, t = setTimeout(() => { signal?.removeEventListener('abort', stop); ok(); }, ms); if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true }); });
+export const pause = (ms, signal) => new Promise((ok, no) => { const stop = () => { clearTimeout(t); no(signal.reason); }, t = setTimeout(() => { signal?.removeEventListener('abort', stop); ok(); }, ms); if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true }); });
 export const WAITS = [1200, 3000]; // przerwy przed ponowieniem, gdy serwery Google są przeciążone (503)
 const busy = e => [500, 502, 503, 504].includes(e?.status);
 // Zapytanie z ponowieniem. Gdy model dalej nie odpowiada, a wolno go zmienić (free), pytam inny lekki model z tego samego konta, nigdy droższy Pro.

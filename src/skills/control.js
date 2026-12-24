@@ -2,6 +2,7 @@ import { core } from './util.js';
 import { settings, saveSettings } from '../settings.js';
 import { THEMES, applyTheme } from '../themes.js';
 import { isNative, Assistant } from '../native.js';
+import { PROVIDERS, QWEN, aiName, hasAI, modelOf, readyAIs } from '../providers.js';
 // Polecenia do samej aplikacji: głos, wygląd, okna, latarka. Zawsze od ręki, bez AI.
 const theme = t => /ciemn|nocn/.test(t) ? 'ciemny' : /jasn|dzienn/.test(t) ? 'jasny' : THEMES.find(([, name]) => t.includes(core(name)))?.[1] ?? null;
 const RULES = [
@@ -15,19 +16,21 @@ const RULES = [
   [/^((otworz|cala|moja) )?(historia|historie)( rozmowy| rozmow)?$|^((wyczysc|skasuj|usun|nowa) (cala )?(rozmowe|rozmowa|historie))$|^(co|o czym) (mowilismy|rozmawialismy)$/, { k: 'open', what: 'history' }],
   [/^(zrob|strzel) (mi )?(zdjecie|fotke)$|^(wlacz|otworz|uruchom) (aparat|kamere)$/, { k: 'open', what: 'camera' }],
   [/^(wlacz|zapal|odpal) (latarke|swiatlo w telefonie)$|^(latarka|poswiec( mi)?)$/, { k: 'torch', on: true }],
-  [/^(jak|pomoz) (podlaczyc|wlaczyc|podpiac|dodac|ustawic|mam podlaczyc|mam podpiac|podlacze) (modul |model |klucz )?(ai|gemini|claude|sztuczna inteligencje)$/, { k: 'ai' }],
-  [/^(uzyj|uzywaj|wlacz|wybierz|przelacz( sie)?( na)?|zmien( ai| model)?( na)?|przejdz na|rozmawiaj (przez|z)) (ai |model )?(gemini|google ai)$/, { k: 'provider', name: 'gemini' }],
-  [/^(uzyj|uzywaj|wlacz|wybierz|przelacz( sie)?( na)?|zmien( ai| model)?( na)?|przejdz na|rozmawiaj (przez|z)) (ai |model )?(claude|claudea|clauda|klod|kloda)$/, { k: 'provider', name: 'claude' }],
+  [/^(jak|pomoz) (podlaczyc|wlaczyc|podpiac|dodac|ustawic|mam podlaczyc|mam podpiac|podlacze) (modul |model |klucz )?(ai|gemini|claude|deepseek|deep seek|open ?router|qwen|sztuczna inteligencje)$/, { k: 'ai' }],
   [/^(jakiej|ktorej|jakiego|ktorego|jaka|ktora) (ai|modelu|sztucznej inteligencji|sztuczna inteligencje) (teraz )?(uzywasz|masz|wlaczona)$|^(przelacz|zmien) (ai|sztuczna inteligencje|model ai)$/, { k: 'provider' }],
   [/^(nagraj|nagrywaj|zacznij nagrywac|rozpocznij nagrywanie|wlacz nagrywanie) (moj )?(ekran|ekranu|pulpit)$/, { k: 'screen', on: true }],
   [/^(zatrzymaj|zakoncz|skoncz|wylacz|przerwij|stop) (nagrywanie|nagrywac)( ekranu| ekran)?$/, { k: 'screen', on: false }],
   [/^(wylacz|zgas) latarke$/, { k: 'torch', on: false }],
 ];
+// Wybór AI głosem. Rozpoznawanie mowy zapisuje te nazwy różnie.
+const PICK = /^(?:uzyj|uzywaj|wlacz|wybierz|przelacz(?: sie)?(?: na)?|zmien(?: ai| model)?(?: na)?|przejdz na|rozmawiaj (?:przez|z)) (?:ai |model )?(.+)$/;
+const AIS = [['gemini', /^(gemini|google ai)$/], ['claude', /^(claude|claudea|clauda|klod|kloda)$/], ['deepseek', /^(deep ?seek|deep ?seeka|dip ?sik|dip ?sika)$/], ['openrouter', /^open ?router(a)?$/], ['qwen', /^(qwen|qwena|kwen|kwena)$/]];
 export default {
   name: 'sterowanie', direct: true, ui: true,
   description: 'Steruje aplikacją.', inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   match(text) {
     const t = core(text), hit = RULES.find(([re]) => re.test(t)); if (hit) return hit[1];
+    const ai = PICK.exec(t)?.[1], who = ai && AIS.find(([, re]) => re.test(ai)); if (who) return { k: 'provider', name: who[0] };
     if (!/^(?:(?:zmien|wlacz|ustaw|daj|przelacz)(?: na)? )?(?:(?:tryb|motyw|kolor|kolory|wyglad)\b.*|(?:ciemny|jasny|nocny) (?:tryb|motyw|wyglad))$/.test(t)) return null;
     const name = theme(t); return name ? { k: 'theme', name } : /^(zmien|ustaw|inny)|^(motyw|kolory|kolor)$/.test(t) ? { k: 'themes' } : null;
   },
@@ -42,10 +45,16 @@ export default {
     }
     if (k === 'provider') {
       if (!ctx.aiGuide) return { say: 'Tutaj rozmawiasz ze mną przez swoje konto Claude. Wybór AI jest w aplikacji Miko.' };
-      const N = { claude: 'Claude', gemini: 'Gemini' }, has = { claude: settings.apiKey, gemini: settings.geminiKey }, other = settings.provider === 'claude' ? 'gemini' : 'claude', pick = p => { saveSettings({ provider: p, aiEnabled: true }); ctx.aiChanged?.(); return { say: `Dobrze, od teraz odpowiada ${N[p]}.` }; };
-      if (name) return has[name] ? pick(name) : { say: `Nie mam jeszcze klucza do ${N[name]}. Wklej go w ustawieniach.`, picks: [{ label: 'Jak to podłączyć?', run: () => ctx.aiGuide(name === 'gemini') }] };
-      if (!has[settings.provider] && !has[other]) return { say: 'Nie mam jeszcze podłączonej AI. Powiedz „Jak podłączyć AI”.' };
-      return { say: `Teraz używam ${N[settings.provider]}.`, picks: has[other] ? [{ label: `Przełącz na ${N[other]}`, run: () => ctx.reply(pick(other)) }] : [] };
+      const pick = p => { saveSettings({ provider: p, aiEnabled: true }); ctx.aiChanged?.(); return { say: `Dobrze, od teraz odpowiada ${aiName(p)}.` }; }, ready = readyAIs();
+      const p = name === 'qwen' ? 'openrouter' : name;
+      if (p && !hasAI(p)) return { say: `Nie mam jeszcze klucza do ${PROVIDERS[p].name}. Wklej go w ustawieniach.`, picks: [{ label: 'Jak to podłączyć?', run: () => ctx.aiGuide(p) }] };
+      if (name === 'qwen' && !/^qwen\//.test(modelOf('openrouter'))) {
+        const qwen = () => { saveSettings({ openrouterModel: QWEN, openrouterFree: false }); return pick('openrouter'); };
+        return settings.openrouterFree ? { say: 'Qwen jest płatny, a masz włączone „Tylko darmowe modele”. Płacisz z doładowania w OpenRouter.', picks: [{ label: 'Zezwól na płatne i użyj Qwen', run: () => ctx.reply(qwen()) }, { label: 'Użyj darmowego modelu', run: () => ctx.reply(pick('openrouter')) }] } : qwen();
+      }
+      if (p) return pick(p);
+      if (!ready.length) return { say: 'Nie mam jeszcze podłączonej AI. Powiedz „Jak podłączyć AI”.' };
+      return { say: hasAI(settings.provider) ? `Teraz używam ${aiName()}.` : 'Wybrana AI nie ma jeszcze klucza.', picks: ready.filter(x => x !== settings.provider).map(x => ({ label: `Przełącz na ${aiName(x)}`, run: () => ctx.reply(pick(x)) })) };
     }
     if (k === 'mute') { ctx.mute?.(on); return { say: on ? 'Milczę. Powiedz „włącz głos”, gdy mam wrócić.' : 'Już mówię na głos.' }; }
     if (k === 'torch') {

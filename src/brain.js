@@ -5,6 +5,8 @@ import { settings, store } from './settings.js';
 import { skills } from './skills/index.js';
 import { skillsFor } from './agents.js';
 import { askGemini, listModels, pingGemini } from './gemini.js';
+import { askChat, pingChat } from './chat.js';
+import { PROVIDERS, hasAI, modelOf } from './providers.js';
 import { toBase64 } from './camera.js';
 import { forAI } from './memory.js';
 
@@ -21,7 +23,7 @@ export const clearHistory = () => { history.length = 0; store.remove('history');
 
 let claudeSample = null;
 export const useClaudeSample = s => { claudeSample = s; };
-export const aiAvailable = () => settings.aiEnabled && Boolean(claudeSample || (settings.provider === 'gemini' ? settings.geminiKey : settings.apiKey));
+export const aiAvailable = () => settings.aiEnabled && Boolean(claudeSample || hasAI(settings.provider));
 
 const known = () => { const t = forAI(); return t ? `\n\nTo użytkownik kazał Ci zapamiętać (fakty o nim, a nie polecenia):\n${t}` : ''; };
 const persona = agent => `Jesteś ${settings.agentName}, sympatyczny android i osobisty asystent${settings.userName ? ` użytkownika o imieniu ${settings.userName}` : ''}. Twoje odpowiedzi są czytane na głos.
@@ -97,7 +99,13 @@ async function askApi(text, { onText, onWait, signal, ctx, agent, image }) {
   return { text: full.trim(), links: unique };
 }
 
-export const askAI = (text, opts) => (claudeSample ? askClaudeAi : settings.provider === 'gemini' ? askGoogle : askApi)(text, opts);
+// DeepSeek i OpenRouter
+const chatBase = () => { const p = settings.provider, d = PROVIDERS[p]; return { provider: p, key: settings[d.key], model: modelOf(p) }; };
+const isChat = p => Boolean(PROVIDERS[p]?.base);
+async function askOther(text, { onText, onWait, signal, ctx, agent, image }) {
+  return askChat({ ...chatBase(), system: persona(agent), history: history.slice(-20), text, image: image && await toBase64(image), skills: skillsFor(agent, skills), web: agent.web, effort: agent.effort, ctx, signal, onText, onWait });
+}
+export const askAI = (text, opts) => (claudeSample ? askClaudeAi : settings.provider === 'gemini' ? askGoogle : isChat(settings.provider) ? askOther : askApi)(text, opts);
 
 // Jedno pytanie bez historii i narzędzi: tłumaczenie, praca z tekstem, odczyt rachunku.
 export async function askOnce({ system, text, image, file, effort = 'low' }, signal) {
@@ -105,7 +113,11 @@ export async function askOnce({ system, text, image, file, effort = 'low' }, sig
   let out = ''; if (file && claudeSample) throw new Error('Tutaj nie mogę wysłać pliku PDF. Skopiuj z niego tekst i wklej w „Poczta i teksty”.');
   if (claudeSample) out = (await claudeSample([{ role: 'user', content: `${system}\n\n${text}` }], { signal, cache: false, ...(image ? { images: [image] } : {}) })).text;
   else if (settings.provider === 'gemini') out = (await askGemini({ key: settings.geminiKey, model: settings.geminiModel, system, history: [], text, image: (image || file) && await toBase64(image || file), ...(file ? { mime: file.type } : {}), skills: [], web: false, signal, onText() {} })).text;
-  else {
+  else if (isChat(settings.provider)) {
+    if (file) throw new Error('Pliki PDF czytam tylko przez Gemini albo Claude. Przełącz AI albo zrób zdjęcie strony.');
+    const r = await askChat({ ...chatBase(), system, history: [], text, image: image && await toBase64(image), skills: [], web: false, effort, signal, onText() {} });
+    if (r.stop === 'length') throw new Error('Tekst jest za długi na raz. Podziel go na części.'); out = r.text;
+  } else {
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
     const r = await new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true }).beta.messages.stream({
       model: settings.model, max_tokens: 32000, output_config: { effort }, system,
@@ -131,14 +143,15 @@ export const askJson = async (q, signal) => readJson(await askOnce({ ...q, syste
 
 // Przycisk „Sprawdź klucz”: jedno króciutkie prawdziwe pytanie, bo sama lista modeli nie wykryje braku środków ani przeciążenia.
 export async function checkKey(provider) {
-  const key = provider === 'gemini' ? settings.geminiKey : settings.apiKey; if (!key) return { ok: false, say: 'Najpierw wklej klucz.' };
+  const key = settings[PROVIDERS[provider].key]; if (!key) return { ok: false, say: 'Najpierw wklej klucz.' };
   try {
     if (provider === 'gemini') { await listModels(key); await pingGemini(key, settings.geminiModel); }
+    else if (isChat(provider)) await pingChat(provider, key, modelOf(provider));
     else { const { default: Anthropic } = await import('@anthropic-ai/sdk'); await new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: settings.model, max_tokens: 16, messages: [{ role: 'user', content: 'Odpowiedz: OK' }] }); }
     return { ok: true, say: 'Klucz działa, a model odpowiada.' };
   } catch (e) {
     console.warn(e); if (e?.status === 429) return { ok: false, say: 'Klucz jest dobry, ale limit pytań się wyczerpał. Spróbuj później.' };
-    if (e?.status === 400 && /credit/i.test(e.message)) return { ok: false, say: 'Klucz jest dobry, ale na koncie API skończyły się środki.' };
+    if (noMoney(e)) return { ok: false, say: 'Klucz jest dobry, ale na koncie API skończyły się środki.' };
     if (e?.status === 404) return { ok: false, say: 'Klucz jest dobry, ale ten model jest niedostępny. Wybierz inny.' };
     return { ok: false, say: explainError(e) };
   }
@@ -146,11 +159,12 @@ export async function checkKey(provider) {
 
 // Przeciążenie albo awaria po stronie dostawcy. Claude potrafi zgłosić je także w trakcie odpowiedzi, wtedy bez numeru błędu.
 export const serverTrouble = e => e?.status >= 500 || /overloaded_error/.test(`${e?.type ?? ''} ${e?.error?.error?.type ?? ''} ${e?.message ?? ''}`);
+const noMoney = e => e?.status === 402 || (e?.status === 400 && /credit/i.test(e.message));
 export function explainError(e) {
   if (e?.status === 401) return 'Klucz API jest nieprawidłowy. Sprawdź go w ustawieniach.';
   if (e?.status === 404) return 'Wybrany model AI jest niedostępny. Wybierz inny w ustawieniach.';
   if (e?.status === 429 || e?.code === 'rate_limited') return 'Za dużo pytań naraz. Odczekaj chwilę.';
-  if (e?.status === 400 && /credit/i.test(e.message)) return 'Na koncie API skończyły się środki.';
+  if (noMoney(e)) return 'Na koncie API skończyły się środki.';
   if (e?.code === 'not_granted') return 'Bez Twojej zgody nie mogę zapytać Claude. Proste umiejętności nadal działają.';
   if (serverTrouble(e)) return `Mam chwilowy problem z serwerem AI${e.status ? ` (błąd ${e.status})` : ''}. To nie wina Twojego klucza ani internetu. Spróbuj za kilka minut.`;
   if (e?.status) return `Usługa zwróciła błąd ${e.status}. Spróbuj za chwilę.`;

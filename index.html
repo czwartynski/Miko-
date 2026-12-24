@@ -308,7 +308,7 @@
   <div id="topics-list" class="news"></div>
 </dialog>
 
-<dialog id="dlg-agents"><form method="dialog"><h2>Agenci AI</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form><p id="agents-note">Agenci potrzebują modułu AI. Włączysz go w ustawieniach.</p><div id="ai-pick" hidden><h3>Która AI ma odpowiadać</h3><div class="row tabs"><button type="button" data-ai="claude">Claude</button><button type="button" data-ai="gemini">Gemini</button></div><h3>Agent</h3></div><div id="agents"></div></dialog>
+<dialog id="dlg-agents"><form method="dialog"><h2>Agenci AI</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form><p id="agents-note">Agenci potrzebują modułu AI. Włączysz go w ustawieniach.</p><div id="ai-pick" hidden><h3>Która AI ma odpowiadać</h3><div class="row tabs" id="ai-tabs"></div><h3>Agent</h3></div><div id="agents"></div></dialog>
 
 <dialog id="dlg-settings">
   <form method="dialog"><h2>Ustawienia</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
@@ -346,7 +346,7 @@
     <label class="check"><input id="aiEnabled" type="checkbox">Swobodna rozmowa, agenci i aparat</label>
     <p>Bez AI nadal działają: godzina, budzik, minutnik, kalkulator i notatki<span class="standalone">, a także pogoda, kursy walut, wiadomości i Wikipedia</span>.</p>
     <div class="standalone">
-      <label>Dostawca AI<select id="provider"><option value="claude">Claude (Anthropic)</option><option value="gemini">Gemini (Google)</option></select></label>
+      <label>Dostawca AI<select id="provider"><option value="claude">Claude (Anthropic)</option><option value="gemini">Gemini (Google)</option><option value="deepseek">DeepSeek</option><option value="openrouter">OpenRouter (Qwen i inne)</option></select></label>
       <div data-provider="gemini"><details id="how-gemini" class="how"><summary>Jak podłączyć Gemini?</summary><ol>
         <li>Otwórz <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">stronę z kluczami Google AI Studio</a> i zaloguj się kontem Google.</li>
         <li>Wybierz tworzenie klucza API i skopiuj go.</li>
@@ -359,6 +359,23 @@
         <li>Wklej klucz w pole poniżej. Zaczyna się od „sk-ant-”.</li></ol>
         <p>Płacisz z doładowania za każde pytanie. Najtaniej wychodzi model Haiku. Abonament Claude Pro nie obejmuje tego klucza.</p></details><label>Klucz API Anthropic<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label><button type="button" class="plain" id="claude-check">Sprawdź klucz</button><p id="claude-state" role="status"></p>
       <label>Model<select id="model"><option value="claude-opus-5-6">Opus 5.6, najmądrzejszy</option><option value="claude-sonnet-5-6">Sonnet 5.6, tańszy</option><option value="claude-haiku-5-5">Haiku 5.5, najtańszy</option></select></label></div>
+      <div data-provider="deepseek"><details id="how-deepseek" class="how"><summary>Jak podłączyć DeepSeek?</summary><ol>
+        <li>Otwórz <a href="https://platform.deepseek.com/" target="_blank" rel="noopener">platform.deepseek.com</a> i załóż konto.</li>
+        <li>Doładuj je w części z płatnościami.</li>
+        <li>W części z kluczami API utwórz klucz i od razu go skopiuj.</li>
+        <li>Wklej klucz w pole poniżej i naciśnij „Sprawdź klucz”.</li></ol>
+        <p>Płacisz z doładowania za każde pytanie, zwykle ułamek centa. DeepSeek to firma z Chin i tam trzyma dane, a według jej zasad pytania mogą służyć do ulepszania modeli. Nie wysyłaj przez niego poufnych rzeczy.</p></details><label>Klucz API DeepSeek<input id="deepseekKey" type="password" autocomplete="off" placeholder="sk-..."></label><button type="button" class="plain" id="deepseek-check">Sprawdź klucz</button><p id="deepseek-state" role="status"></p>
+      <label>Model<select id="deepseekModel"><option value="deepseek-flash">Flash, z internetem i zdjęciami</option><option value="deepseek-v4-pro">V4 Pro, bez internetu i zdjęć</option></select></label></div>
+      <div data-provider="openrouter"><details id="how-openrouter" class="how"><summary>Jak podłączyć OpenRouter?</summary><ol>
+        <li>Otwórz <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">stronę z kluczami OpenRouter</a> i załóż konto.</li>
+        <li>Utwórz klucz i od razu go skopiuj. Zaczyna się od „sk-or-”.</li>
+        <li>Wklej klucz w pole poniżej i naciśnij „Sprawdź klucz”.</li>
+        <li>Zostaw zaznaczone „Tylko darmowe modele”, jeśli nie chcesz za nic płacić.</li></ol>
+        <p>OpenRouter to pośrednik: jeden klucz daje dostęp do Qwen, Mistral, Llama i wielu innych modeli.</p>
+        <p>Darmowe modele mają limit 50 pytań dziennie, a po doładowaniu za co najmniej 10 dolarów 1000 pytań dziennie. Bywają wolniejsze i nie szukają w internecie.</p>
+        <p>Za płatne modele płacisz z doładowania. OpenRouter dolicza do wpłaty kartą 5,5%, najmniej 0,80 dolara. Każde szukanie w internecie kosztuje dodatkowo około 0,7 centa.</p>
+        <p>Pytania idą przez OpenRouter do firmy, która prowadzi dany model. Część firm, zwłaszcza przy darmowych modelach, może uczyć się na pytaniach. Zmienisz to w ustawieniach prywatności na ich stronie.</p></details><label>Klucz API OpenRouter<input id="openrouterKey" type="password" autocomplete="off" placeholder="sk-or-..."></label><button type="button" class="plain" id="openrouter-check">Sprawdź klucz</button><p id="openrouter-state" role="status"></p>
+      <label class="check"><input id="openrouterFree" type="checkbox">Tylko darmowe modele</label><label>Model<select id="openrouterModel"></select></label></div>
       <p>Klucz zostaje w tym urządzeniu, chyba że w części „Konto Google” włączysz wspólne klucze. Pytania i zdjęcia trafiają do wybranego dostawcy, a koszty obciążają Twoje konto u niego.</p>
     </div>
   </fieldset>

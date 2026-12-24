@@ -31,7 +31,7 @@ To wersja testowa (debug), do instalacji na własnym telefonie. Do sklepu Google
 
 ## Moduł AI
 
-Ustawienia → Moduł AI. Bez niego działają wszystkie umiejętności z tabeli. Z nim Claude rozmawia swobodnie, sam wybiera umiejętności i szuka w internecie. Do wyboru są dwaj dostawcy: Claude (klucz z platform.claude.com) i Google Gemini (klucz z aistudio.google.com). Klucz jest zapisany tylko w urządzeniu; ustaw u dostawcy limit wydatków. Nie wpisuj klucza w wersji udostępnianej innym: każdy użytkownik powinien mieć własny.
+Ustawienia → Moduł AI. Bez niego działają wszystkie umiejętności z tabeli. Z nim Miko rozmawia swobodnie, sam wybiera umiejętności i szuka w internecie. Do wyboru są: Claude (klucz z platform.claude.com), Google Gemini (klucz z aistudio.google.com), DeepSeek (klucz z platform.deepseek.com) i OpenRouter (jeden klucz do Qwen, Mistral i innych, także darmowych modeli). Klucz jest zapisany tylko w urządzeniu; ustaw u dostawcy limit wydatków. Nie wpisuj klucza w wersji udostępnianej innym: każdy użytkownik powinien mieć własny.
 
 ### Aparat
 

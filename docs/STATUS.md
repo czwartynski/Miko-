@@ -62,7 +62,8 @@
 ## Nie sprawdzone na prawdziwym sprzęcie
 - APK na telefonie: głos, mikrofon, nagrywanie, powiadomienia, kalendarz
 - Instalator Windows i aplikacja na Macu
-- Prawdziwe klucze Claude, Gemini i VirusTotal
+- Prawdziwe klucze Claude, Gemini, DeepSeek, OpenRouter i VirusTotal (DeepSeek i OpenRouter tylko na udawanych serwerach, według dokumentacji)
+- Statusy czekania na AI z prawdziwych serwerów
 - Logowanie i synchronizacja z prawdziwym kontem Google (sprawdzone na udawanym serwerze i w losowych próbach łączenia)
 - Kontakty, dzwonienie, zapis i udostępnianie plików oraz „Pomóż z tekstem” na prawdziwym telefonie
 - Zapis, zmiana i usuwanie spotkań w prawdziwym Kalendarzu Google, skany na prawdziwym Dysku

@@ -547,13 +547,14 @@ test('Gemini: przeciążenie jest ponawiane, a potem odpowiada inny lekki model'
 test('wspólne klucze: szyfrowanie i łączenie', async () => {
   const V = await import('../src/vault.js'), { hash } = await import('../src/merge.js'), key = btoa('k'.repeat(32)), box = await V.seal(key, 'c29s', { apiKey: 'TAJNE' });
   assert.ok(!JSON.stringify(box).includes('TAJNE')); assert.deepEqual(await V.unseal(key, box), { apiKey: 'TAJNE' }); assert.equal(await V.unseal(btoa('x'.repeat(32)), box), null);
-  const o = (apiKey, geminiKey = '', vtKey = '') => ({ apiKey, geminiKey, vtKey }), base = Object.fromEntries(Object.entries(o('a', 'g')).map(([k, v]) => [k, hash(v)]));
+  const o = (apiKey, geminiKey = '', vtKey = '') => ({ apiKey, geminiKey, deepseekKey: '', openrouterKey: '', vtKey }), base = Object.fromEntries(Object.entries(o('a', 'g')).map(([k, v]) => [k, hash(v)]));
   assert.deepEqual(V.join(o('', 'moj'), o('wspolny'), null), o('wspolny', 'moj'), 'pierwsze włączenie nic nie kasuje'); assert.deepEqual(V.join(o('nowy', 'g'), o('a', 'g2'), base), o('nowy', 'g2')); assert.deepEqual(V.join(o('', 'g'), o('a', 'g'), base), o('', 'g'), 'usunięcie przechodzi dalej');
 });
 
 test('przełączanie AI poleceniem', async () => {
   const { findSkills } = await import('../src/skills/index.js'), f = q => { const r = findSkills(q)[0]; return r?.skill.name === 'sterowanie' ? [r.input.k, r.input.name] : r?.skill.name; };
   for (const q of ['Użyj Gemini', 'Przełącz na Gemini', 'Włącz Gemini', 'Przełącz się na Gemini']) assert.deepEqual(f(q), ['provider', 'gemini'], q); for (const q of ['Użyj Claude', 'Przełącz na Claude']) assert.deepEqual(f(q), ['provider', 'claude'], q);
+  for (const [q, n] of [['Użyj DeepSeek', 'deepseek'], ['Przełącz na Deep Seek', 'deepseek'], ['Użyj OpenRouter', 'openrouter'], ['Przełącz na Qwen', 'qwen']]) assert.deepEqual(f(q), ['provider', n], q); assert.notEqual(f('Włącz radio')?.[0], 'provider');
   assert.deepEqual(f('Jakiej AI używasz?'), ['provider', undefined]); assert.deepEqual(f('Jak podłączyć Gemini?'), ['ai', undefined]);
 });
 
@@ -591,4 +592,42 @@ test('czekanie na AI: przycisk po 10 sekundach i koniec po 90', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1e6 }); globalThis.document ??= { body: { dataset: {}, classList: { add() {}, remove() {} } } };
   const { createWait } = await import('../src/wait.js'), el = () => ({ textContent: '', setAttribute() {}, removeAttribute() {} }), button = { hidden: true }, w = createWait({ text: el(), status: el(), face() {}, button }); let over = 0;
   const run = s => { for (let i = 0; i < s; i++) t.mock.timers.tick(1000); }; w.start('Myślę', () => over++); run(8); assert.equal(button.hidden, true); run(5); assert.equal(button.hidden, false); run(70); assert.equal(over, 0); run(12); assert.equal(over, 1); assert.equal(button.hidden, true); run(100); assert.equal(over, 1); w.start('x', () => over++); run(5); w.stop(); run(200); assert.equal(over, 1);
+});
+
+const sse = (...parts) => new Response(parts.map(p => typeof p === 'string' ? `${p}\n\n` : `data: ${JSON.stringify(p)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+test('DeepSeek i OpenRouter: funkcje, szukanie, źródła i błędy', async () => {
+  const { askChat, chatModels } = await import('../src/chat.js'), { WAITS } = await import('../src/gemini.js'), { explainError } = await import('../src/brain.js'), real = globalThis.fetch, sent = []; WAITS.splice(0, 2, 1, 1);
+  const d = (delta, more = {}) => ({ choices: [{ index: 0, delta, ...more }] }); let answers = [];
+  globalThis.fetch = async (u, o) => { sent.push({ u: String(u), auth: o.headers.authorization, body: o.body && JSON.parse(o.body) }); return answers.shift()(); };
+  const skills = [{ name: 'pogoda', description: 'x', inputSchema: { type: 'object', properties: { miasto: { type: 'string' } } }, run: async i => ({ say: `W ${i.miasto} 5 stopni`, links: [{ url: 'https://a.pl', title: 'A' }] }) }];
+  const events = [], said = [], ask = o => askChat({ provider: 'deepseek', key: 'k', model: 'deepseek-flash', system: 'S', history: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }], text: 'Pogoda?', skills, web: true, ctx: {}, onText: x => said.push(x), onWait: e => events.push(e), ...o });
+  try {
+    answers = [() => sse(': czekaj', d({ tool_calls: [{ index: 0, id: 'c1', function: { name: 'pogoda', arguments: '{"mia' } }] }), d({ tool_calls: [{ index: 0, function: { arguments: 'sto":"Pile"}' } }] }), d({}, { finish_reason: 'tool_calls' }), 'data: [DONE]'),
+      () => sse(d({}, { server_tool_event: { type: 'call_started' } }), d({}, { server_tool_event: { type: 'call_completed' } }), d({ content: 'Jest ' }), d({ content: '5 stopni.' }), d({ annotations: [{ type: 'url_citation', url_citation: { url: 'https://b.pl', title: 'B' } }] }, { finish_reason: 'stop' }), 'data: [DONE]')];
+    const r = await ask(); assert.equal(r.text, 'Jest 5 stopni.'); assert.equal(said.join(''), 'Jest 5 stopni.'); assert.deepEqual(r.links.map(l => l.url), ['https://a.pl', 'https://b.pl']); assert.deepEqual(events, ['got', 'look', 'read', 'web', 'read']);
+    assert.equal(sent[0].u, 'https://api.deepseek.com/chat/completions'); assert.equal(sent[0].auth, 'Bearer k'); assert.deepEqual(sent[0].body.thinking, { type: 'disabled' }); assert.deepEqual(sent[0].body.tools.map(x => x.type), ['function', 'deepseek_web_search']);
+    assert.deepEqual(sent[1].body.messages.slice(-2).map(m => [m.role, m.tool_call_id ?? m.tool_calls[0].function.arguments, m.content]), [['assistant', '{"miasto":"Pile"}', ''], ['tool', 'c1', 'W Pile 5 stopni']]);
+    sent.length = 0; answers = [() => new Response('{}', { status: 503 }), () => sse(d({ content: 'Hej' }))]; await ask({ provider: 'openrouter', model: 'openrouter/free' }); assert.equal(sent.length, 2, 'ponowienie'); assert.deepEqual(sent[1].body.tools.map(x => x.type), ['function'], 'darmowy model bez płatnego szukania');
+    answers = [() => sse(d({ content: 'Hej' }))]; await ask({ provider: 'openrouter', model: 'qwen/qwen4-35b-a3b' }); assert.equal(sent.at(-1).body.tools.at(-1).type, 'openrouter:web_search');
+    const err = async f => { answers = [f, f, f]; try { await ask(); } catch (e) { return explainError(e); } };
+    assert.match(await err(() => new Response('{"error":{"message":"x"}}', { status: 402 })), /środki/); assert.match(await err(() => new Response('{}', { status: 401 })), /nieprawidłowy/); assert.match(await err(() => sse({ error: { code: 429, message: 'x' }, choices: [] })), /Za dużo/); answers = [() => sse(d({}, { finish_reason: 'content_filter' }))]; await assert.rejects(ask(), /nie mogę pomóc/);
+    const m = (id, tools = ['tools'], out = ['text']) => ({ id, name: id, supported_parameters: tools, architecture: { output_modalities: out } });
+    globalThis.fetch = async () => Response.json({ data: [m('qwen/a'), m('x/b:free'), m('qwen/a:batch'), m('x/c', []), m('x/d', ['tools'], ['text', 'image'])] }); assert.deepEqual((await chatModels('openrouter')).map(x => [x.id, x.free]), [['qwen/a', false], ['x/b:free', true]]);
+  } finally { globalThis.fetch = real; }
+});
+test('nowe klucze przeżywają urządzenie ze starszą wersją', async () => {
+  const { join, KEYS } = await import('../src/vault.js'), { hash } = await import('../src/merge.js'), all = o => Object.fromEntries(KEYS.map(k => [k, o[k] ?? ''])), h = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, hash(v)]));
+  assert.equal(join(all({}), all({ deepseekKey: 'D' }), h({ apiKey: '', geminiKey: '', vtKey: '' })).deepseekKey, 'D', 'po aktualizacji drugie urządzenie dostaje klucz');
+  assert.equal(join(all({ deepseekKey: 'D' }), { apiKey: '', geminiKey: '', vtKey: '' }, h(all({ deepseekKey: 'D' }))).deepseekKey, 'D', 'plik ze starej wersji nic nie kasuje');
+  assert.equal(join(all({ deepseekKey: 'D' }), all({}), h(all({ deepseekKey: 'D' }))).deepseekKey, '', 'świadome usunięcie działa');
+});
+
+test('OpenRouter: „Tylko darmowe modele” nie przepuszcza płatnych', async () => {
+  const { settings } = await import('../src/settings.js'), { modelOf, aiName, FREE } = await import('../src/providers.js'), { findSkills } = await import('../src/skills/index.js'), old = { ...settings }, sent = [], real = globalThis.fetch;
+  try {
+    assert.equal(settings.openrouterFree, true, 'domyślnie włączone'); Object.assign(settings, { provider: 'openrouter', openrouterKey: 'k', openrouterModel: 'qwen/qwen4-max' }); assert.equal(modelOf('openrouter'), FREE); assert.equal(aiName('openrouter'), 'OpenRouter');
+    globalThis.fetch = async (u, o) => { sent.push(JSON.parse(o.body)); return sse({ choices: [{ delta: { content: 'Hej' } }] }); }; const { askOnce } = await import('../src/brain.js'); await askOnce({ system: 's', text: 't' }); assert.equal(sent[0].model, FREE);
+    const replies = [], h = findSkills('Użyj Qwen')[0], r = await h.skill.run(h.input, { aiGuide() {}, reply: x => replies.push(x.say) }); assert.match(r.say, /płatny/); assert.equal(settings.openrouterFree, true, 'samo pytanie nic nie włącza'); r.picks[0].run(); assert.equal(settings.openrouterFree, false); assert.match(modelOf('openrouter'), /^qwen/); assert.match(replies[0], /Qwen/);
+    settings.openrouterFree = true; settings.openrouterModel = 'x/y:free'; assert.equal(modelOf('openrouter'), 'x/y:free');
+  } finally { Object.assign(settings, old); globalThis.fetch = real; }
 });
