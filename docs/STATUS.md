@@ -29,7 +29,7 @@
 
 ## Do zrobienia
 - Nagrania w synchronizacji (na razie tylko tekst notatek)
-- Sekret MIKO_KLUCZ w ustawieniach GitHuba; bez niego APK do wydania dołącza agent `publikacja`
+- Sekret MIKO_KLUCZ w ustawieniach GitHuba; bez niego wydanie zostaje szkicem bez APK (tak czeka 1.7.0)
 - Wtyczka pocztowa: Outlook, Apple Mail i Gmail
 - Sklep Play: konto dewelopera, własny klucz wydania, plik AAB, zrzuty ekranu, formularz o danych
 - Oferta jako PDF z danymi i logo
