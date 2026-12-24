@@ -1,24 +1,30 @@
 // Zapamiętywanie na prośbę i odpowiadanie z pamięci, bez AI.
-import { allFacts, cleanFact, clearFacts, describe, expand, parseCommand, parsePeople, patchFact, personNamed, putCommand, putFact, putPerson, recall, relatives, relGen, relLabel, relOf, removeFact, restoreFacts } from '../memory.js';
+import { story, likes, toYou, allFacts, cleanFact, clearFacts, describe, expand, parseCommand, parsePeople, patchFact, personNamed, putCommand, putFact, putPerson, recall, relatives, relGen, relLabel, relOf, removeFact, restoreFacts } from '../memory.js';
 import { aiAvailable } from '../brain.js';
 import { saveSettings, settings } from '../settings.js';
 import { isNative, Assistant } from '../native.js';
-import { people, pickPeople } from './phone.js';
+import { family, numberPick, people, pickPeople } from './phone.js';
+import { addSos, removeSos, showNumber, sosList } from '../sos.js';
 import { core, norm, plural } from './util.js';
 const SECRET = /\b(pin|pinu|haslo|hasla|cvv|cvc|numer karty|kod (do )?(karty|banku|blik))\b/, my = r => r.woman ? 'Twoja' : 'Twój', cap = s => s.replace(/^\p{Ll}/u, c => c.toUpperCase());
 const back = before => () => { clearFacts(); restoreFacts(before); return 'Cofnięte.'; };
 async function linkPicks(p, ctx) { // które „Anna” z kontaktów to żona
   const set = c => { patchFact(p.id, { phone: c.number, contact: c.name }); ctx.reply({ say: `Połączone: ${relLabel(p.rel)} to ${c.name}. Teraz działa „Zadzwoń do ${relGen(p.rel)}”.`, gesture: 'nod' }); };
   let hit = []; try { hit = pickPeople(p.contact ?? p.name, await people()); } catch (e) { console.warn(e); } // bez zgody na kontakty zostaje samo imię
-  return [...hit.map(c => ({ label: [c.name, c.number].join(', '), run: () => set(c) })), ...(isNative ? [{ label: hit.length ? 'Ktoś inny' : 'Wybierz z kontaktów', run: async () => { try { const c = await Assistant.pickContact(); if (c?.number) set(c); } catch (e) { console.warn(e); ctx.reply({ say: e.message }); } } }] : [])];
+  return [...hit.map(c => numberPick(c, { run: () => set(c) })), ...(isNative ? [{ label: hit.length ? 'Ktoś inny' : 'Wybierz z kontaktów', run: async () => { try { const c = await Assistant.pickContact(); if (c?.number) set(c); } catch (e) { console.warn(e); ctx.reply({ say: e.message }); } } }] : [])];
 }
 export const remember = {
   name: 'pamiec', direct: true, ui: true, description: 'Zapamiętuje osoby, fakty i własne polecenia użytkownika.', inputSchema: { type: 'object', properties: {} },
   match(text) {
     const t = core(text), raw = text.trim().replace(/^(?:(?:hej|miko|proszę)[, ]+)+/iu, '');
-    if (/^(co (ty )?(o mnie )?(wiesz|pamietasz|zapamietales)( o mnie)?|co (juz )?(umiesz|wiesz) z nauki|(otworz )?(twoja |swoja )?pamiec|czego (cie )?(sie )?nauczyl(em|es|am)( cie| sie)?)$/.test(t)) return { action: 'list' };
+    if (/^((opowiedz|powiedz)( mi)? (co )?(o mnie|co o mnie wiesz)|(co|ile|czego) (ty )?(juz )?(o mnie )?(juz )?(wiesz|pamietasz|zapamietales|sie dowiedziales)( juz)?( o mnie)?|o mnie wiesz|co (juz )?(umiesz|wiesz) z nauki|(otworz )?(twoja |swoja )?pamiec|czego (cie )?(sie )?nauczyl(em|es|am)( cie| sie)?)$/.test(t)) return { action: 'list' };
+    if (/^(jak (ja )?(mam na imie|sie nazywam|mi na imie)|kim (ja )?jestem|znasz moje imie|jakie jest moje imie)$/.test(t)) return { action: 'myname' };
+    if (/^(co (ja )?(lubie|najbardziej lubie|uwielbiam)|jakie sa moje ulubione rzeczy|jakie mam ulubione rzeczy|moje ulubione rzeczy)$/.test(t)) return { action: 'likes' };
     if (/^(poznajmy sie|poznaj mnie|zadaj mi pytania)$/.test(t)) return { action: 'hello' };
     if (/^(zapomnij|skasuj|wyczysc) (o )?(wszystko|wszystkim|cala pamiec|pamiec)( o mnie)?$/.test(t)) return { action: 'clear' };
+    if (/^((pokaz|jaki jest|jakie sa|jakie mam|kto jest|kim jest|kim sa|podaj)( mi)? )?(mo[ij]\w* )?(numer\w*|kontakt\w*) awaryjn(y|e|ym|ymi)$/.test(t)) return { action: 'sos' };
+    const sosOff = raw.match(/^(?:usuń|skasuj)\s+(?:kontakt awaryjny|z (?:kontaktów )?awaryjnych)\s+(.+?)[.!]*$/iu); if (sosOff) return { action: 'sosOff', who: sosOff[1] };
+    const s = raw.replace(/[.!]+$/, '').match(/^(?:zapamiętaj[, ]+(?:że\s+)?)?(?:(?:dodaj|zapisz|ustaw)\s+(?:(?:jeszcze jeden |drugi |nowy |jako )?(?:kontakt|numer) awaryjny|do (?:kontaktów )?awaryjnych)|(?:mój|moim|drugi|drugim) (?:drugi\p{L}* )?kontakt(?:em)? awaryjny(?:m)?\s+(?:to|jest|będzie))(?:\s*:?\s+(.+))?$/iu); if (s && !/\?/.test(raw)) return { action: 'sosAdd', who: s[1] ?? '' };
     const forget = raw.match(/^zapomnij[, ]+(?:że |o tym,? że |o |polecenie |numer |kim jest )?\s*(.+?)[.!]*$/iu); if (forget) return { action: 'forget', text: forget[1] };
     if (/^(?:zapamiętaj[, ]+(?:że\s+)?|naucz się[,: ]+(?:że\s+)?)?(?:gdy|kiedy|jak|jeśli|jeżeli)\s+(?:ci\s+)?(?:powiem|mówię|napiszę|usłyszysz)\s/iu.test(raw)) return { action: 'teach', text: raw };
     const m = raw.match(/^(?:zapamiętaj|naucz się|pamiętaj)(?=[\s,:])\s*[,:]?\s*(.+)$/isu), rest = m ? cleanFact(m[1]) : raw.replace(/[.!]+$/, '');
@@ -34,7 +40,21 @@ export const remember = {
   async run(i, ctx) {
     const before = allFacts(), undo = back(before);
     if (i.action === 'hello') { if (!ctx.openHello) return { say: 'Pytania na start otworzysz w dużym oknie Mika.' }; return ctx.openHello() ?? { say: 'Zadam Ci kilka pytań. Każde możesz pominąć.' }; }
-    if (i.action === 'list') { if (!before.length) return { say: 'Jeszcze nic o Tobie nie zapamiętałem. Powiedz na przykład „Moja żona to Anna” albo „Zapamiętaj, że mam uczulenie na orzechy”.' }; const show = before.slice(-6).reverse(); return { say: `Pamiętam ${before.length} ${plural(before.length, 'rzecz', 'rzeczy', 'rzeczy')}. ${before.length > 6 ? 'Ostatnie to: ' : ''}${show.map(describe).join('; ')}.`, picks: ctx.openMemory ? [{ label: 'Otwórz pamięć', run: () => ctx.openMemory() }] : [] }; }
+    if (i.action === 'list') {
+      const all = story({ ...settings, sos: sosList().map(p => p.name) }), open = ctx.openMemory ? [{ label: 'Otwórz pamięć', run: () => ctx.openMemory() }] : []; if (!all.length) return { say: 'Jeszcze nic o Tobie nie wiem. Powiedz „Poznajmy się”, a zadam Ci kilka pytań.' };
+      return { say: `${all.slice(0, 15).join(' ')}${all.length > 15 ? ' To nie wszystko, resztę zobaczysz w „Pamięć”.' : ''}`, picks: open };
+    }
+    if (i.action === 'sos') { const l = sosList(); return l.length ? { say: `${l.length > 1 ? 'Twoje kontakty awaryjne' : 'Twój kontakt awaryjny'}: ${l.map(p => p.name).join(', ')}.`, picks: l.map(p => ({ ...numberPick(p, { call: p }), label: `Zadzwoń: ${p.name}` })) } : { say: 'Nie masz jeszcze kontaktu awaryjnego. Powiedz „Dodaj kontakt awaryjny” i podaj imię.' }; }
+    if (i.action === 'sosOff') { const l = sosList(), hit = pickPeople(i.who, l); if (!hit.length) return { say: `Nie ma takiego kontaktu awaryjnego: ${i.who}.` }; const off = p => { removeSos(p.number); return { say: `Usunąłem z kontaktów awaryjnych: ${p.name}.` }; }; return hit.length === 1 ? off(hit[0]) : { say: 'Który usunąć?', picks: hit.map(p => numberPick(p, { run: () => ctx.reply(off(p)) })) }; }
+    if (i.action === 'sosAdd') {
+      const add = p => { try { addSos(p); return { say: `Kontakt awaryjny zapisany: ${p.name}. ${sosList().length > 1 ? `Masz ich ${sosList().length}.` : 'Możesz dodać kolejne.'}`, gesture: 'nod' }; } catch (e) { return { say: e.message }; } };
+      const m = i.who.match(/^(.*?)[\s,:]+(?:(?:numer|telefon|tel|nr)\.?\s+)?(\+?\d[\d -]{7,15})$/iu); if (m) return add({ name: cap(m[1]), number: m[2].trim() });
+      const own = isNative ? [{ label: 'Wybierz z kontaktów', run: async () => { try { const c = await Assistant.pickContact(); if (c?.number) ctx.reply(add(c)); } catch (e) { console.warn(e); ctx.reply({ say: e.message }); } } }] : []; if (!i.who) return { say: own.length ? 'Kogo dodać?' : 'Podaj imię i numer, na przykład „Dodaj kontakt awaryjny Anna 500 600 700”.', picks: own };
+      let hit = []; try { const f = await family(i.who); hit = f?.hit.length ? f.hit : pickPeople(i.who, await people()); } catch (e) { console.warn(e); }
+      return hit.length === 1 ? add(hit[0]) : hit.length ? { say: 'Pasuje kilka numerów. Który wybrać?', picks: hit.map(p => numberPick(p, { run: () => ctx.reply(add(p)) })) } : { say: `Nie mam numeru: ${i.who}. Podaj go od razu, na przykład „Dodaj kontakt awaryjny Anna 500 600 700”.`, picks: own };
+    }
+    if (i.action === 'myname') return { say: settings.userName ? `Masz na imię ${settings.userName}.` : 'Jeszcze nie wiem. Powiedz „Mam na imię”, a potem swoje imię.' };
+    if (i.action === 'likes') { const l = likes(); return { say: l.length ? l.join(' ') : 'Jeszcze nie wiem, co lubisz. Powiedz na przykład „Zapamiętaj, że lubię pierogi”.' }; }
     if (i.action === 'clear') return before.length ? { say: `Zapomnieć wszystko, co mam w pamięci? To ${before.length} ${plural(before.length, 'rzecz', 'rzeczy', 'rzeczy')}.`, picks: [{ label: 'Zapomnij wszystko', run: () => { clearFacts(); ctx.reply({ say: 'Zapomniałem wszystko.', undo }); } }, { label: 'Zostaw', run: () => ctx.reply({ say: 'Dobrze, pamiętam dalej.' }) }] } : { say: 'Moja pamięć jest pusta.' };
     if (i.action === 'forget') {
       const rel = relatives(i.text)?.list ?? [], cmd = expand(i.text), hit = [...new Set([...(cmd ? [cmd] : []), ...rel, ...(rel.length || cmd ? [] : [...personNamed(i.text), ...recall(i.text)])])];
@@ -56,12 +76,12 @@ export const remember = {
     if (i.action === 'fact') { const keep = () => { putFact(i.text); return { say: `Zapamiętałem: ${i.text}.`, gesture: 'nod', undo }; }; return SECRET.test(norm(i.text)) ? { say: 'Haseł i PIN-ów lepiej mi nie podawaj, bo pamięć nie jest zaszyfrowana.', picks: [{ label: 'Zapamiętaj mimo to', run: () => ctx.reply(keep()) }] } : keep(); }
     if (i.action === 'who') { const l = before.filter(f => f.kind === 'person' && i.rels.includes(f.rel)); if (!l.length) return { say: `Jeszcze tego nie wiem. Powiedz: „Zapamiętaj, że ${relLabel(i.rels[0])} to”, i podaj imię.` }; return { say: l.length === 1 ? `${my({ woman: /a$/.test(relLabel(l[0].rel)) && l[0].rel !== 'tata' })} ${relLabel(l[0].rel)} to ${l[0].name}.` : `${cap(l.map(describe).join(', '))}.` }; }
     if (i.action === 'name') { const p = personNamed(i.name)[0]; return { say: `${p.name} to ${my({ woman: /a$/.test(relLabel(p.rel)) && p.rel !== 'tata' }).toLowerCase().replace('t', 'T')} ${relLabel(p.rel)}.` }; }
-    const r = relatives(i.rel), p = r.list.find(x => x.phone); return p ? { say: `${cap(relLabel(p.rel))}, ${p.name}: ${p.phone}.`, picks: [{ label: 'Zadzwoń', call: { name: p.name, number: p.phone } }] } : { say: `Nie mam zapamiętanego numeru: ${r.rel.label}.` };
+    const r = relatives(i.rel), p = r.list.find(x => x.phone); return p ? { say: `${cap(relLabel(p.rel))}, ${p.name}: ${showNumber(p.phone)}.`, picks: [{ label: 'Zadzwoń', call: { name: p.name, number: p.phone } }] } : { say: `Nie mam zapamiętanego numeru: ${r.rel.label}.` };
   },
 };
 // Osobno i dalej w kolejce, żeby pytania o pogodę czy kalendarz szły najpierw tam, gdzie trzeba.
 export const recalled = {
   name: 'z_pamieci', local: true, description: 'Odpowiada z zapamiętanych faktów.', inputSchema: { type: 'object', properties: {} }, ui: true,
-  match: text => (/\?\s*$/.test(text) || /^(jak|kto|co|czego|gdzie|kiedy|ile|na co|podaj|przypomnij|pamietasz|czy)\b/.test(core(text))) && !/^(zapisz|zanotuj|dodaj)/.test(core(text)) && recall(text).length ? { q: text } : null,
-  run: ({ q }) => ({ say: `Pamiętam: ${recall(q).slice(0, 3).map(f => f.text).join('; ')}.` }),
+  match: text => (/\?\s*$/.test(text) || /^(jak|kto|co|czego|gdzie|kiedy|ile|na co|podaj|przypomnij|pamietasz|czy)\b/.test(core(text))) && !/^(zapisz|zanotuj|dodaj)|\b(lubisz|uwielbiasz|twoj\w*)\b/.test(core(text)) && recall(text).length ? { q: text } : null,
+  run: ({ q }) => ({ say: `Pamiętam: ${recall(q).slice(0, 3).map(f => toYou(f.text)).join('; ')}.` }),
 };

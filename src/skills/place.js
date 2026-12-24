@@ -2,7 +2,8 @@
 import { core } from './util.js';
 import { isNative, Assistant } from '../native.js';
 import { store } from '../settings.js';
-import { smsPicks, smsTo } from './phone.js';
+import { smsPicks, smsTo, numberPick } from './phone.js';
+import { sosList } from '../sos.js';
 const q = encodeURIComponent;
 const PLACES = [[/ladowani/, 'stacja ładowania samochodów'], [/stacj|paliw|benzyn|cpn/, 'stacja benzynowa'], [/aptek/, 'apteka'], [/szpital|\bsor\b/, 'szpital'], [/przychodni|lekarz/, 'przychodnia'], [/dentyst|stomatolog/, 'dentysta'], [/warsztat|mechanik/, 'warsztat samochodowy'], [/wulkaniz/, 'wulkanizacja'], [/lawet|pomoc\w* drogow/, 'pomoc drogowa'], [/bankomat/, 'bankomat'], [/policj|komisariat|komend/, 'komisariat policji'], [/parking/, 'parking'], [/hotel|nocleg/, 'hotel'], [/restauracj/, 'restauracja'], [/kawiarn/, 'kawiarnia'], [/pizz/, 'pizzeria'], [/piekarn/, 'piekarnia'], [/budowlan/, 'sklep budowlany'], [/sklep|market/, 'sklep spożywczy'], [/paczkomat/, 'paczkomat'], [/poczt/, 'poczta'], [/toalet|\bwc\b/, 'toaleta publiczna'], [/przystan/, 'przystanek'], [/dworzec|dworca/, 'dworzec'], [/myjni/, 'myjnia samochodowa'], [/fryzjer/, 'fryzjer'], [/bank/, 'bank'], [/weterynar/, 'weterynarz']];
 const HELP = { accident: 'Miałem wypadek i potrzebuję pomocy.', broken: 'Mam awarię i potrzebuję pomocy.', here: 'Oto moja lokalizacja.' };
@@ -55,7 +56,7 @@ export default {
     const go = async () => {
       let p; try { p = await here(); } catch (e) { return { say: e.message, ...(danger ? { picks: [sos] } : {}) }; }
       const body = helpText(i.why, p), place = p.address || `współrzędne ${dms(p)}`;
-      return { say: `${danger ? 'Jesteś tutaj' : 'Jesteś w miejscu'}: ${place}.`, lines: [`${p.address ? `Współrzędne: ${dms(p)}, d` : 'D'}okładność około ${p.off} m`], links: [{ url: mapLink(p), title: 'Pokaż na mapie' }], picks: [...(danger ? [sos] : []), ...smsPicks(body, to, ctx)] };
+      return { say: `${danger ? 'Jesteś tutaj' : 'Jesteś w miejscu'}: ${place}.`, lines: [`${p.address ? `Współrzędne: ${dms(p)}, d` : 'D'}okładność około ${p.off} m`], links: [{ url: mapLink(p), title: 'Pokaż na mapie' }], picks: [...(danger ? [sos] : []), ...smsPicks(body, to, ctx), ...(danger ? sosList().map(p => ({ ...numberPick(p, { call: p }), label: `Zadzwoń: ${p.name}` })) : [])] };
     };
     if (!danger) return go();
     go().then(r => ctx.reply(r), console.warn); // 112 pokazuję od razu, nie czekam na GPS

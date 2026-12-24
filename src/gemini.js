@@ -31,7 +31,7 @@ async function post(key, model, what, body, signal, free, onWait) {
   throw last;
 }
 async function* stream(key, model, body, signal, onModel, onWait) {
-  const { r, model: used } = await post(key, model, 'streamGenerateContent?alt=sse', body, signal, Boolean(onModel), onWait); onModel?.(used);
+  const { r, model: used } = await post(key, model, 'streamGenerateContent?alt=sse', body, signal, Boolean(onModel), onWait); onModel?.(used); if (onModel) onWait?.('got');
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '';
   for (;;) {
@@ -56,8 +56,9 @@ export async function askGemini({ key, model, system, history, text, image, mime
   // Szukanie w sieci to osobne zapytanie, bo Google nie zawsze pozwala łączyć je z funkcjami.
   if (web) functions.push({ name: 'szukaj_w_internecie', description: 'Szuka aktualnych informacji w Google i zwraca streszczenie.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } });
   const search = async query => {
+    onWait?.('web');
     let out = '';
-    for await (const c of stream(key, model, { contents: [{ role: 'user', parts: [{ text: query }] }], tools: [{ google_search: {} }] }, signal, () => {}, onWait)) {
+    for await (const c of stream(key, model, { contents: [{ role: 'user', parts: [{ text: query }] }], tools: [{ google_search: {} }] }, signal, () => {}, e => { if (e !== 'got') onWait?.(e); })) {
       const cand = c.candidates?.[0]; links.push(...grounding(cand));
       out += (cand?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('');
     }
@@ -75,6 +76,7 @@ export async function askGemini({ key, model, system, history, text, image, mime
     }
     const calls = parts.filter(p => p.functionCall);
     if (!calls.length) { if (finish === 'SAFETY' || finish === 'PROHIBITED_CONTENT') throw new Error('W tej sprawie nie mogę pomóc.'); break; }
+    if (calls.some(p => p.functionCall.name !== 'szukaj_w_internecie')) onWait?.('look');
     contents.push({ role: 'model', parts }); // razem z thoughtSignature, bez zmian
     contents.push({ role: 'user', parts: await Promise.all(calls.map(async ({ functionCall: f }) => {
       let result;
@@ -86,7 +88,7 @@ export async function askGemini({ key, model, system, history, text, image, mime
         }
       } catch (e) { if (e?.name === 'AbortError') throw e; result = `Błąd: ${e.message}`; }
       return { functionResponse: { ...(f.id ? { id: f.id } : {}), name: f.name, response: { result } } };
-    })) });
+    })) }); onWait?.('read');
   }
   if (!full.trim()) throw new Error('Nie dostałem odpowiedzi. Spróbuj jeszcze raz.');
   return { text: full.trim(), links: [...new Map(links.map(l => [l.url, l])).values()].slice(0, 4) };

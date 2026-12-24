@@ -1,7 +1,7 @@
 const KEY = 'android-agent';
 const defaults = {
   agentName: 'Miko', userName: '', city: '', voice: '', rate: 1.05, handsFree: true, aiEnabled: true,
-  provider: 'claude', apiKey: '', geminiKey: '', geminiModel: 'gemini-3.8-flash', model: 'claude-opus-5-6', agent: '', offerFrom: '', topics: [], topicsDaily: false, alertsDaily: false, theme: '', vtKey: '', trTo: 'en-GB', updates: true, morning: '', sosName: '', sosPhone: '', hey: false, googleSyncId: '', googleSyncSecret: '', googleClientId: '',
+  provider: 'claude', apiKey: '', geminiKey: '', geminiModel: 'gemini-3.8-flash', model: 'claude-opus-5-6', agent: '', offerFrom: '', topics: [], topicsDaily: false, alertsDaily: false, theme: '', vtKey: '', trTo: 'en-GB', updates: true, morning: '', sosName: '', sosPhone: '', sosMore: [], hey: false, googleSyncId: '', googleSyncSecret: '', googleClientId: '',
 };
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const watchers = [], tell = k => watchers.forEach(f => f(k));

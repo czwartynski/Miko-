@@ -31,7 +31,7 @@
 <main>
   <div id="captions" aria-live="polite">
     <p id="you"></p>
-    <p id="wait"></p>
+    <p id="wait"></p><button type="button" class="copy" id="wait-stop" hidden>Przerwij</button>
     <p id="reply">Cześć! Dotknij mikrofonu i zapytaj mnie o coś.</p>
     <div id="links"></div>
   </div>
@@ -328,7 +328,7 @@
   <fieldset><legend>Asystent</legend>
     <label>Imię asystenta<input id="agentName" maxlength="20"></label>
     <label>Twoje imię<input id="userName" maxlength="30" autocomplete="given-name"></label>
-    <div class="row"><label>Bliska osoba<input id="sosName" type="text" autocomplete="off" placeholder="np. Anna"></label><label>Jej telefon<input id="sosPhone" type="tel" autocomplete="off"></label></div><p>Do niej przygotuję SMS z lokalizacją, gdy powiesz „Miałem wypadek” albo „Wyślij moją lokalizację”.</p>
+    <h3>Kontakty awaryjne</h3><div id="sos-box"></div><p id="sos-info" role="status"></p><p>Do nich przygotuję SMS z lokalizacją, gdy powiesz „Miałem wypadek” albo „Wyślij moją lokalizację”.</p>
     <label>Poranny skrót dnia o godzinie (puste pole wyłącza)<input id="morning" type="time"></label><p id="morning-info" role="status"></p>
     <label>Twoje miasto (do pogody)<input id="city" maxlength="60" placeholder="np. Kraków"></label>
   </fieldset>

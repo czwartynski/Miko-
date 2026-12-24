@@ -60,7 +60,7 @@ async function askGoogle(text, { onText, onWait, signal, ctx, agent, image }) {
   });
 }
 
-async function askApi(text, { onText, signal, ctx, agent, image }) {
+async function askApi(text, { onText, onWait, signal, ctx, agent, image }) {
   const [{ default: Anthropic }, { betaTool }] = await Promise.all([import('@anthropic-ai/sdk'), import('@anthropic-ai/sdk/helpers/beta/json-schema')]);
   const client = new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true });
   const links = [];
@@ -80,9 +80,11 @@ async function askApi(text, { onText, signal, ctx, agent, image }) {
     tools: [...tools, ...(agent.web ? [{ type: 'web_search_20260318', name: 'web_search', max_uses: 3, user_location: { type: 'approximate', country: 'PL', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }] : [])],
     messages: [...history.slice(-20), { role: 'user', content: image ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await toBase64(image) } }, { type: 'text', text }] : text }],
   }, { signal });
-  let full = '', stop = null;
+  let full = '', stop = null, round = 0;
   for await (const stream of runner) {
     for await (const ev of stream) {
+      if (ev.type === 'message_start') onWait?.(round++ ? 'read' : 'got');
+      if (ev.type === 'content_block_start') { const what = { thinking: 'think', server_tool_use: 'web', web_search_tool_result: 'read', tool_use: 'look' }[ev.content_block?.type]; if (what) onWait?.(what); }
       if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { full += ev.delta.text; onText(ev.delta.text); }
       if (ev.type === 'content_block_delta' && ev.delta.type === 'citations_delta' && ev.delta.citation.url) links.push({ url: ev.delta.citation.url, title: ev.delta.citation.title ?? ev.delta.citation.url });
       if (ev.type === 'message_delta') stop = ev.delta.stop_reason;

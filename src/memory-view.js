@@ -16,7 +16,7 @@ export function createMemory({ ctx }) {
     $('mem-list').replaceChildren(...[['person', 'Osoby'], ['fact', 'Fakty'], ['command', 'Twoje polecenia']].flatMap(([k, t]) => { const l = all.filter(f => f.kind === k); return l.length ? [el('h3', { textContent: t }), ...l.map(row)] : []; }));
   }
   $('mem-form').onsubmit = async e => {
-    e.preventDefault(); const v = $('mem-text').value.trim(); if (!v) return; const say = r => { info(r.say); $('mem-picks').replaceChildren(...(r.picks ?? []).filter(p => p.run).map(p => el('button', { type: 'button', textContent: p.label, onclick: () => p.run() }))); list(); };
+    e.preventDefault(); const v = $('mem-text').value.trim(); if (!v) return; const say = r => { info(r.say); $('mem-picks').replaceChildren(...(r.picks ?? []).filter(p => p.run).map(p => el('button', { type: 'button', textContent: p.label, onclick: () => p.run() }, ...(p.small ? [el('small', { textContent: p.small })] : [])))); list(); };
     try { const hit = remember.match(v), i = hit && /^(people|teach|me|fact)$/.test(hit.action) ? hit : remember.match(`Zapamiętaj, że ${v}`); if (!i) return info('Nie rozumiem. Napisz na przykład „Moja żona to Anna”.'); say(await remember.run(i, { ...ctx, openMemory: null, reply: say })); $('mem-text').value = ''; } catch (x) { console.warn(x); info(x.message); }
   };
   return { open() { info(''); $('mem-picks').replaceChildren(); list(); $('dlg-memory').showModal(); }, refresh: list };

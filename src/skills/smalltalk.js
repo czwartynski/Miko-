@@ -26,6 +26,7 @@ export default {
     if (/^(nudzi mi sie|nudze sie|zabaw mnie)$/.test(t)) return { k: 'bored' };
     if (/^(jestem|czuje sie) (\w+ )?(smutn\w+|zmeczon\w+|zle|przybit\w+|samotn\w+)$|^smutno mi$|^mam (zly|kiepski) (dzien|humor)$/.test(t)) return { k: 'sad' };
     if (/^(miko )?((czy )?(ty )?(mnie )?slyszysz( mnie)?|jestes( tam)?|test|proba|raz dwa trzy)$/.test(t)) return { k: 'here' };
+    if (/^(a )?(co|kogo) (ty )?(najbardziej )?(lubisz|uwielbiasz)( robic)?$|^(jakie|jaki|jaka) (jest )?(masz )?(twoj\w* )?ulubion\w+ \w+$/.test(t)) return { k: 'likes' };
     return null;
   },
   run({ k }, ctx) {
@@ -38,6 +39,7 @@ export default {
       bye: { say: `Do usłyszenia${who}!`, gesture: 'wave' },
       age: { say: 'Jestem całkiem młody, a z każdą wersją trochę mądrzejszy.', gesture: 'happy' },
       maker: { say: 'Zbudował mnie ktoś, kto chciał mieć w telefonie pomocnego androida. Mój kod jest otwarty na GitHubie.' },
+      likes: { say: 'Lubię rozmowy, taniec robota i pełną baterię. A Ty? Powiedz na przykład „Zapamiętaj, że lubię pierogi”.', gesture: 'happy' },
       kind: { say: pick(['Dobrze, że jesteś.', 'Radzisz sobie lepiej, niż Ci się wydaje.', 'Dziś też dasz radę, a ja pomogę.']), gesture: 'happy' },
       sing: { say: 'La, la, la! Lepiej macham, niż śpiewam.', gesture: 'wave' },
       ok: { say: pick(['Jasne. Jestem tu, gdyby co.', 'Dobrze. Pytaj śmiało.']), gesture: 'nod' },

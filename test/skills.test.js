@@ -558,7 +558,7 @@ test('przełączanie AI poleceniem', async () => {
 });
 
 test('czekanie na AI: zdania zależnie od czasu i zdarzeń', async () => {
-  const { waitNote } = await import('../src/wait.js'); assert.match(waitNote(1, ''), /Czekam na odpowiedź/); assert.match(waitNote(12, ''), /Jeszcze czekam/); assert.match(waitNote(3, 'busy'), /zajęte/); assert.match(waitNote(5, 'other'), /inny/); assert.match(waitNote(50, 'busy'), /przerwać/);
+  const { waitFace, waitNote } = await import('../src/wait.js'); assert.match(waitNote(1, '', 'Gemini'), /Łączę się z Gemini/); assert.match(waitNote(3, ''), /wysłane.*Czekam/); assert.match(waitNote(8, ''), /Szukam odpowiedzi/); assert.match(waitNote(8, 'web'), /internecie/); assert.match(waitNote(1, 'think'), /Zastanawiam/); assert.deepEqual([waitFace(1, ''), waitFace(1, 'got'), waitFace(8, ''), waitFace(8, 'busy')], ['klepsydra', 'lupa', 'lupa', 'klepsydra']); assert.match(waitNote(3, 'busy'), /zajęte/); assert.match(waitNote(5, 'other'), /inny/); assert.match(waitNote(50, 'busy'), /przerwać/);
 });
 test('pamięć: osoby, fakty, własne polecenia i zapominanie', async () => {
   const m = await import('../src/memory.js'), { smsTo } = await import('../src/skills/phone.js'), ctx = { reply() {} }, say = async q => { const f = findSkills(q)[0]; return (await f.skill.run(f.input, ctx)).say; }; m.clearFacts();
@@ -570,4 +570,25 @@ test('pamięć: osoby, fakty, własne polecenia i zapominanie', async () => {
   await say('Gdy powiem wychodzę, to pokaż listę zakupów'); assert.equal(m.expand('Wychodzę!').run, 'pokaż listę zakupów'); assert.equal(m.expand('wychodzę z domu'), null); assert.match(await say('Gdy powiem abc, to zrób bzdurę'), /Nie znam polecenia/);
   assert.doesNotMatch(m.forAI(), /600|wychodzę/); assert.match(m.forAI(), /mama: Krystyna/); for (const [q, n] of [['Zapamiętaj, gdzie zaparkowałem', 'lokalizacja'], ['Zapamiętaj, że ubezpieczenie auta kończy się 15 maja', 'wazne_daty'], ['Zapisz notatkę: kod do bramy', 'notatki'], ['Mam na imię Jan', 'pamiec']]) assert.equal(first(q)?.[0], n, q);
   const { snapshot, applyChanges } = await import('../src/sync.js'); assert.ok(Object.keys(snapshot()).some(k => k.startsWith('F:'))); await say('Zapomnij o kodzie do bramy'); assert.equal(m.recall('kod do bramy').length, 0); for (const r of m.RELATIONS) assert.notEqual(m.relGen(r.key), r.key, r.key), assert.equal(m.relOf(m.relGen(r.key))?.key, r.key, r.key); m.clearFacts();
+});
+test('co o mnie wiesz: Miko opowiada całą pamięć', async () => {
+  const m = await import('../src/memory.js'), { saveSettings } = await import('../src/settings.js'), say = async q => { const f = findSkills(q)[0]; return (await f.skill.run(f.input, { reply() {} })).say; }; m.clearFacts(); saveSettings({ userName: '', city: '', sosName: '', sosPhone: '' });
+  assert.match(await say('Co o mnie wiesz?'), /Jeszcze nic/); assert.match(await say('Jak mam na imię?'), /Jeszcze nie wiem/); saveSettings({ userName: 'Jan', city: 'Tarnów', sosName: 'Anna', sosPhone: '500600700' });
+  for (const q of ['Mój brat to Adam', 'Moje wnuki to Kuba, Zosia i Jan', 'Zapamiętaj, że lubię pierogi', 'Zapamiętaj, że mam uczulenie na orzechy', 'Gdy powiem wychodzę, to pokaż listę zakupów']) await say(q);
+  const all = 'Masz na imię Jan. Twoja miejscowość to Tarnów. Twój brat to Adam. Twoi wnukowie to Kuba i Jan. Twoja wnuczka to Zosia. Kontakt awaryjny to Anna. Lubisz pierogi. Masz uczulenie na orzechy. Znam też Twoje polecenia: „wychodzę”.';
+  for (const q of ['Co o mnie wiesz?', 'Miko, powiedz mi co o mnie wiesz', 'Opowiedz o mnie', 'Co już o mnie pamiętasz?']) assert.equal(await say(q), all, q);
+  assert.equal(await say('Co lubię?'), 'Lubisz pierogi.'); assert.equal(await say('Jak mam na imię?'), 'Masz na imię Jan.'); assert.match(await say('Na co mam uczulenie?'), /masz uczulenie/); assert.equal(first('Co lubisz?')[0], 'rozmowa'); assert.equal(first('Jak ma na imię mój brat?')[1].action, 'who'); m.clearFacts(); saveSettings({ userName: '', city: '', sosName: '', sosPhone: '' });
+});
+test('kontakty awaryjne: kilka osób i numer pod nazwą', async () => {
+  const s = await import('../src/sos.js'), { saveSettings, settings } = await import('../src/settings.js'), { smsTo, smsPicks } = await import('../src/skills/phone.js'), ctx = { reply() {} }, run = async q => { const f = findSkills(q)[0]; return f.skill.run(f.input, ctx); }, say = async q => (await run(q)).say;
+  saveSettings({ sosName: 'Anna', sosPhone: '500600700', sosMore: undefined }); assert.deepEqual(s.sosList(), [{ name: 'Anna', number: '500600700' }], 'stary zapis nadal działa');
+  assert.match(await say('Dodaj kontakt awaryjny Marek 600 100 200'), /Marek.*Masz ich 2/); assert.match(await say('Moim kontaktem awaryjnym jest Ewa, numer 700800900'), /Ewa/); await say('Dodaj kontakt awaryjny Mareczek 600100200'); assert.deepEqual(s.sosList().map(p => p.name), ['Anna', 'Mareczek', 'Ewa']); assert.equal(settings.sosPhone, '500600700');
+  assert.match(await say('Kto jest moim kontaktem awaryjnym?'), /Anna, Mareczek, Ewa/); const p = smsPicks('x', await smsTo(), ctx); assert.deepEqual(p.slice(0, 3).map(x => [x.label, x.small]), [['SMS: Anna', '500 600 700'], ['SMS: Mareczek', '600 100 200'], ['SMS: Ewa', '700 800 900']]);
+  assert.equal((await run('Zadzwoń do kontaktu awaryjnego')).picks.length, 3); assert.match(await say('Usuń kontakt awaryjny Anna'), /Anna/); assert.equal(settings.sosName, 'Mareczek'); s.addSos({ name: 'c', number: '111111111' }); s.addSos({ name: 'd', number: '222222222' }); s.addSos({ name: 'e', number: '333333333' }); assert.throws(() => s.addSos({ name: 'f', number: '444444444' }), /najwyżej 5/);
+  assert.equal(s.showNumber('+48500600700'), '+48 500 600 700'); assert.equal(s.showNumber('112'), '112'); assert.notEqual(first('Jaki jest numer alarmowy?')[0], 'pamiec'); s.setSos([]);
+});
+test('czekanie na AI: przycisk po 10 sekundach i koniec po 90', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1e6 }); globalThis.document ??= { body: { dataset: {}, classList: { add() {}, remove() {} } } };
+  const { createWait } = await import('../src/wait.js'), el = () => ({ textContent: '', setAttribute() {}, removeAttribute() {} }), button = { hidden: true }, w = createWait({ text: el(), status: el(), face() {}, button }); let over = 0;
+  const run = s => { for (let i = 0; i < s; i++) t.mock.timers.tick(1000); }; w.start('Myślę', () => over++); run(8); assert.equal(button.hidden, true); run(5); assert.equal(button.hidden, false); run(70); assert.equal(over, 0); run(12); assert.equal(over, 1); assert.equal(button.hidden, true); run(100); assert.equal(over, 1); w.start('x', () => over++); run(5); w.stop(); run(200); assert.equal(over, 1);
 });

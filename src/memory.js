@@ -48,6 +48,22 @@ export function recall(q) {
   const w = norm(q).split(/[^\p{L}\d]+/u).filter(x => x && !SKIP.test(x)); if (!w.length || (w.length === 1 && w[0].length < 4)) return [];
   return allFacts().filter(f => f.kind === 'fact').map(f => ({ f, words: norm(f.text).split(/[^\p{L}\d]+/u) })).filter(({ words }) => w.every(x => words.some(y => wordScore(x, y) > 0 || (x.length > 5 && y.startsWith(x.slice(0, -2)))))).map(({ f }) => f).reverse();
 }
+// „mam uczulenie” -> „masz uczulenie”: fakt opowiedziany jego właścicielowi. Tylko pewne zamiany, reszta zostaje, jak była.
+const YOU = { mam: 'masz', jestem: 'jesteś', lubię: 'lubisz', uwielbiam: 'uwielbiasz', wolę: 'wolisz', noszę: 'nosisz', biorę: 'bierzesz', mieszkam: 'mieszkasz', pracuję: 'pracujesz', piję: 'pijesz', jem: 'jesz', jeżdżę: 'jeździsz', słucham: 'słuchasz', mogę: 'możesz', nienawidzę: 'nienawidzisz', mnie: 'Ciebie', mi: 'Ci', mój: 'Twój', moja: 'Twoja', moje: 'Twoje', mojego: 'Twojego', mojej: 'Twojej', moim: 'Twoim', moją: 'Twoją', moi: 'Twoi', moich: 'Twoich' };
+export const toYou = s => s.replace(/\p{L}+/gu, w => YOU[w.toLowerCase()] ?? w);
+const MANY = { brat: 'Twoi bracia', siostra: 'Twoje siostry', syn: 'Twoi synowie', corka: 'Twoje córki', wnuczka: 'Twoje wnuczki', wnuk: 'Twoi wnukowie', babcia: 'Twoje babcie', dziadek: 'Twoi dziadkowie', ciocia: 'Twoje ciocie', wujek: 'Twoi wujkowie', kuzynka: 'Twoje kuzynki', kuzyn: 'Twoi kuzyni', przyjaciolka: 'Twoje przyjaciółki', przyjaciel: 'Twoi przyjaciele', sasiadka: 'Twoje sąsiadki', sasiad: 'Twoi sąsiedzi' };
+const LIKE = /^(moj\w* ulubion|(nie )?(lubi|uwielbia|wole|kocham|nienawidz|przepada))/;
+export const isLike = f => f.kind === 'fact' && LIKE.test(norm(f.text));
+const and = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} i ${l.at(-1)}`, up = s => s.replace(/^\p{Ll}/u, c => c.toUpperCase());
+export const likes = () => allFacts().filter(isLike).map(f => `${up(toYou(f.text))}.`);
+// Odpowiedź na „Co o mnie wiesz?”: całe zdania, gotowe do przeczytania na głos.
+export function story({ userName, city, sos = [] } = {}) {
+  const all = allFacts(), out = [], rel = new Map(); if (userName) out.push(`Masz na imię ${userName}.`); if (city) out.push(`Twoja miejscowość to ${city}.`);
+  for (const p of all.filter(f => f.kind === 'person')) rel.set(p.rel, [...(rel.get(p.rel) ?? []), p.name]);
+  for (const [k, names] of rel) { const woman = REL.find(r => r.key === k)?.woman; out.push(names.length > 1 ? `${MANY[k] ?? up(relLabel(k))} to ${and(names)}.` : `${woman ? 'Twoja' : 'Twój'} ${relLabel(k)} to ${names[0]}.`); }
+  if (sos.length) out.push(`${sos.length > 1 ? 'Kontakty awaryjne' : 'Kontakt awaryjny'} to ${and(sos)}.`); out.push(...likes(), ...all.filter(f => f.kind === 'fact' && !isLike(f)).map(f => `${up(toYou(f.text))}.`));
+  const c = all.filter(f => f.kind === 'command').map(f => `„${f.phrase}”`); if (c.length) out.push(`Znam też Twoje polecenia: ${and(c)}.`); return out;
+}
 // Dla modułu AI: krótko i bez numerów telefonów.
 export function forAI() { const lines = allFacts().filter(f => f.kind !== 'command').slice(-60).map(f => f.kind === 'person' ? `${relLabel(f.rel)}: ${f.name}` : f.text.slice(0, 200)); return lines.join('\n').slice(0, 3000); }
 // ---- rozumienie zdań

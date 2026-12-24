@@ -10,6 +10,7 @@ import { serverTrouble, checkKey, aiAvailable, askAI, clearHistory, explainError
 import { createWait } from './wait.js';
 import { expand } from './memory.js';
 import { geocode } from './skills/weather.js';
+import { sosEditor } from './sos.js';
 import { createInterview } from './interview.js';
 import { createHello, helloDone, skipHello } from './hello.js';
 import { createMemory } from './memory-view.js';
@@ -75,7 +76,8 @@ let state = 'idle', android = null, abort = null, viaVoice = false, turn = 0;
 try { if (!talk) android = createAndroid($('stage')); }
 catch (e) { console.error(e); $('stage').hidden = true; } // telefon bez WebGL: zostaje rozmowa
 
-const wait = createWait({ text: $('wait'), status: $('status'), face: on => android?.setWaiting(on) });
+const wait = createWait({ text: $('wait'), status: $('status'), face: on => android?.setWaiting(on), button: $('wait-stop') });
+$('wait-stop').onclick = () => { interrupt(); show(null, 'Przerwane. O co chcesz zapytać?'); };
 function setState(s) {
   state = s; document.body.dataset.state = s; if (s !== 'thinking') wait.stop();
   $('status').textContent = STATUS[s];
@@ -193,7 +195,7 @@ function answer(you, r) {
   lastSaid = r.say;
   show(you, r.show ?? r.say, r.links);
   if (r.lines) { const ul = document.createElement('ul'); ul.append(...r.lines.map(t => Object.assign(document.createElement('li'), { textContent: t }))); $('links').append(ul); }
-  for (const p of r.picks ?? []) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: p.label }); b.onclick = () => p.ask ? b.dataset.sure ? (p.run(), answer('', { say: 'Usunięte.' })) : (b.dataset.sure = 1, b.textContent = 'Na pewno?') : p.run ? p.run() : p.call ? answer('', { say: `Dzwonię: ${p.call.name}.`, call: p.call }) : eventsView.open(p.event); $('links').append(b); }
+  for (const p of r.picks ?? []) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: p.label }); if (p.small) b.append(Object.assign(document.createElement('small'), { textContent: p.small })); b.onclick = () => p.ask ? b.dataset.sure ? (p.run(), answer('', { say: 'Usunięte.' })) : (b.dataset.sure = 1, b.textContent = 'Na pewno?') : p.run ? p.run() : p.call ? answer('', { say: `Dzwonię: ${p.call.name}.`, call: p.call }) : eventsView.open(p.event); $('links').append(b); }
   if (r.call) dial(r.call);
   if (r.undo) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Cofnij' });
@@ -287,7 +289,7 @@ async function converse(text, mine, ctl, extra, image, agentId) {
   let whole = '';
   const agent = pickAgent(text, agentId ?? settings.agent);
   android?.setGlow(agent.color); $('status').textContent = agent.id === 'rozmowa' ? 'Myślę' : `Myśli ${agent.name}`;
-  speaker.begin(); wait.start($('status').textContent);
+  speaker.begin(); wait.start($('status').textContent, () => { if (mine !== turn) return; interrupt(); answer(text, { say: 'Nie dostałem odpowiedzi od AI przez półtorej minuty, więc przestałem czekać. Sprawdź internet albo spróbuj jeszcze raz.', picks: [{ label: 'Spróbuj ponownie', run: () => ask(text, image, agentId) }] }); }, isClaudeHost || settings.provider !== 'gemini' ? 'Claude' : 'Gemini');
   const split = sentenceSplitter(s => speaker.push(plain(s)));
   const r = await askAI(text, { signal: ctl.signal, ctx, extra, image, agent, hostCalendar, onWait: e => { if (mine === turn) wait.note(e); }, onText: d => {
     if (mine !== turn) return;
@@ -491,7 +493,7 @@ $('acc-sync').onclick = () => sync.run();
 $('acc-pin').onclick = () => navigator.clipboard.writeText($('acc-pin').textContent).catch(() => {});
 
 // ---- ustawienia
-const FIELDS = ['agentName', 'userName', 'city', 'sosName', 'sosPhone', 'voice', 'rate', 'handsFree', 'aiEnabled', 'provider', 'apiKey', 'model', 'geminiKey', 'geminiModel', 'vtKey', 'googleSyncId', 'googleSyncSecret', 'googleClientId'];
+const FIELDS = ['agentName', 'userName', 'city', 'voice', 'rate', 'handsFree', 'aiEnabled', 'provider', 'apiKey', 'model', 'geminiKey', 'geminiModel', 'vtKey', 'googleSyncId', 'googleSyncSecret', 'googleClientId'];
 function applyName() { $('name').textContent = settings.agentName; }
 function showProvider() { for (const b of document.querySelectorAll('[data-provider]')) b.hidden = b.dataset.provider !== settings.provider && !(desktop && b.dataset.provider === 'gemini'); }
 async function loadGeminiModels() {
@@ -513,6 +515,7 @@ $('btn-settings').onclick = () => { showPermissions($('perms')).catch(console.wa
   document.querySelectorAll('.standalone').forEach(e => { e.hidden = isClaudeHost; });
   $('vt').hidden = !canScan; $('account').hidden = isClaudeHost; if (!isClaudeHost) showAccount(); $('google').hidden = isClaudeHost || isNative || Boolean(desktop) || calendarOn(); $('gemini-voice').hidden = !desktop;
   for (const f of FIELDS) { const el = $(f); if (el.type === 'checkbox') el.checked = settings[f]; else el.value = settings[f]; }
+  $('sos-info').textContent = ''; sosEditor($('sos-box'), t => { $('sos-info').textContent = t; });
   $('redirect').textContent = redirectUri();
   $('google-state').textContent = googleReady() ? 'Połączony, tylko do odczytu.' : 'Niepołączony. Potrzebny jest darmowy identyfikator z Google Cloud, instrukcja jest w pliku README.';
   $('btn-google').textContent = googleReady() ? 'Rozłącz' : 'Połącz kalendarz główny';

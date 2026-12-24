@@ -2,6 +2,7 @@
 import { allFacts, patchFact, putFact, putPerson, RELATIONS } from './memory.js';
 import { saveSettings, settings, store } from './settings.js';
 import { isNative, Assistant } from './native.js';
+import { sosEditor } from './sos.js';
 import { norm } from './skills/util.js';
 const $ = id => document.getElementById(id), el = (t, p, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 const PHONE = /^\+?[\d -]{3,16}$/;
@@ -17,10 +18,7 @@ export function createHello({ tell }) {
   const STEPS = [
     ['Jak masz na imię?', 'Tak będę się do Ciebie zwracać.', box => { const [i, l] = field('Twoje imię', { value: settings.userName, maxLength: 30 }); box.append(l); return () => saveSettings({ userName: i.value.trim() }); }],
     ['Gdzie mieszkasz?', 'Wystarczy miejscowość. Dzięki niej podam pogodę bez dopytywania.', box => { const [i, l] = field('Miejscowość', { value: settings.city, placeholder: 'np. Tarnów' }); box.append(l); return () => saveSettings({ city: i.value.trim() }); }],
-    ['Kto jest Twoim kontaktem awaryjnym?', 'Do tej osoby przygotuję SMS z lokalizacją, gdy powiesz „Miałem wypadek”. Wysyłasz go zawsze Ty.', box => {
-      const [a, la] = field('Imię', { value: settings.sosName, placeholder: 'np. Anna' }), [b, lb] = field('Telefon', { type: 'tel', value: settings.sosPhone });
-      box.append(...fromPhone(c => { a.value = c.name; b.value = c.number; }), la, lb); return () => { const phone = phoneOk(b.value.trim()); if (a.value.trim() && !phone) throw new Error('Podaj też numer telefonu.'); saveSettings({ sosName: a.value.trim(), sosPhone: phone }); };
-    }],
+    ['Kto jest Twoim kontaktem awaryjnym?', 'Do tych osób przygotuję SMS z lokalizacją, gdy powiesz „Miałem wypadek”. Możesz dodać kilka. SMS wysyłasz zawsze Ty.', box => sosEditor(box, info)],
     ['Kto jest Ci bliski?', 'Potem zadziała na przykład „Zadzwoń do mamy”. Możesz dodać kilka osób.', box => {
       const rel = el('select', {}, ...RELATIONS.map(r => el('option', { value: r.key, textContent: r.label }))), [a, la] = field('Imię', { placeholder: 'np. Anna' }), [b, lb] = field('Telefon (nieobowiązkowo)', { type: 'tel' }), out = el('p', {}); let contact = '';
       const show = () => { out.textContent = allFacts().filter(f => f.kind === 'person').map(f => `${RELATIONS.find(r => r.key === f.rel)?.label ?? f.rel}: ${f.name}`).join(', '); };

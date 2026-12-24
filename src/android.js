@@ -214,13 +214,17 @@ export function createAndroid(canvas) {
     ctx.save(); glass(); ctx.clip(); ctx.shadowBlur = 0; ctx.fillStyle = '#ffd36b'; const top = -H * 0.72 * (1 - run); ctx.fillRect(-W, top, 2 * W, -top); const heap = H * 0.72 * run; ctx.beginPath(); ctx.moveTo(-W * 1.5, H); ctx.quadraticCurveTo(0, H - heap * 1.9, W * 1.5, H); ctx.fill(); if (run < 1) ctx.fillRect(-4, 0, 8, H); ctx.restore();
     glass(); ctx.stroke(); ctx.lineWidth = 20; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-W - 14, s * H); ctx.lineTo(W + 14, s * H); ctx.stroke(); } ctx.restore();
   }
+  function drawLens(t) { // lupa, która rozgląda się po ekranie
+    const a = reduced ? 0 : t * 2.1; ctx.save(); ctx.translate(300 + Math.cos(a) * 64, 196 + Math.sin(a * 2) * 26); ctx.lineWidth = 19; ctx.beginPath(); ctx.arc(0, 0, 76, 0, 7); ctx.stroke();
+    ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(128, 128); ctx.stroke(); ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 12; ctx.shadowBlur = 0; ctx.beginPath(); ctx.arc(0, 0, 46, Math.PI, Math.PI * 1.5); ctx.stroke(); ctx.restore();
+  }
   function drawFace(t) {
     const W = 640, H = 440, color = '#' + glowColor.getHexString();
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = ctx.strokeStyle = color;
     ctx.shadowColor = color; ctx.shadowBlur = 22;
     ctx.lineCap = ctx.lineJoin = 'round';
-    if (waiting) { drawGlass(t, color); faceTex.needsUpdate = true; return; }
+    if (waiting) { if (waiting === 'lupa') drawLens(t); else drawGlass(t, color); faceTex.needsUpdate = true; return; }
     const ex = cur.eyeX * 26, ey = -cur.eyeY * 20;
     for (const s of [-1, 1]) {
       const x = W / 2 + s * 118 + ex, y = 178 + ey;
