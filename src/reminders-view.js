@@ -1,8 +1,8 @@
 // Okno „Przypomnienia”: dodawanie, zmiana i usuwanie, także cyklicznych (leki, rachunki).
-import { addReminder, markDone, moveReminder, removeReminder, upcoming, waiting } from './reminders.js';
+import { addReminder, loud, setLoud, testSound, markDone, moveReminder, removeReminder, upcoming, waiting } from './reminders.js';
 import { reminderToCalendar } from './skills/event.js';
-import { isNative } from './native.js';
-import { meetingsOn, setMeetings, todayEvents } from './meetings.js';
+import { isNative, Assistant } from './native.js';
+import { meetingsOn, refreshMeetings, setMeetings, todayEvents } from './meetings.js';
 import { describeReminder, when } from './skills/reminder.js';
 import { localDate } from './skills/util.js';
 const $ = id => document.getElementById(id);
@@ -51,6 +51,11 @@ export function createReminders({ persistent }) {
     } catch (e) { console.warn(e); $('rem-today').replaceChildren(); }
   }
   $('rem-meet').onchange = async () => { const on = $('rem-meet').checked; try { await setMeetings(on); info(on ? 'Będę przypominać o spotkaniach pół godziny wcześniej.' : 'Nie będę przypominać o spotkaniach.'); } catch (e) { console.warn(e); $('rem-meet').checked = false; info(e.message); } today(); };
+  $('rem-sound').hidden = !isNative; const say = t => { $('rem-sound-info').textContent = t; };
+  const WHY = { off: 'Telefon nie pozwala mi pokazywać powiadomień. Włącz je przyciskiem „Powiadomienia w telefonie”.', channel: 'W telefonie wyciszono moje przypomnienia. Włącz im dźwięk przyciskiem „Powiadomienia w telefonie”.', volume: 'Telefon ma teraz wyciszone powiadomienia. Podkręć głośność albo zaznacz dzwonienie jak budzik.', volumeLoud: 'Głośność budzika w telefonie jest na zerze. Podkręć ją.', background: 'Telefon ogranicza mnie w tle. W ustawieniach aplikacji, w części „Bateria”, wybierz „Bez ograniczeń”.' };
+  $('rem-loud').onchange = async () => { try { await setLoud($('rem-loud').checked); await refreshMeetings(); say(loud() ? 'Zadzwonię także wtedy, gdy telefon jest wyciszony.' : 'Zadzwonię tak głośno, jak inne powiadomienia.'); } catch (e) { console.warn(e); say('Nie udało się zmienić dźwięku. Spróbuj ponownie.'); } };
+  $('rem-test').onclick = async () => { try { const why = await testSound(); say(WHY[why === 'volume' && loud() ? 'volumeLoud' : why] ?? 'Zamknij mnie teraz i poczekaj 10 sekund. Jeśli nie usłyszysz dzwonka, w ustawieniach aplikacji, w części „Bateria”, wybierz „Bez ograniczeń”.'); } catch (e) { console.warn(e); say('Nie udało się ustawić próby.'); } };
+  for (const [id, what] of [['rem-phone', 'notifications'], ['rem-app', 'app']]) $(id).onclick = () => Assistant.phoneSettings({ what }).catch(console.warn);
   $('rem-kind').onchange = form; $('rem-cancel').onclick = () => { reset(); info(''); };
   $('rem-form').onsubmit = async e => {
     e.preventDefault(); $('rem-links').replaceChildren(); const text = $('rem-text').value.trim(), k = $('rem-kind').value, clock = [...new Set(times)].sort();
@@ -69,5 +74,5 @@ export function createReminders({ persistent }) {
       } catch (x) { console.warn(x); info(`Przypomnienie zapisane, ale nie w kalendarzu: ${x.message}`); }
     } catch (x) { console.warn(x); info(x.message); }
   };
-  return { open() { $('rem-links').replaceChildren(); reset(); info(''); list(); today(); if (!$('dlg-rem').open) $('dlg-rem').showModal(); $('dlg-rem').scrollTop = 0; }, refresh: list };
+  return { open() { $('rem-loud').checked = loud(); say(''); $('rem-links').replaceChildren(); reset(); info(''); list(); today(); if (!$('dlg-rem').open) $('dlg-rem').showModal(); $('dlg-rem').scrollTop = 0; }, refresh: list };
 }

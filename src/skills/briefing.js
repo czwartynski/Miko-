@@ -12,7 +12,7 @@ export default {
   name: 'skrot_dnia', online: true, local: false,
   description: 'Skrót dnia w jednym kroku: data, pogoda, kalendarz, zadania i główny nagłówek.',
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-  match: text => /skrot dnia|podsumuj (moj )?dzien|co mnie (dzis|dzisiaj) czeka|poranny (skrot|raport)|raport dnia|co mam (dzis |dzisiaj )?(do zrobienia|zrobic)( dzis| dzisiaj)?|jaki mam (dzis )?plan( dnia| na dzis)|plan dnia/.test(norm(text)) ? {} : null,
+  match: text => /skrot dnia|podsumuj (moj )?dzien|co mnie (dzis|dzisiaj) czeka|poranny (skrot|raport)|raport dnia|co mam (dzis |dzisiaj )?(do zrobienia|zrobic)( dzis| dzisiaj)?|jaki mam (dzis )?plan( dnia| na dzis)|plan dnia|^(jak wyglada )?moj dzien$/.test(norm(text)) ? {} : null,
   async run() {
     const tasks = store.get('list-zadania', []);
     const night = addDays(new Date(), 1).getTime(), due = upcoming().filter(r => r.at < night), clock = ms => new Intl.DateTimeFormat('pl', { hour: 'numeric', minute: '2-digit' }).format(ms);

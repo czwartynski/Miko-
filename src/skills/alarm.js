@@ -36,6 +36,8 @@ export default {
     if (/budzik|budziki/.test(t) && /(wylacz|usun|anuluj|skasuj)/.test(t)) return { action: 'cancel' };
     if (/(jakie|pokaz|sprawdz|czy mam)\b.*budzik/.test(t)) return { action: 'list' };
     if (!/budzik|obudz|zbudz/.test(t)) return null;
+    const rel = t.match(/\bza (?:(\d+) )?(min\w*|godz\w*|kwadrans|pol godziny)/);
+    if (rel) { const at = new Date(Date.now() + 6e4 * (rel[2] === 'kwadrans' ? 15 : rel[2].startsWith('pol') ? 30 : Number(rel[1] ?? 1) * (rel[2].startsWith('g') ? 60 : 1))); return { hour: at.getHours(), minute: at.getMinutes(), tomorrow: localDate(at) !== localDate(new Date()) }; }
     const time = parseTime(text);
     if (!time) return { action: 'ask' };
     const n = dayOffset(text);

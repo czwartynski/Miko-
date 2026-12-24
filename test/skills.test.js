@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; }, removeItem(k) { delete this.d[k]; } };
-const { findSkills } = await import('../src/skills/index.js');
+const { findSkills, skills } = await import('../src/skills/index.js');
 const { calc } = await import('../src/skills/calculator.js');
 const { cityCandidates } = await import('../src/skills/weather.js');
 const { parseTime, alarmDate } = await import('../src/skills/alarm.js');
@@ -13,7 +13,7 @@ const first = t => { const m = findSkills(t)[0]; return m && [m.skill.name, m.in
 
 test('polecenia trafiają do właściwej umiejętności', () => {
   const cases = {
-    'Która jest godzina?': 'data_i_godzina', 'która godzina w Tokio': 'data_i_godzina', 'Jaki dziś dzień?': 'data_i_godzina', 'Ile dni do świąt?': 'data_i_godzina',
+    'Która jest godzina?': 'data_i_godzina', 'która godzina w Tokio': 'data_i_godzina', 'Jaki dziś dzień?': 'data_i_godzina', 'Ile dni do świąt?': 'daty',
     'Jaka jest dziś pogoda?': 'pogoda', 'Czy jutro będzie padać w Krakowie?': 'pogoda', 'Czy potrzebuję parasola?': 'pogoda',
     'Co mam dziś w kalendarzu?': 'kalendarz_google', 'Jakie mam spotkania jutro?': 'kalendarz_google', 'Co mam w piątek?': 'kalendarz_google',
     'Ile kosztuje euro?': 'kurs_waluty', 'Kurs dolara': 'kurs_waluty', 'ile to 100 euro': 'kurs_waluty',
@@ -25,7 +25,7 @@ test('polecenia trafiają do właściwej umiejętności', () => {
   for (const [q, name] of Object.entries(cases)) assert.equal(first(q)?.[0], name, q);
 });
 test('zwykła rozmowa nie jest przechwytywana', () => {
-  for (const q of ['Doradź mi prezent dla mamy', 'Napisz wiersz o morzu', 'Dlaczego niebo jest niebieskie?', 'która godzina w Nairobi', 'Zaproponuj obiad na 4 osoby']) assert.equal(first(q), undefined, q);
+  for (const q of ['Doradź mi prezent dla mamy', 'Napisz wiersz o morzu', 'Dlaczego niebo jest niebieskie?', 'Zaproponuj obiad na 4 osoby']) assert.equal(first(q), undefined, q);
 });
 test('szczegóły poleceń', () => {
   assert.deepEqual(first('Czy jutro będzie padać w Krakowie?')[1], { city: 'Krakowie', day_offset: 1 });
@@ -340,4 +340,43 @@ test('rachunki, podsumowania, kopia i wersje', async () => {
   store.set('notes', []); store.set('reminders', []); store.set('list-zakupy', ['chleb']); assert.equal((await B.restoreBackup(f)).notes, 1); assert.deepEqual(store.get('list-zakupy'), ['chleb', 'mleko']); assert.equal(store.get('reminders').length, 1); assert.equal((await B.restoreBackup(f)).notes, 0); await assert.rejects(B.restoreBackup('{}'), /nie jest kopia/);
   Object.assign(settings, { apiKey: '', geminiKey: '', vtKey: '', googleSyncSecret: '' }); store.set('list-zakupy', []); for (const [k, v] of old) store.set(k, v); assert.match(mailQuery('reply', 'x', 'odmów', 'Jan').system, /odmów[\s\S]*Jan/);
   for (const [q, d] of [['Zeskanuj fakturę', 'bill'], ['Moje dokumenty', 'docs'], ['Zrób protokół odbioru', 'docs'], ['Zrób kopię zapasową', 'backup'], ['Poczta', 'mail']]) assert.deepEqual([first(q)[0], first(q)[1].do], ['biuro', d], q);
+});
+test('godzina i data w wielu wersjach, także bez polskich znaków', async () => {
+  const strip = s => s.replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const hour = ['Która godzina?', 'Podaj godzinę', 'Powiedz mi godzinę', 'Sprawdź godzinę', 'Miko, podaj mi proszę godzinę', 'Jaka jest godzina?', 'Czy możesz sprawdzić godzinę?', 'Która teraz jest godzina', 'Ile jest godzin', 'Godzina', 'Jaki mamy czas?', 'Która jest?', 'Wiesz, która jest godzina?', 'Pokaż aktualną godzinę'], day = ['Jaki mamy dzień?', 'Jaki dziś dzień', 'Jaki dzisiaj jest dzień', 'Jaki mamy dziś dzień tygodnia?', 'Podaj datę', 'Jaka jest dzisiejsza data?', 'Którego dziś mamy?', 'Który dzisiaj?', 'Co dziś za dzień?', 'Powiedz mi, jaki mamy dzień', 'Jaka data?'];
+  for (const [list, what] of [[hour, 'time'], [day, 'date']]) for (const q of list) for (const v of [q, strip(q)]) assert.deepEqual([first(v)?.[0], first(v)?.[1].what], ['data_i_godzina', what], v);
+  assert.equal(first('Która godzina w Krakowie?')[1].city, 'Krakowie'); assert.equal(first('która godzina w Nairobi')[1].city, 'Nairobi'); assert.equal(first('Która jest najdłuższa rzeka świata?'), undefined); assert.notEqual(first('Ustaw budzik na godzinę 7')?.[0], 'data_i_godzina'); assert.notEqual(first('Przypomnij mi za godzinę o praniu')?.[0], 'data_i_godzina'); assert.notEqual(first('Dodaj spotkanie jutro o godzinie 10')?.[0], 'data_i_godzina');
+});
+test('kalendarz bez AI: święta, dni wolne, niedziele handlowe, Księżyc', async () => {
+  const { default: D, matchDate, easter, tradingSundays, moonAt } = await import('../src/skills/dates.js'), { localDate: L } = await import('../src/skills/util.js'), now = new Date(2026, 11, 22, 12), say = async q => { const i = matchDate(q, now); assert.ok(i, q); return (await D.run(i, {}, now)).say; };
+  assert.deepEqual([2024, 2025, 2026, 2027, 2038].map(y => L(easter(y))), ['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2038-04-25']);
+  assert.deepEqual(tradingSundays(2026).map(L), ['2026-01-25', '2026-03-29', '2026-04-26', '2026-06-28', '2026-08-30', '2026-12-06', '2026-12-13', '2026-12-20']); assert.deepEqual(tradingSundays(2028).map(L).slice(-3), ['2028-12-03', '2028-12-10', '2028-12-17']);
+  // Meeus, przykład 49.a: nów 18 lutego 1977, 3:37 czasu dynamicznego
+  assert.ok(Math.abs(moonAt(-283) - Date.UTC(1977, 1, 18, 3, 37)) < 20 * 6e4);
+  for (const [q, re] of [['Ile dni do świąt?', /Boże Narodzenie: .*25 grudnia 2026, za 3 dni/], ['Ile do Wigilii', /za 2 dni/], ['Kiedy jest Wielkanoc?', /28 marca 2027/], ['Kiedy Boże Ciało', /27 maja 2027/], ['Kiedy tłusty czwartek', /4 lutego 2027/], ['Jaki dzień tygodnia będzie 3 maja?', /^Poniedziałek, 3 maja 2027/], ['Za ile dni 15 marca', /za 83 dni/], ['Ile do weekendu', /Sobota, 26 grudnia/], ['Ile dni ma luty 2028', /29 dni/], ['Czy rok 2028 jest przestępny?', /^Tak/], ['Czy jutro jest wolne?', /^Nie/], ['Czy pojutrze jest wolne', /^Tak.*Wigilia/], ['Kiedy zmiana czasu?', /28 marca 2027.*letni/], ['Kiedy niedziela handlowa?', /31 stycznia 2027/], ['Czy jutro sklepy są otwarte', /^Tak/], ['Który tydzień roku', /52\./], ['Kiedy najbliższe święto', /Wigilia/], ['Kiedy dzień matki', /26 maja 2027/]]) assert.match(await say(q), re, q);
+  for (const q of ['Kiedy mam spotkanie?', 'Ile kosztuje chleb', 'Czy jutro mam wolne?', 'Kiedy jest mecz', 'Ile to 100 euro', 'Ile dni gotować bigos', 'Kiedy jest spotkanie wigilijne']) assert.equal(matchDate(q, now), null, q);
+});
+test('drobiazgi bez AI', async () => {
+  const { default: B, password } = await import('../src/skills/bits.js'), go = async (q, c = {}) => { const m = B.match(q); assert.ok(m, q); return B.run(m, c); };
+  assert.equal((await go('Przeliteruj Łódź')).say, 'Ł, Ó, D, Ź.'); assert.match((await go('Ile liter ma słowo kot')).say, /3 litery/); assert.match((await go('Wylosuj liczbę od 5 do 5')).say, /5/); assert.match((await go('Wybierz pizza czy burger?')).say, /pizza|burger/);
+  const p = await go('Wygeneruj hasło'); assert.ok(p.show.length === 16 && !p.say.includes(p.show)); assert.equal(new Set(Array.from({ length: 200 }, () => password())).size, 200); assert.equal((await go('Powtórz', { last: () => 'abc' })).say, 'abc'); assert.match((await go('Numer na pogotowie')).say, /999/);
+  for (const q of ['Wybierz film na wieczór', 'Policz VAT od 100', 'Zapisz numer na policję w notatkach']) assert.equal(B.match(q), null, q);
+});
+
+test('codzienne polecenia działają bez AI', () => {
+  localStorage.d = {};
+  const is = (q, name, part = {}) => { const [n, i] = first(q) ?? []; assert.equal(n, name, q); for (const [k, v] of Object.entries(part)) assert.deepEqual(i[k], v, `${q}: ${k}`); };
+  is('Kup mleko i chleb', 'listy', { list: 'zakupy', action: 'add', items: ['mleko', 'chleb'] });
+  is('Dopisz jajka do listy', 'listy', { items: ['jajka'] });
+  is('Usuń mleko z listy zakupów', 'listy', { action: 'done', items: ['mleko'] });
+  is('Wyczyść listę zakupów', 'listy', { action: 'clear' });
+  is('Nie zapomnij o praniu za godzinę', 'przypomnienia', { text: 'o praniu' });
+  is('Mów wolniej', 'sterowanie', { k: 'rate' }); is('Tryb ciemny', 'sterowanie', { k: 'theme', name: 'ciemny' }); is('Włącz latarkę', 'sterowanie', { k: 'torch', on: true });
+  is('Jak powiedzieć dziękuję po niemiecku', 'tlumacz', { lang: 'de-DE', text: 'dziękuję' });
+  is('Stolica Australii', 'stolice'); is('Otwórz YouTube', 'otworz', { site: 'youtube' }); is('Znajdź notatkę o bramie', 'notatki', { action: 'find' });
+  is('Co nowego w sporcie', 'wiadomosci', { topic: 'sport' }); is('Zapisz notatkę kod do bramy', 'notatki', { text: 'kod do bramy' });
+  const calc = q => skills.find(s => s.name === 'kalkulator').run(first(q)[1]).say, unit = q => skills.find(s => s.name === 'jednostki').run(first(q)[1]).say;
+  assert.match(calc('Ile to dwadzieścia pięć razy trzy'), /75/); assert.match(calc('Pierwiastek z 144'), /12/); assert.match(calc('Ile to 20 procent ze 150'), /30/); assert.match(calc('Połowa z 90'), /45/);
+  assert.match(unit('Ile minut ma doba').replace(/\s/g, ''), /1440/); assert.match(unit('Ile to pół kilo w gramach'), /500/);
+  for (const q of ['Kupić mieszkanie czy wynajmować', 'Muszę kupić prezent, jaki wybrać', 'Napisz bajkę o latarce', 'Jaki jest najlepszy motyw w muzyce']) assert.ok(!['listy', 'sterowanie'].includes(first(q)?.[0]), q);
 });

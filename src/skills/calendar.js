@@ -98,7 +98,7 @@ export default {
     const w = parseWho(text), who = w ? { who: w } : {};
     const slot = parseSlot(text); if (slot) return { ...slot, ...who };
     const free = parseFree(text); if (free) return { ...free, days: 1, ...who };
-    if (!/kalendarz|spotkan|wydarzen|co mam (dzis|jutro|pojutrze|w |zaplan)|plany? na|moje plany|zaplanowan/.test(t)) return null;
+    if (!/kalendarz|spotkan|wydarzen|(mam|czy mam) (cos |jakies plany )?(na )?(dzis|dzisiaj|jutro|pojutrze)$|co mam (dzis|jutro|pojutrze|w |zaplan)|plany? na|moje plany|zaplanowan/.test(t)) return null;
     if (/usun|przesun|odwolaj/.test(t)) return { write: true };
     const day = dayOffset(text);
     return { ...(day === null ? parseSpan(text) ?? { day_offset: 0, days: 1 } : { day_offset: day, days: 1 }), ...who };

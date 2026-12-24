@@ -25,16 +25,18 @@
 - Poczta i teksty: tłumaczenie, streszczenie, poprawa, ocena, odpowiedź; schowek + Ctrl+Alt+K na komputerze, udostępnianie i zaznaczenie na Androidzie
 - Nowa ikona z postaci 3D, grafiki do sklepu Play (`brand/sklep-play`), widżet-ikonka na Androida, Windows i Maca
 - Automatyczne wydania na GitHubie oraz agenci: publikacja, redaktor, recenzent-opisow
+- Kilkadziesiąt nowych pytań bez AI: godzina i data w wielu wersjach, święta, dni wolne, niedziele handlowe, Księżyc, słońce, imieniny, drobiazgi
+- Polecenia do aplikacji bez AI: głos, kolory, okna, latarka; listy i notatki mówione potocznie
+- Dźwięk przypomnień: własny dzwonek, dwa kanały powiadomień, próba i podpowiedź, co wycisza telefon
+- Pytanie i przypomnienia prosto z widżetu (telefon i komputer)
 - Kopia zapasowa w jednym pliku, sprawdzanie nowej wersji
 
 ## Do zrobienia
 - Nagrania w synchronizacji (na razie tylko tekst notatek)
-- Sekret MIKO_KLUCZ w ustawieniach GitHuba; bez niego wydanie zostaje szkicem bez APK (tak czeka 1.7.0)
 - Wtyczka pocztowa: Outlook, Apple Mail i Gmail
 - Sklep Play: konto dewelopera, własny klucz wydania, plik AAB, zrzuty ekranu, formularz o danych
 - Oferta jako PDF z danymi i logo
 - Kalendarz Google w wersji na komputer
-- Stały klucz podpisu APK: wersje z GitHuba mają za każdym razem inny podpis i nie zainstalują się jedna na drugiej
 
 ## Nie sprawdzone na prawdziwym sprzęcie
 - APK na telefonie: głos, mikrofon, nagrywanie, powiadomienia, kalendarz
@@ -43,6 +45,8 @@
 - Logowanie i synchronizacja z prawdziwym kontem Google (sprawdzone na udawanym serwerze i w losowych próbach łączenia)
 - Kontakty, dzwonienie, zapis i udostępnianie plików oraz „Pomóż z tekstem” na prawdziwym telefonie
 - Odczyt rachunków i podsumowania rozmów z prawdziwym modelem AI
+- Własny dźwięk przypomnień, dzwonienie jak budzik i próba dźwięku na prawdziwym telefonie; latarka, głośność i klawiatura po dotknięciu „Zadaj pytanie” w widżecie
+- Imieniny z Wikipedii (z chmury blokował je limit zapytań)
 - Widżety Androida (plan dnia i ikonka) na prawdziwym telefonie; przeciąganie ikonki na Windows i Macu
 - Zapis spotkania w prawdziwym kalendarzu telefonu
 - Systemowe logowanie Google w APK (skompilowane, sprawdzone tylko z udawanym mostem Androida)

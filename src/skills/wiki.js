@@ -1,5 +1,5 @@
 import { norm, getJson } from './util.js';
-const RE = /^(?:powiedz mi |a |hej )?(?:kto to(?: jest| był| była)?|co to(?: jest| są| znaczy)?|kim (?:jest|był|była)|czym (?:jest|są)|opowiedz(?: mi)? o|sprawdź(?: w wikipedii)?|poszukaj|znajdź)\s+(.{2,80}?)[?.!\s]*$/iu;
+const RE = /^(?:powiedz mi |a |hej )?(?:gdzie (?:leży|jest|znajduje się)(?= \p{Lu})|kto to(?: jest| był| była)?|co to(?: jest| są| znaczy)?|kim (?:jest|był|była)|czym (?:jest|są)|opowiedz(?: mi)? o|sprawdź(?: w wikipedii)?|poszukaj|znajdź)\s+(.{2,80}?)[?.!\s]*$/iu;
 export default {
   name: 'wikipedia', online: true,
   description: 'Szuka hasła w polskiej Wikipedii i zwraca krótkie streszczenie. Dobre do definicji, osób, miejsc i historii.',

@@ -55,6 +55,10 @@ W APK jest zwykły wybór konta Google, bez kodu i wklejania. W tym samym projek
 
 Synchronizacja rusza po zmianie, po otwarciu Mika i co 3 minuty, gdy działa. Przypomnienie dodane na komputerze trafi do telefonu dopiero, gdy otworzysz tam Mika. Gdy zmienisz tę samą notatkę w dwóch miejscach, zostaną obie wersje.
 
+## Co Miko wie bez AI
+
+Godzina i data na wiele sposobów (także w innych miastach), święta, odliczanie dni, dni wolne, niedziele handlowe, zmiana czasu, faza Księżyca, wschód i zachód słońca, imieniny, losowanie, hasła, literowanie, stan baterii, numery alarmowe, zagadki. Listę przykładów pokaże po pytaniu „Co umiesz?”. Kod: `src/skills/time.js`, `dates.js`, `bits.js`.
+
 ## Klienci, dokumenty i poczta
 
 - **Klienci**: „Dodaj klienta Jan Kowalski, telefon…”, „Co ustaliłem z Kowalskim?”. Karta zbiera wpisy przypisane oraz te, w których pada nazwisko.
@@ -67,7 +71,7 @@ Synchronizacja rusza po zmianie, po otwarciu Mika i co 3 minuty, gdy działa. Pr
 
 ## Widżety i ikona
 
-Ustawienia → Pomoc albo menu w zasobniku: plan dnia lub sama ikonka Miko, której dotknięcie włącza rozmowę. Ikony i grafiki do sklepu Play robi `node brand/render.cjs && node brand/make.cjs` z postaci 3D.
+Ustawienia → Pomoc albo menu w zasobniku: plan dnia lub sama ikonka Miko, której dotknięcie włącza rozmowę. W planie dnia na komputerze jest pole na pytanie, na telefonie przyciski „Zadaj pytanie” i „Przypomnienia”. Ikony i grafiki do sklepu Play robi `node brand/render.cjs && node brand/make.cjs` z postaci 3D.
 
 ## Bezpieczeństwo
 

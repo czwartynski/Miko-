@@ -11,5 +11,7 @@ function paint() {
   miko.size(document.querySelector('main').offsetHeight);
 }
 miko.onData(d => { data = d; for (const [k, v] of Object.entries(d.colors ?? {})) if (v) document.documentElement.style.setProperty(`--${k}`, v); paint(); });
+$('ask').onsubmit = e => { e.preventDefault(); const t = $('q').value.trim(); if (t) { miko.ask(t); $('q').value = ''; } };
+$('rem').onclick = () => miko.command('rem');
 $('mic').onclick = () => miko.command('listen'); $('hide').onclick = () => miko.command('hide'); $('open').onclick = () => miko.command('');
 setInterval(paint, 30000); paint();

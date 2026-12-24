@@ -32,7 +32,7 @@ import { createEvents } from './event-view.js';
 import { createSafety } from './safety.js';
 import { createReminders } from './reminders-view.js';
 import { refreshMeetings } from './meetings.js';
-import { markDone, moveReminder, watchReminders } from './reminders.js';
+import { markDone, moveChannel, moveReminder, watchReminders } from './reminders.js';
 import { createTopics } from './topics.js';
 import { toWav } from './recorder.js';
 import { createLists } from './lists.js';
@@ -152,7 +152,9 @@ function interrupt() {
 }
 
 // ---- rozmowa
+let lastSaid = '';
 function answer(you, r) {
+  lastSaid = r.say;
   show(you, r.show ?? r.say, r.links);
   if (r.lines) { const ul = document.createElement('ul'); ul.append(...r.lines.map(t => Object.assign(document.createElement('li'), { textContent: t }))); $('links').append(ul); }
   for (const p of r.picks ?? []) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: p.label }); b.onclick = () => p.run ? p.run() : p.call ? answer('', { say: `Dzwonię: ${p.call.name}.`, call: p.call }) : eventsView.open(p.event); $('links').append(b); }
@@ -169,6 +171,7 @@ function answer(you, r) {
 }
 let wake = null;
 const ctx = {
+  ask: q => ask(q), mute: on => { if (speaker.muted !== on) $('btn-mute').click(); }, openPart: w => w === 'camera' ? openCamera() : $(w === 'settings' ? 'btn-settings' : 'btn-history').click(), reply: r => answer('', r), last: () => lastSaid,
   announce: text => ring(text),
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
@@ -224,7 +227,7 @@ async function ask(text, photo = null, agentId = null) {
       remember(text, r.say); return answer(text, r);
     }
     if (ai) return await converse(text, mine, ctl);
-    answer(text, { say: blocked ? 'Do tego potrzebuję tu włączonego modułu AI.' : `Tego bez modułu AI nie wiem. ${isClaudeHost ? 'Włącz go' : 'Możesz go włączyć'} w ustawieniach, a na razie zapytaj o pogodę, godzinę albo kurs euro.` });
+    answer(text, blocked ? { say: 'Do tego potrzebuję tu włączonego modułu AI.' } : { say: `Tego bez modułu AI nie wiem. ${isClaudeHost ? 'Włącz go' : 'Możesz go włączyć'} w ustawieniach.`, picks: [{ label: 'Co umiesz bez AI?', run: () => ask('Co umiesz?') }] });
   } catch (e) {
     if (mine !== turn || e?.name === 'AbortError' || e?.name === 'APIUserAbortError') return;
     console.warn(e);
@@ -311,7 +314,7 @@ function ring(text, noteId, due) {
 $('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
 watchAlarms(text => ring(text));
 watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text) }).catch(console.warn);
-if (isNative) { refreshMeetings().catch(console.warn); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetings().catch(console.warn); }); }
+if (isNative) { moveChannel().then(refreshMeetings).then(async () => (await import('@capacitor/local-notifications')).LocalNotifications.deleteChannel({ id: 'przypomnienia' })).catch(console.warn); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetings().catch(console.warn); }); }
 
 // ---- ekran
 $('btn-mic').onclick = () => {
@@ -341,7 +344,10 @@ addEventListener('pointerdown', () => {
 const asleep = () => { if (camera.on) closeCamera(); notebook.stop(); translator.stop(); hearing.abort(); if (state === 'listening') setState('idle'); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) asleep(); });
 desktop?.onVisible(v => { android?.pause(!v); if (!v) asleep(); });
-const command = c => ({ listen, note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open() })[c]?.();
+const closeAll = () => { for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'dlg-alarm') d.close(); };
+const typeNow = () => { closeAll(); $('text').focus(); if (isNative) Assistant.keyboard().catch(console.warn); };
+desktop?.onAsk?.(t => { closeAll(); viaVoice = false; ask(t); });
+const command = c => ({ listen, note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open(), type: typeNow })[c]?.();
 desktop?.onCommand(command); desktop?.onText?.(t => mailView.open(t));
 const widget = createWidget({ onCommand: command, onText: t => mailView.open(t) });
 if (widget.available) { $('btn-widget').hidden = $('btn-widget-icon').hidden = false; $('btn-widget').textContent = desktop ? 'Pokaż plan dnia na pulpicie' : 'Dodaj plan dnia do ekranu telefonu'; $('btn-widget-icon').textContent = desktop ? 'Pokaż ikonkę Miko na pulpicie' : 'Dodaj ikonkę Miko do ekranu telefonu'; }

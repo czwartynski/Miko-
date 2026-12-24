@@ -26,12 +26,14 @@ export async function headlines(query) {
   const d = await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?${new URLSearchParams({ query: `${query ? `"${query}" ` : ''}sourcecountry:PL sourcelang:polish`, mode: 'artlist', format: 'json', sort: 'datedesc', timespan: query ? '3d' : '24h', maxrecords: '40' })}`);
   return (d.articles ?? []).map(a => ({ title: a.title.replace(/\s+([,.:;!?])/g, '$1').trim(), source: a.domain, url: a.url }));
 }
+const SUBJECT = { sporcie: 'sport', polityce: 'polityka', kulturze: 'kultura', nauce: 'nauka', technologii: 'technologia', gospodarce: 'gospodarka', motoryzacji: 'motoryzacja', filmie: 'film', muzyce: 'muzyka', zdrowiu: 'zdrowie' };
 export default {
   name: 'wiadomosci', online: true, viaAI: !readsFeeds, // w przeglądarce AI ma lepsze źródła niż GDELT
   description: 'Najnowsze nagłówki z polskich mediów: ogólne, lokalne dla miasta albo na wybrany temat.',
   inputSchema: { type: 'object', properties: { topic: { type: 'string', description: 'opcjonalny temat' }, city: { type: 'string', description: 'miasto w mianowniku, dla wiadomości lokalnych' } }, additionalProperties: false },
   match(text) {
     const t = norm(text), local = /lokaln|w okolicy|w moim miescie|z okolicy/.test(t);
+    const about = t.match(/^co (?:nowego|slychac|sie dzieje) w (\w+)$/); if (about && SUBJECT[about[1]]) return { topic: SUBJECT[about[1]] };
     if (!local && !/wiadomosc|newsy|naglowk|prasowk|przeglad prasy|co (nowego|slychac|sie dzieje) (na|w) (swiecie|polsce|kraju)|najnowsze informacje|aktualnosci/.test(t)) return null;
     if (/^(napisz|wyslij|zanotuj)/.test(t)) return null;
     const named = text.match(/(?:[Ww]iadomości|[Nn]ewsy|[Aa]ktualności|[Nn]agłówki|[Ii]nformacje|[Pp]rasówk[aęi])(?:\s+lokalne)?\s+(?:z|ze|dla|w)\s+(\p{Lu}[\p{L}-]+(?:\s\p{Lu}[\p{L}-]+)?)/u)?.[1] ?? (local ? cityFrom(text) : null);

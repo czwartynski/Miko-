@@ -24,7 +24,7 @@ Na Androidzie, po zgodzie użytkownika, Miko odczytuje kalendarz telefonu i doda
 Gdy użytkownik zada pytanie lub włączy daną funkcję, potrzebne do tego dane trafiają bezpośrednio do wybranej usługi:
 - moduł AI: Claude (Anthropic) lub Gemini (Google), z własnym kluczem użytkownika; treść pytania, ostatnia część rozmowy, a na żądanie zdjęcie, nagranie, tekst do tłumaczenia lub wynik użytej umiejętności, np. wydarzenia z kalendarza, pozycje list albo notatki o kliencie; po naciśnięciu odpowiedniego przycisku także treść maila, zdjęcie rachunku lub notatki do podsumowania
 - rozpoznawanie mowy: usługa systemu lub przeglądarki, a na komputerze Gemini
-- pogoda, kursy walut, encyklopedia i wiadomości: nazwa miejscowości lub szukane hasło
+- pogoda, godzina w innym mieście, kursy walut, encyklopedia, imieniny i wiadomości: nazwa miejscowości lub szukane hasło
 - GitHub: raz dziennie pytanie o numer najnowszej wersji, bez danych użytkownika; można to wyłączyć w ustawieniach
 - VirusTotal: odcisk pliku, a cały plik dopiero po potwierdzeniu
 

@@ -123,7 +123,8 @@ app.whenReady().then(() => {
   let grab = null; // przeciąganie ikonki; samo dotknięcie włącza rozmowę
   ipcMain.on('widget-drag', (e, on) => { if (!mine(e) || !wstate.icon) return; clearInterval(grab); if (!on) return; const p = screen.getCursorScreenPoint(), [x, y] = widget.getPosition(), end = Date.now() + 30000; grab = setInterval(() => { if (!widget || Date.now() > end) return clearInterval(grab); const c = screen.getCursorScreenPoint(); widget.setBounds({ x: x + c.x - p.x, y: y + c.y - p.y, width: 104, height: 104 }); }, 16); });
   ipcMain.on('widget-menu', e => { if (mine(e)) Menu.buildFromTemplate([{ label: 'Mów do Mika', click: () => show('listen') }, { label: 'Otwórz Mika', click: () => show() }, { label: 'Pokaż plan dnia', click: () => showWidget(true, false) }, { type: 'separator' }, { label: 'Schowaj ikonkę', click: () => showWidget(false) }]).popup({ window: widget }); });
-  ipcMain.on('widget-command', (e, c) => { if (!mine(e)) return; if (c === 'hide') showWidget(false); else show(c === 'listen' ? 'listen' : undefined); });
+  ipcMain.on('widget-command', (e, c) => { if (!mine(e)) return; if (c === 'hide') showWidget(false); else show(['listen', 'rem'].includes(c) ? c : undefined); });
+  ipcMain.on('widget-ask', (e, t) => { if (!mine(e) || typeof t !== 'string' || !t.trim()) return; show(); tell('ask', t.slice(0, 1000)); });
   ipcMain.on('widget-size', (e, h) => { if (mine(e) && !wstate.icon && h > 40 && h < 700) { widget.setResizable(true); widget.setSize(300, Math.ceil(h)); widget.setResizable(false); } });
   try { wstate = { ...wstate, ...JSON.parse(fs.readFileSync(WFILE(), 'utf8')) }; } catch { /* pierwszy start */ }
   if (!MAC) Menu.setApplicationMenu(null);

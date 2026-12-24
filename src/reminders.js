@@ -1,9 +1,11 @@
 // Przypomnienia: { id, at, text, noteId?, repeat?, last? }. repeat: { times: ['08:00'], days: [1,3] (0 = niedziela, brak = codziennie), monthday }.
 // W APK to powiadomienia Androida (powtarzają się same, także po restarcie), gdzie indziej działają przy włączonej aplikacji.
 import { store } from './settings.js';
-import { isNative, desktop } from './native.js';
+import { isNative, desktop, Assistant } from './native.js';
 // Zwracam moduł, nie samą wtyczkę: jej proxy ma pozorne "then" i zawiesiłoby await.
 const native = () => import('@capacitor/local-notifications');
+export const loud = () => store.get('rem-loud', false);
+export const channel = () => loud() ? 'miko-budzik' : 'miko-dzwiek';
 export const allReminders = () => store.get('reminders', []);
 const save = list => { if (!store.set('reminders', list)) throw new Error('Nie mogę zapisać przypomnienia.'); };
 const patch = (id, p) => save(allReminders().map(r => r.id === id ? { ...r, ...p } : r));
@@ -52,16 +54,35 @@ async function cancelNative(r) {
 async function schedule(r, ask = true) {
   const { LocalNotifications: N } = await native();
   if ((await (ask ? N.requestPermissions() : N.checkPermissions())).display !== 'granted') throw new Error('Bez zgody na powiadomienia nie mogę przypominać. Włącz je dla Mika w ustawieniach telefonu.');
-  await N.createChannel({ id: 'przypomnienia', name: 'Przypomnienia', importance: 5, visibility: 0, vibration: true });
-  const plan = r.repeat ? slots(r.repeat).map(on => ({ on, allowWhileIdle: true })) : Array.from({ length: NAGS + 1 }, (_, i) => ({ at: new Date(r.at + i * NAG), allowWhileIdle: true }));
+  await Assistant.reminderChannels();
+  const plan = r.repeat ? slots(r.repeat).map(on => ({ on, allowWhileIdle: true })) : Array.from({ length: NAGS + 1 }, (_, i) => ({ at: new Date(r.at + i * NAG), allowWhileIdle: true })).filter(s => s.at > Date.now());
+  if (!plan.length) return [];
   const nids = plan.map((_, i) => i ? newId() : r.id);
-  await N.schedule({ notifications: plan.map((schedule, i) => ({ id: nids[i], title: !r.repeat && i ? 'Miko pilnuje' : 'Miko przypomina', body: r.text, channelId: 'przypomnienia', actionTypeId: 'przypomnienie', schedule, extra: { noteId: r.noteId, rid: r.id } })) });
+  await N.schedule({ notifications: plan.map((schedule, i) => ({ id: nids[i], title: !r.repeat && schedule.at - r.at > 0 ? 'Miko pilnuje' : 'Miko przypomina', body: r.text, channelId: channel(), sound: 'miko_przypomnienie.ogg', actionTypeId: 'przypomnienie', schedule, extra: { noteId: r.noteId, rid: r.id } })) });
   return nids;
+}
+// Już zaplanowane powiadomienia trzeba ustawić od nowa, gdy zmienia się dźwięk (także po aktualizacji ze starszej wersji).
+export async function moveChannel() {
+  if (!isNative) return;
+  const to = channel();
+  for (const r of allReminders().filter(x => x.nids?.length && x.ch !== to && (x.repeat || x.at + NAGS * NAG > Date.now()))) {
+    const { LocalNotifications: N } = await native(); if ((await N.checkPermissions()).display !== 'granted') return;
+    await cancelNative(r); let nids = []; try { nids = await schedule(r, false); } catch (e) { console.warn(e); } patch(r.id, { nids, ch: to });
+  }
+}
+export async function setLoud(on) { store.set('rem-loud', on); await moveChannel(); }
+// Próba: zwykłe powiadomienie za 10 sekund, żeby sprawdzić dźwięk przy zamkniętej aplikacji.
+export async function testSound() {
+  const { LocalNotifications: N } = await native();
+  if ((await N.requestPermissions()).display !== 'granted') return 'off';
+  await Assistant.reminderChannels(); const { why } = await Assistant.reminderState({ loud: loud() });
+  await N.schedule({ notifications: [{ id: 1899999999, title: 'Miko przypomina', body: 'To tylko próba dźwięku.', channelId: channel(), sound: 'miko_przypomnienie.ogg', schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true }, extra: { test: true } }] });
+  return why;
 }
 export async function addReminder({ at, text, noteId, repeat, of }) {
   const r = { id: newId(), at: repeat ? nextAt(repeat) : at, text, noteId, repeat, made: Date.now(), ...(of ? { of } : {}) };
   if (!r.at) throw new Error('Nie znalazłem żadnego terminu dla tego przypomnienia.');
-  if (isNative) r.nids = await schedule(r);
+  if (isNative) { r.nids = await schedule(r); r.ch = channel(); }
   else if (!desktop && globalThis.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});
   save([...allReminders().filter(x => keep(x)), r]);
   return r;
@@ -77,12 +98,12 @@ export async function putReminder(r) {
   }
   if (isNative) {
     const same = old?.nids?.length && ['at', 'text', 'noteId'].every(k => (r.repeat && k === 'at') || old[k] === r[k]) && JSON.stringify(old.repeat) === JSON.stringify(r.repeat);
-    if (same) next.nids = old.nids; else { if (old) await cancelNative(old); try { next.nids = await schedule(next); } catch (e) { console.warn(e); next.nids = []; } }
+    if (same) { next.nids = old.nids; next.ch = old.ch; } else { if (old) await cancelNative(old); try { next.nids = await schedule(next); next.ch = channel(); } catch (e) { console.warn(e); next.nids = []; } }
   }
   save([...allReminders().filter(x => x.id !== r.id), next]);
 }
 export async function retryNative() {
-  if (isNative) for (const r of allReminders().filter(x => x.nids && !x.nids.length && (x.repeat || x.at > Date.now()))) { try { const nids = await schedule(r, false); patch(r.id, { nids }); } catch { return; } }
+  if (isNative) for (const r of allReminders().filter(x => x.nids && !x.nids.length && (x.repeat || x.at > Date.now()))) { try { const nids = await schedule(r, false); patch(r.id, { nids, ch: channel() }); } catch { return; } }
 }
 export async function removeReminder(id) {
   const r = allReminders().find(x => x.id === id); if (!r) return;
@@ -105,7 +126,7 @@ export async function moveReminder(id, at) {
     return { ...n, also: early && isNative };
   }
   const next = { ...r, at, made: Date.now() }; delete next.rang; delete next.nags; delete next.nids;
-  if (isNative) { await cancelNative(r); next.nids = await schedule(next); }
+  if (isNative) { await cancelNative(r); next.nids = await schedule(next); next.ch = channel(); }
   save(allReminders().map(x => x.id === id ? next : x)); return next;
 }
 
@@ -114,7 +135,7 @@ export async function watchReminders({ onDue, onOpen }) {
   if (isNative) {
     const { LocalNotifications: N } = await native();
     await N.registerActionTypes({ types: [{ id: 'przypomnienie', actions: [{ id: 'done', title: 'Zrobione' }, { id: 'snooze', title: 'Za 10 minut' }, { id: 'hour', title: 'Za godzinę' }] }] });
-    const due = (n, quiet) => onDue(n.extra?.meeting ? { text: `Za pół godziny: ${n.body}.`, ids: [], quiet } : { text: spoken(n.body), noteId: n.extra?.noteId, ids: [n.extra?.rid], quiet });
+    const due = (n, quiet) => onDue(n.extra?.test ? { text: 'To tylko próba dźwięku.', ids: [], quiet } : n.extra?.meeting ? { text: `Za pół godziny: ${n.body}.`, ids: [], quiet } : { text: spoken(n.body), noteId: n.extra?.noteId, ids: [n.extra?.rid], quiet });
     N.addListener('localNotificationReceived', n => due(n));
     N.addListener('localNotificationActionPerformed', ({ actionId, notification: n }) => {
       if (actionId === 'done') return markDone(n.extra?.rid).then(() => onOpen('Super, odhaczone.'), console.warn);

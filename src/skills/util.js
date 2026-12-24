@@ -1,4 +1,6 @@
 export const norm = s => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[?!„”"]/g, ' ').replace(/\s+/g, ' ').trim();
+// Samo sedno pytania: bez „Miko, czy możesz mi powiedzieć… proszę”.
+export const core = s => norm(s).replace(/[.,:;]+(?=\s|$)/g, '').replace(/^(?:(?:hej|ok|okej|miko|prosze|a|czy|mozesz|moglbys|moglabys|potrafisz|umiesz|wiesz|chce wiedziec|powiedz(?:iec)?|podaj|podac|sprawdz(?:ic)?|pokaz(?:ac)?|mi|nam)\s+)+/, '').replace(/(?:\s+(?:prosze|miko|aktualnie|obecnie))+$/, '');
 const DAYS = ['niedziel', 'poniedzial', 'wtor', 'srod', 'czwart', 'piat', 'sobot'];
 
 // "jutro", "w piątek"... -> liczba dni od dziś; null, gdy nie ma mowy o dniu.

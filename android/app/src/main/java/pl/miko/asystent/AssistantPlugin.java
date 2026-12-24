@@ -380,6 +380,80 @@ public class AssistantPlugin extends Plugin {
         return t == null || t.length() == 0 ? null : t.subSequence(0, Math.min(t.length(), 100000)).toString();
     }
 
+    // ---- dźwięk przypomnień. Kanału nie da się zmienić po utworzeniu, więc są dwa: zwykły i dzwoniący jak budzik.
+    static final String SOFT = "miko-dzwiek", LOUD = "miko-budzik";
+
+    @PluginMethod
+    public void reminderChannels(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            android.app.NotificationManager m = getContext().getSystemService(android.app.NotificationManager.class);
+            Uri sound = Uri.parse("android.resource://" + getContext().getPackageName() + "/" + R.raw.miko_przypomnienie);
+            for (boolean loud : new boolean[] { false, true }) {
+                android.app.NotificationChannel c = new android.app.NotificationChannel(loud ? LOUD : SOFT, loud ? "Przypomnienia jak budzik" : "Przypomnienia", android.app.NotificationManager.IMPORTANCE_HIGH);
+                c.setSound(sound, new android.media.AudioAttributes.Builder().setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .setUsage(loud ? android.media.AudioAttributes.USAGE_ALARM : android.media.AudioAttributes.USAGE_NOTIFICATION).build());
+                c.enableVibration(true); c.setVibrationPattern(new long[] { 0, 400, 200, 400, 200, 400 });
+                c.setLockscreenVisibility(android.app.Notification.VISIBILITY_PRIVATE);
+                m.createNotificationChannel(c);
+            }
+        }
+        call.resolve();
+    }
+
+    // Co w telefonie może uciszyć przypomnienia.
+    @PluginMethod
+    public void reminderState(PluginCall call) {
+        boolean loud = Boolean.TRUE.equals(call.getBoolean("loud", false)); String why = "";
+        android.media.AudioManager audio = getContext().getSystemService(android.media.AudioManager.class);
+        if (!androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) why = "off";
+        else if (Build.VERSION.SDK_INT >= 26) {
+            android.app.NotificationChannel c = getContext().getSystemService(android.app.NotificationManager.class).getNotificationChannel(loud ? LOUD : SOFT);
+            if (c != null && (c.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT || c.getSound() == null)) why = "channel";
+        }
+        if (why.isEmpty() && (audio.getStreamVolume(loud ? android.media.AudioManager.STREAM_ALARM : android.media.AudioManager.STREAM_NOTIFICATION) == 0
+            || (!loud && audio.getRingerMode() != android.media.AudioManager.RINGER_MODE_NORMAL))) why = "volume";
+        if (why.isEmpty() && Build.VERSION.SDK_INT >= 28 && getContext().getSystemService(android.app.ActivityManager.class).isBackgroundRestricted()) why = "background";
+        call.resolve(new JSObject().put("why", why));
+    }
+
+    @PluginMethod
+    public void phoneSettings(PluginCall call) {
+        Uri me = Uri.parse("package:" + getContext().getPackageName());
+        open(call, Build.VERSION.SDK_INT >= 26 && !"app".equals(call.getString("what"))
+            ? new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getContext().getPackageName())
+            : new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me));
+    }
+
+    // ---- drobne sterowanie telefonem
+    @PluginMethod
+    public void volume(PluginCall call) {
+        getContext().getSystemService(android.media.AudioManager.class).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+            call.getInt("step", 1) > 0 ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void torch(PluginCall call) {
+        try {
+            android.hardware.camera2.CameraManager m = getContext().getSystemService(android.hardware.camera2.CameraManager.class);
+            for (String id : m.getCameraIdList()) if (Boolean.TRUE.equals(m.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE))) {
+                m.setTorchMode(id, Boolean.TRUE.equals(call.getBoolean("on", true))); call.resolve(); return;
+            }
+            call.reject("Ten telefon nie ma latarki.");
+        } catch (android.hardware.camera2.CameraAccessException | RuntimeException e) { call.reject("Latarka jest teraz zajęta przez aparat."); }
+    }
+
+    // Strona sama nie wysunie klawiatury bez dotknięcia, a z widżetu dotknięcia na stronie nie ma.
+    @PluginMethod
+    public void keyboard(PluginCall call) {
+        android.webkit.WebView w = getBridge().getWebView();
+        w.postDelayed(() -> {
+            w.requestFocus();
+            getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(w, 0);
+            call.resolve();
+        }, 250);
+    }
+
     // ---- kontakty i telefon
     @PluginMethod
     public void contacts(PluginCall call) {

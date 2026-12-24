@@ -18,7 +18,7 @@ const cleanLabel = s => s.replace(/\s+/g, ' ').replace(/\s+([,.:])/g, '$1').repl
 // "Przypomnij mi w piątek o 10 zadzwonić" -> { at, text } albo { action: 'ask' }
 export function parseReminder(raw, now = new Date()) {
   const text = raw.normalize('NFC').replace(/[?!„”"]/g, ' ').replace(/\s+/g, ' ').trim(), t = norm(text);
-  const lead = t.match(/^(?:(?:miko|hej|prosze)[, ]+)*(?:(?:przypomnij|przypomnisz)(?: mi| nam)?(?: prosze)?|(?:ustaw|dodaj|zrob)(?: mi)? (?:przypomnienie|przypominajke))[,:]?/);
+  const lead = t.match(/^(?:(?:miko|hej|prosze)[, ]+)*(?:(?:przypomnij|przypomnisz)(?: mi| nam)?(?: prosze)?|(?:ustaw|dodaj|zrob)(?: mi)? (?:przypomnienie|przypominajke)|nie zapomnij|nie daj mi zapomniec|daj(?: mi)? znac)[,:]?/);
   if (!lead || t.length !== text.length) return null;
   const cut = [[0, lead[0].length]], from = lead[0].length;
   const take = re => { const m = t.slice(from).match(re); if (!m) return null; cut.push([m.index + from, m.index + from + m[0].length]); return m; };
@@ -47,7 +47,7 @@ export function parseReminder(raw, now = new Date()) {
   let label = '', i = 0;
   for (const [a, b] of cut.sort((x, y) => x[0] - y[0])) { label += `${text.slice(i, a)} `; i = b; }
   label = cleanLabel(label + text.slice(i));
-  if (!at) return { action: 'ask', text: label };
+  if (!at) return /przyp/.test(lead[0]) ? { action: 'ask', text: label } : null;
   return { at: `${localDate(at)}T${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`, text: label, ...(vague ? { vague } : {}) };
 }
 export const when = ms => {
@@ -143,6 +143,7 @@ export default {
     if (del) return del[2] ? { action: 'clear', text: del[2] } : { action: 'clear', all: /przypomnienia|przypominajki/.test(t) };
     if (/^(prosze )?(otworz )?(moje )?(przypomnienia|przypominajki)$/.test(t)) return { action: 'open' };
     if (/^(prosze )?(pokaz|jakie|przeczytaj|czy mam|sprawdz)\b.*(przypomn|przypomin)/.test(t)) return { action: 'list' };
+    if (/^o czym (mam|musze) (pamietac|nie zapomniec)$|^co mialem pamietac$/.test(t.replace(/^miko /, ''))) return { action: 'list' };
     const move = parseMove(text); if (move) return move;
     const did = t.match(/^(?:zrobione|gotowe|zrobilem|zrobilam|odhacz|potwierdzam|wzialem|wzielam)\b[,: ]*(.*)$/);
     if (did) { const open = waiting(), hit = did[1] ? pick(open, did[1]) : open; if (hit.length) return { action: 'done', id: hit[0].id }; if (!did[1]) return { action: 'done' }; }

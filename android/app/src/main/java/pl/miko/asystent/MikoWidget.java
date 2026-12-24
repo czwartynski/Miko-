@@ -74,6 +74,8 @@ public class MikoWidget extends AppWidgetProvider {
         }
         v.setOnClickPendingIntent(R.id.widget_root, open(c, null));
         v.setOnClickPendingIntent(R.id.widget_mic, open(c, "listen"));
+        v.setOnClickPendingIntent(R.id.widget_type, open(c, "type"));
+        v.setOnClickPendingIntent(R.id.widget_rem, open(c, "rem"));
         return v;
     }
 

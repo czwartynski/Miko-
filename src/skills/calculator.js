@@ -1,4 +1,7 @@
 import { norm, num } from './util.js';
+const WORD = Object.fromEntries(['zero jeden dwa trzy cztery piec szesc siedem osiem dziewiec dziesiec jedenascie dwanascie trzynascie czternascie pietnascie szesnascie siedemnascie osiemnascie dziewietnascie'.split(' ').map((w, i) => [w, i]), 'dwadziescia trzydziesci czterdziesci piecdziesiat szescdziesiat siedemdziesiat osiemdziesiat dziewiecdziesiat'.split(' ').map((w, i) => [w, (i + 2) * 10]), 'sto dwiescie trzysta czterysta piecset szescset siedemset osiemset dziewiecset'.split(' ').map((w, i) => [w, (i + 1) * 100]), [['dwie', 2]]].flat());
+// „dwadzieścia pięć razy trzy” -> „25 razy 3”
+const digits = t => t.replace(new RegExp(`\\b(?:${Object.keys(WORD).join('|')})(?: (?:${Object.keys(WORD).join('|')}))*\\b`, 'g'), s => { const v = s.split(' ').map(w => WORD[w]); return v.every((x, i) => !i || (String(v[i - 1]).length > String(x).length && v[i - 1] >= 20)) ? v.reduce((a, b) => a + b, 0) : s; });
 // Mały parser wyrażeń: + - * / ^ i nawiasy. Bez eval.
 export function calc(src) {
   const tok = src.replace(/,/g, '.').match(/\d+(?:\.\d+)?|[-+*/^()]/g) ?? [];
@@ -23,7 +26,8 @@ export default {
   description: 'Dokładnie oblicza wyrażenie z + - * / ^ i nawiasami.',
   inputSchema: { type: 'object', properties: { expression: { type: 'string', description: 'np. (12.5+3)*4' } }, required: ['expression'], additionalProperties: false },
   match(text) {
-    let t = norm(text).replace(/(\d+(?:[.,]\d+)?)\s*(?:%|procent)\s*(?:z|ze|od)\s*/g, '$1/100*')
+    let t = digits(norm(text)).replace(/(\d+(?:[.,]\d+)?)\s*(?:%|procent)\s*(?:ze|z|od)\s+/g, '$1/100*')
+      .replace(/pierwiastek( kwadratowy)? (ze|z) (\d+(?:[.,]\d+)?)/g, '$3^(1/2)').replace(/polow[aey] (?:ze |z )?(\d+(?:[.,]\d+)?)/g, '$1/2')
       .replace(/podzielic (na|przez)|podzielone (na|przez)|dzielone (na|przez)|:/g, '/').replace(/razy|×|\bx\b/g, '*').replace(/plus|dodac/g, '+').replace(/minus|odjac/g, '-')
       .replace(/do kwadratu/g, '^2').replace(/do potegi/g, '^')
       .replace(/^(?:(?:a|powiedz|policz|oblicz|ile|to|jest|bedzie|wynosi)\s+)+/, '').replace(/=|\.$/g, '').trim();

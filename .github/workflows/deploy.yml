@@ -26,7 +26,11 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       # Stały podpis, żeby nowa wersja instalowała się na poprzednią. Bez sekretu MIKO_KLUCZ podpis jest przypadkowy i APK nie trafia do wydania.
       - env: { KLUCZ: '${{ secrets.MIKO_KLUCZ }}' }
-        run: if [ -n "$KLUCZ" ]; then mkdir -p ~/.android && printf %s "$KLUCZ" | base64 -d > ~/.android/debug.keystore; fi
+        run: |
+          if [ -n "$KLUCZ" ]; then
+            printf %s "$KLUCZ" | base64 -di > "$RUNNER_TEMP/miko.keystore"; echo "MIKO_KEYSTORE=$RUNNER_TEMP/miko.keystore" >> "$GITHUB_ENV"
+            keytool -list -v -storepass android -keystore "$RUNNER_TEMP/miko.keystore" | grep -qi 10:C0:8B:39:18:DA:22:CA:CB:8C || { echo "::error::Sekret MIKO_KLUCZ nie zawiera właściwego klucza"; exit 1; }
+          fi
       - run: npm ci && npm run build && npx cap sync android && cd android && ./gradlew assembleDebug
       - id: podpis
         run: |
