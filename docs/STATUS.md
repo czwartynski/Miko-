@@ -23,6 +23,7 @@
 - „Zadzwoń do…” z kontaktów telefonu (APK) albo z kartoteki
 - Dokumenty Word z szablonów wbudowanych, własnych i z pliku .docx
 - Poczta i teksty: tłumaczenie, streszczenie, poprawa, ocena, odpowiedź; schowek + Ctrl+Alt+K na komputerze, udostępnianie i zaznaczenie na Androidzie
+- Poczta z programów: Apple Mail i klasyczny Outlook (`desktop/mail.cjs`), wtyczka Chrome i Edge do Gmaila i Outlooka w przeglądarce (`wtyczka/`)
 - Nowa ikona z postaci 3D, grafiki do sklepu Play (`brand/sklep-play`), widżet-ikonka na Androida, Windows i Maca
 - Automatyczne wydania na GitHubie oraz agenci: publikacja, redaktor, recenzent-opisow
 - Kilkadziesiąt nowych pytań bez AI: godzina i data w wielu wersjach, święta, dni wolne, niedziele handlowe, Księżyc, słońce, imieniny, drobiazgi
@@ -33,7 +34,6 @@
 
 ## Do zrobienia
 - Nagrania w synchronizacji (na razie tylko tekst notatek)
-- Wtyczka pocztowa: Outlook, Apple Mail i Gmail
 - Sklep Play: konto dewelopera, własny klucz wydania, plik AAB, zrzuty ekranu, formularz o danych
 - Oferta jako PDF z danymi i logo
 - Kalendarz Google w wersji na komputer
@@ -46,6 +46,8 @@
 - Kontakty, dzwonienie, zapis i udostępnianie plików oraz „Pomóż z tekstem” na prawdziwym telefonie
 - Odczyt rachunków i podsumowania rozmów z prawdziwym modelem AI
 - Własny dźwięk przypomnień, dzwonienie jak budzik i próba dźwięku na prawdziwym telefonie; latarka, głośność i klawiatura po dotknięciu „Zadaj pytanie” w widżecie
+- Pobieranie maila i okno odpowiedzi w prawdziwym Apple Mail i Outlooku; wtyczka na prawdziwym Gmailu i Outlooku (sprawdzona na stronach próbnych)
+- Skrót Ctrl+Alt+K naciśnięty na prawdziwej klawiaturze
 - Imieniny z Wikipedii (z chmury blokował je limit zapytań)
 - Widżety Androida (plan dnia i ikonka) na prawdziwym telefonie; przeciąganie ikonki na Windows i Macu
 - Zapis spotkania w prawdziwym kalendarzu telefonu

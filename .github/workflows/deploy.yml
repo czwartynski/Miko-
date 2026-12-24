@@ -46,7 +46,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
-      - run: npm ci
+      - run: npm ci && npm run poczta
         working-directory: desktop
       - run: npm run ${{ matrix.cel }}
         working-directory: desktop
@@ -71,6 +71,7 @@ jobs:
           [ -f "$OPIS" ] || { echo "::error::Brakuje opisu $OPIS"; exit 1; }
           mapfile -t PLIKI < <(find pliki/miko-win pliki/miko-mac -name '*.exe' -o -name '*.dmg')
           [ ${#PLIKI[@]} -ge 2 ] || { echo "::error::Brakuje plików na komputer"; exit 1; }
+          (cd wtyczka && zip -qr ../Miko-Wtyczka.zip . -x README.md); PLIKI+=(Miko-Wtyczka.zip)
           if [ "$PODPIS" = tak ]; then cp pliki/miko-apk/app-debug.apk "Miko-$V.apk"; PLIKI+=("Miko-$V.apk"); fi
           if [ "$STAN" = true ]; then gh release upload "v$V" "${PLIKI[@]}" --clobber; gh release edit "v$V" --notes-file "$OPIS" --target "$GITHUB_SHA"
           else gh release create "v$V" "${PLIKI[@]}" --draft --title "Miko $V" --notes-file "$OPIS" --target "$GITHUB_SHA"; fi

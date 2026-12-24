@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Miko: pomoc w poczcie",
+  "version": "1.9.0",
+  "description": "Przekazuje otwartą wiadomość z Gmaila lub Outlooka do aplikacji Miko na tym komputerze.",
+  "icons": { "128": "icon.png" },
+  "permissions": ["contextMenus", "activeTab", "scripting"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Przekaż do Mika" },
+  "web_accessible_resources": [{ "resources": ["icon.png"], "matches": ["https://mail.google.com/*", "https://outlook.live.com/*", "https://outlook.office.com/*", "https://outlook.office365.com/*", "https://outlook.cloud.microsoft/*"] }],
+  "content_scripts": [{ "matches": ["https://mail.google.com/*", "https://outlook.live.com/*", "https://outlook.office.com/*", "https://outlook.office365.com/*", "https://outlook.cloud.microsoft/*"], "js": ["send.js", "content.js"] }]
+}

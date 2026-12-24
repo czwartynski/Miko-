@@ -3,11 +3,15 @@ const { app, BrowserWindow, Tray, Menu, clipboard, globalShortcut, Notification,
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const MAC = process.platform === 'darwin', ROOT = path.join(__dirname, 'app'), ORIGIN = 'app://miko';
 const FEEDS = ['www.polsatnews.pl', 'tvn24.pl', 'www.rmf24.pl', 'news.google.com', 'cert.pl', 'hole.cert.pl']; // tylko te adresy strona może czytać z pominięciem CORS
+const mail = require('./mail.cjs');
 let win = null, tray = null, quitting = false;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', () => show());
+// miko://poczta z wtyczki w przeglądarce: treść czeka w schowku, z samego adresu nic nie czytam.
+const isMail = u => /^miko:\/\/poczta\/?$/.test(String(u)); let mailWaits = process.argv.some(isMail);
+app.on('second-instance', (_, argv) => argv.some(isMail) ? fromClipboard() : show());
+app.on('open-url', (e, u) => { e.preventDefault(); if (!isMail(u)) return; if (win && !win.webContents.isLoading()) fromClipboard(); else mailWaits = true; });
 app.setAppUserModelId('pl.miko.asystent');
 
 const tell = (channel, value) => { if (win && !win.isDestroyed()) win.webContents.send(channel, value); };
@@ -19,7 +23,7 @@ function show(command) {
   win.show(); win.focus(); if (command) tell('command', command);
 }
 // Mail z dowolnego programu: użytkownik kopiuje treść, a skrót otwiera ją w oknie „Poczta i teksty”.
-const fromClipboard = () => { const t = clipboard.readText().slice(0, 100000); show(); tell('text', t); };
+const fromClipboard = async () => { let t = ''; try { t = String(await clipboard.readText()).slice(0, 100000); } catch (e) { console.error(e); } show(); tell('text', t); }; // w Electronie 45 schowek odpowiada z opóźnieniem
 const toggle = () => win?.isVisible() && win.isFocused() ? win.hide() : show();
 
 function create(hidden = false) {
@@ -28,6 +32,7 @@ function create(hidden = false) {
     icon: path.join(ROOT, 'icon-512.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
+  win.webContents.once('did-finish-load', () => { if (mailWaits) { mailWaits = false; setTimeout(fromClipboard, 500); } });
   win.loadURL(`${ORIGIN}/index.html`);
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
   win.on('hide', () => { tell('visible', false); if (MAC) app.dock.hide(); });
@@ -71,6 +76,7 @@ function menu() {
     { label: 'Moje listy', click: () => show('lists') },
     { label: 'Przypomnienia', click: () => show('rem') },
     { label: 'Sprawdź podejrzaną wiadomość', click: () => show('safe') },
+    ...(mail.SUPPORTED ? [{ label: 'Pomóż z zaznaczonym mailem', click: () => show('mail') }] : []),
     { label: 'Pomóż ze skopiowanym tekstem', accelerator: 'Control+Alt+K', registerAccelerator: false, click: fromClipboard },
     { label: 'Moje tematy', click: () => show('topics') },
     { type: 'separator' },
@@ -113,6 +119,11 @@ app.whenReady().then(() => {
     const r = await net.fetch(`https://www.virustotal.com/api/v3${p}`, { method: body ? 'POST' : 'GET', headers: { 'x-apikey': String(key), accept: 'application/json' }, body, credentials: 'omit', signal: AbortSignal.timeout(body ? 180000 : 15000) });
     return { status: r.status, data: await r.text() };
   });
+  ipcMain.handle('mail-read', e => { if (!own(e.senderFrame?.url)) throw new Error('niedozwolone'); return mail.read(); });
+  ipcMain.handle('mail-reply', async (e, { id, store, text }) => {
+    if (!own(e.senderFrame?.url) || typeof id !== 'string' || !id || typeof text !== 'string') throw new Error('niedozwolone');
+    await clipboard.writeText(text); return mail.reply({ id, store, text: text.slice(0, 100000) }); // schowek na wypadek, gdyby program nie przyjął treści
+  });
   ipcMain.on('notify', (e, text) => {
     if (win.isVisible() && win.isFocused()) return;
     const n = new Notification({ title: 'Miko', body: String(text).slice(0, 300) }); n.on('click', () => show()); n.show();
@@ -127,6 +138,7 @@ app.whenReady().then(() => {
   ipcMain.on('widget-ask', (e, t) => { if (!mine(e) || typeof t !== 'string' || !t.trim()) return; show(); tell('ask', t.slice(0, 1000)); });
   ipcMain.on('widget-size', (e, h) => { if (mine(e) && !wstate.icon && h > 40 && h < 700) { widget.setResizable(true); widget.setSize(300, Math.ceil(h)); widget.setResizable(false); } });
   try { wstate = { ...wstate, ...JSON.parse(fs.readFileSync(WFILE(), 'utf8')) }; } catch { /* pierwszy start */ }
+  if (app.isPackaged) app.setAsDefaultProtocolClient('miko');
   if (!MAC) Menu.setApplicationMenu(null);
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icons', MAC ? 'trayTemplate.png' : 'tray.png')));
   tray.setToolTip('Miko'); menu();

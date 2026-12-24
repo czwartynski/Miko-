@@ -1,12 +1,13 @@
 {
   "name": "miko",
   "productName": "Miko",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "description": "Miko, osobisty asystent",
   "author": "Miko",
   "main": "main.cjs",
   "scripts": {
+    "poczta": "node mail-check.cjs",
     "app": "node copy.cjs",
     "start": "npm run app && electron .",
     "win": "npm run app && electron-builder --win --publish never",
@@ -15,7 +16,8 @@
   "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
   "build": {
     "appId": "pl.miko.asystent",
-    "files": ["main.cjs", "preload.cjs", "widget-preload.cjs", "widget.html", "widget.js", "miko-icon.html", "miko-icon.js", "miko-head.png", "icons/**", "app/**"],
+    "protocols": [{ "name": "Miko", "schemes": ["miko"] }],
+    "files": ["main.cjs", "mail.cjs", "preload.cjs", "widget-preload.cjs", "widget.html", "widget.js", "miko-icon.html", "miko-icon.js", "miko-head.png", "icons/**", "app/**"],
     "directories": { "output": "out" },
     "icon": "app/icon-512.png",
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Miko-Windows.${ext}" },
@@ -25,7 +27,8 @@
       "category": "public.app-category.productivity", "identity": "-", "hardenedRuntime": false,
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Miko słucha poleceń, dyktowania i nagrywa notatki głosowe.",
-        "NSCameraUsageDescription": "Miko opisuje to, co pokażesz mu w kamerze."
+        "NSCameraUsageDescription": "Miko opisuje to, co pokażesz mu w kamerze.",
+        "NSAppleEventsUsageDescription": "Miko odczytuje zaznaczoną wiadomość i otwiera okno odpowiedzi, gdy o to poprosisz."
       }
     }
   }

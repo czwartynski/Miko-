@@ -30,6 +30,9 @@ Gdy użytkownik zada pytanie lub włączy daną funkcję, potrzebne do tego dane
 
 Te usługi mają własne zasady prywatności.
 
+## Poczta
+Na komputerze Miko czyta zaznaczoną wiadomość z Apple Mail lub Outlooka tylko na polecenie użytkownika. Wtyczka do przeglądarki czyta otwartą wiadomość dopiero po naciśnięciu przycisku i przekazuje ją do Mika przez schowek. Miko nie zna haseł do poczty, nie wysyła wiadomości i nie przechowuje ich, chyba że użytkownik zapisze wynik w notatniku.
+
 ## Usuwanie danych
 Odinstalowanie aplikacji lub wyczyszczenie jej danych usuwa wszystko z urządzenia.
 

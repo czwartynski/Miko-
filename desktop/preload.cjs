@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('mikoDesktop', {
   platform: process.platform,
   fetchText: url => ipcRenderer.invoke('fetch-text', url),
   vt: req => ipcRenderer.invoke('vt', req),
+  mail: ['darwin', 'win32'].includes(process.platform) ? { read: () => ipcRenderer.invoke('mail-read'), reply: m => ipcRenderer.invoke('mail-reply', m) } : null,
   notify: text => ipcRenderer.send('notify', text),
   widget: data => ipcRenderer.send('widget', data),
   showWidget: icon => ipcRenderer.send('widget-show', icon === true),

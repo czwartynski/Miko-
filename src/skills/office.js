@@ -1,4 +1,5 @@
 import { norm } from './util.js';
+import { desktop } from '../native.js';
 import { templates } from '../docs.js';
 // Otwiera okna do pracy: dokumenty, poczta i teksty, rachunek ze zdjęcia, kopia zapasowa.
 export default {
@@ -10,14 +11,15 @@ export default {
     const m = t.match(/^(?:prosze )?(?:zrob|utworz|przygotuj|stworz|wypelnij)(?: mi)? (?:nowy |nowe )?(?:dokument|szablon|plik word)(?: word)?[: ]*(.*)$/); if (m) return { do: 'docs', template: m[1] };
     const own = t.match(/^(?:prosze )?(?:zrob|utworz|przygotuj|stworz)(?: mi)? (.+?) z szablonu$/)?.[1]; if (own) return { do: 'docs', template: own };
     const p = t.match(/^(?:prosze )?(?:zrob|utworz|przygotuj)(?: mi)? (protokol(?: odbioru)?|pismo|notatke ze spotkania)$/)?.[1]; if (p) return { do: 'docs', template: p.startsWith('notatk') ? 'notatka' : p };
-    if (/^(prosze )?((otworz|pokaz) )?(poczta|poczte)$|^pomoz mi (z|w) (mailem|mailu|poczta|tekstem)|^(odpisz|odpowiedz) na (tego |ten )?maila?$|^(stresc|skroc|popraw|zrecenzuj|ocen) (mi )?(ten |tego )?(mail|maila)$/.test(t)) return { do: 'mail' };
+    if (/^(prosze )?((otworz|pokaz) )?(poczta|poczte)$|^pomoz mi (z|w) (mailem|mailu|poczta|tekstem)/.test(t)) return { do: 'mail' };
+    if (/^(prosze )?(odpisz|odpowiedz) na (tego |ten |te )?(maila?|wiadomosc)$|^(prosze )?(stresc|skroc|popraw|zrecenzuj|ocen|przetlumacz|pobierz|przeczytaj) (mi )?(ten |tego |zaznaczony |otwarty )?(mail|maila)$/.test(t)) return { do: 'mail', fetch: true };
     if (/^(prosze )?(zrob|zapisz|utworz) (kopie( zapasowa)?|backup)( danych)?$/.test(t)) return { do: 'backup' };
     return null;
   },
   run(i, ctx) {
     if (i.do === 'bill') { ctx.scanBill(); return { say: 'Zrób zdjęcie całego rachunku albo wybierz je z galerii.' }; }
     if (i.do === 'docs') { const t = i.template && templates().find(x => norm(x.name).startsWith(i.template)); ctx.openDocs({ template: t?.name }); return { say: t ? `Otwieram szablon: ${t.name}.` : 'Wybierz szablon.' }; }
-    if (i.do === 'mail') { ctx.openMail(); return { say: 'Wklej treść maila i wybierz, co mam z nim zrobić.' }; }
+    if (i.do === 'mail') { ctx.openMail('', i.fetch); return { say: i.fetch && desktop?.mail ? 'Pobieram zaznaczony mail. Wybierz, co mam z nim zrobić.' : 'Wklej treść maila i wybierz, co mam z nim zrobić.' }; }
     ctx.backup(); return { say: 'Przygotowuję kopię zapasową.' };
   },
 };

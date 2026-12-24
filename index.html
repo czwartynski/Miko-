@@ -92,12 +92,14 @@
 </dialog>
 
 <dialog id="dlg-mail"><form method="dialog"><h2>Poczta i teksty</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <button type="button" id="mail-pull" hidden>Pobierz zaznaczony mail</button>
   <label>Mail albo inny tekst<textarea id="mail-text" rows="7" placeholder="Wklej treść"></textarea></label><p id="mail-tip"></p>
   <label>Wskazówka (niekonieczna)<input id="mail-wish" type="text" autocomplete="off" placeholder="np. odmów uprzejmie, zaproponuj wtorek"></label>
   <div class="row" id="mail-jobs"></div>
   <p id="mail-info" role="status"></p><button type="button" class="plain" id="mail-stop" hidden>Przerwij</button>
-  <div id="mail-result" hidden><label>Wynik<textarea id="mail-out" rows="8"></textarea></label><div class="row"><button type="button" id="mail-copy" class="primary">Kopiuj</button><button type="button" id="mail-use">Pracuj dalej na wyniku</button><button type="button" id="mail-save">Zapisz w notatniku</button></div></div>
+  <div id="mail-result" hidden><label>Wynik<textarea id="mail-out" rows="8"></textarea></label><div class="row"><button type="button" id="mail-copy" class="primary">Kopiuj</button><button type="button" id="mail-reply" hidden>Otwórz odpowiedź</button><button type="button" id="mail-use">Pracuj dalej na wyniku</button><button type="button" id="mail-save">Zapisz w notatniku</button></div></div>
   <button type="button" class="plain" id="mail-scam">Sprawdź, czy to oszustwo</button>
+  <details id="mail-help" hidden><summary>Gmail i Outlook w przeglądarce</summary><p>Dodaj do Chrome lub Edge małą wtyczkę Miko. Przy otwartej wiadomości pojawi się przycisk „Przekaż do Mika”.</p><p><a href="https://github.com/czwartynski/Miko-/blob/main/wtyczka/README.md" target="_blank" rel="noopener">Pobierz wtyczkę i zobacz instrukcję</a></p></details>
 </dialog>
 
 <dialog id="dlg-docs"><form method="dialog"><h2>Dokumenty</h2><button type="button" class="close" id="doc-back" aria-label="Wróć" hidden><svg viewBox="0 0 24 24"><path d="M14.5 6 8.500 12l6 6"/></svg></button><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>

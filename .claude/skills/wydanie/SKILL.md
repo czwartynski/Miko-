@@ -3,7 +3,7 @@ name: wydanie
 description: Przygotowuje nową wersję Mika na wszystkie platformy. Użyj, gdy pada "wydaj", "nowa wersja" albo "wypuść".
 ---
 1. Wykonaj skill `sprawdz`.
-2. Podnieś wersję w `package.json`, `desktop/package.json` oraz `versionName` i `versionCode` w `android/app/build.gradle`. `versionCode` zawsze rośnie.
+2. Podnieś wersję w `package.json`, `desktop/package.json`, `wtyczka/manifest.json` oraz `versionName` i `versionCode` w `android/app/build.gradle`. `versionCode` zawsze rośnie.
    Zmień też numer w `package-lock.json` (dwa miejsca).
 3. Opis do `docs/wydania/<wersja>.md` pisze agent `redaktor`, a sprawdza `recenzent-opisow`. Nanieś jego poprawki.
 4. Zaktualizuj `docs/STATUS.md`, zrób commit i wyślij na `main`. Właściciel zgodził się, żeby gotowe i sprawdzone wersje trafiały na GitHuba automatycznie.

@@ -380,3 +380,12 @@ test('codzienne polecenia działają bez AI', () => {
   assert.match(unit('Ile minut ma doba').replace(/\s/g, ''), /1440/); assert.match(unit('Ile to pół kilo w gramach'), /500/);
   for (const q of ['Kupić mieszkanie czy wynajmować', 'Muszę kupić prezent, jaki wybrać', 'Napisz bajkę o latarce', 'Jaki jest najlepszy motyw w muzyce']) assert.ok(!['listy', 'sterowanie'].includes(first(q)?.[0]), q);
 });
+
+test('poczta: tekst z programu, komunikaty i wersja wtyczki', async () => {
+  const { mailText, trouble } = await import('../src/mail.js'), { readFileSync } = await import('node:fs');
+  assert.equal(mailText({ subject: 'Oferta', from: 'Jan <jan@example.com>', text: 'Dzień dobry\r\nproszę o cenę\r\n' }), 'Temat: Oferta\nOd: Jan <jan@example.com>\n\nDzień dobry\nproszę o cenę');
+  assert.match(trouble('brak', false), /nowym Outlooku/); assert.match(trouble('zgoda', true), /Automatyzacja/); assert.match(trouble('cokolwiek'), /Skopiuj/);
+  assert.deepEqual(first('Odpisz na maila'), ['biuro', { do: 'mail', fetch: true }]); assert.deepEqual(first('Otwórz pocztę'), ['biuro', { do: 'mail' }]);
+  const json = f => JSON.parse(readFileSync(new URL(f, import.meta.url))); assert.equal(json('../wtyczka/manifest.json').version, json('../package.json').version);
+  const { scripts } = (await import('../desktop/mail.cjs')).default; for (const k of ['JXA_READ', 'JXA_REPLY']) assert.doesNotThrow(() => new Function(scripts[k]));
+});
