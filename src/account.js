@@ -4,8 +4,8 @@
 import { settings, store } from './settings.js';
 import { isNative, Assistant } from './native.js';
 const SCOPE = 'openid email https://www.googleapis.com/auth/drive.file';
-// Kalendarz jest osobną zgodą, o którą proszę dopiero po „Połącz Kalendarz Google”. Przy kodzie Google przyjmuje calendar.readonly (ma też listę kalendarzy), a calendar.events.readonly odrzuca.
-const CALENDAR = 'https://www.googleapis.com/auth/calendar.readonly';
+// Kalendarz jest osobną zgodą, o którą proszę dopiero po „Połącz Kalendarz Google”. Przy kodzie Google przyjmuje tylko calendar (odczyt i zapis) oraz calendar.readonly, a węższe calendar.events odrzuca. Miko zapisuje wyłącznie po potwierdzeniu użytkownika.
+const CALENDAR = 'https://www.googleapis.com/auth/calendar';
 const post = async (path, body) => { const r = await fetch(`https://oauth2.googleapis.com/${path}`, { method: 'POST', body: new URLSearchParams(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
 const client = () => ({ client_id: settings.googleSyncId, client_secret: settings.googleSyncSecret });
 const mail = jwt => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))).email ?? ''; } catch { return ''; } };
@@ -14,6 +14,7 @@ export const account = () => store.get('account');
 export const signedIn = () => Boolean(account()?.refresh || account()?.native);
 
 export const calendarOn = () => !isNative && signedIn() && Boolean(account().calendar);
+export const calendarWrite = () => calendarOn() && Boolean(account().calendarWrite); // konta połączone przed 1.17 mają sam odczyt
 
 const BAD_ID = 'Google nie zna tego identyfikatora klienta. Sprawdź, czy jest wklejony w całości. Nowy może zacząć działać dopiero po pewnym czasie.';
 const BAD_SECRET = 'Identyfikator jest dobry, ale hasło klienta się nie zgadza. Wklej je jeszcze raz.';
@@ -50,7 +51,7 @@ async function signInByCode({ onCode, signal, pause = 1000, calendar = false }) 
       if (!(r.scope ?? '').includes('drive.file')) throw new Error('Bez zgody na plik Mika na Dysku nie mogę synchronizować. Zaloguj się ponownie i zaznacz tę zgodę.');
       const email = mail(r.id_token ?? ''), old = account();
       if (!old || old.email !== email) store.remove('sync-meta'); // inne konto: łączymy od nowa
-      store.set('account', { refresh: r.refresh_token, token: r.access_token, until: Date.now() + (r.expires_in - 60) * 1000, email, calendar: r.scope.includes(CALENDAR) });
+      store.set('account', { refresh: r.refresh_token, token: r.access_token, until: Date.now() + (r.expires_in - 60) * 1000, email, calendar: r.scope.includes(CALENDAR), calendarWrite: r.scope.split(' ').includes(CALENDAR) });
       if (calendar && !calendarOn()) throw new Error('Jesteś zalogowany, ale bez zgody na kalendarz. Wybierz „Połącz Kalendarz Google” jeszcze raz i zaznacz tę zgodę.');
       return true;
     }

@@ -6,6 +6,9 @@ import { allClients } from './clients.js';
 import { allDates } from './important.js';
 import { line } from './skills/important.js';
 import { allExpenses, money } from './expenses.js';
+import { line as billLine, openBills } from './bills.js';
+import { allMeds, line as medLine } from './meds.js';
+import { allCar, describe } from './car.js';
 import { norm } from './skills/util.js';
 const $ = id => document.getElementById(id), day = ms => new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'short', year: 'numeric' }).format(ms);
 const stems = q => norm(q).split(/[^\p{L}\d]+/u).filter(w => w.length > 1).map(w => w.length > 3 ? w.slice(0, Math.max(3, w.length - 2)) : w);
@@ -18,6 +21,9 @@ export function search(q) {
   for (const r of allReminders()) add('Przypomnienie', nameOf(r), r.repeat ? 'cykliczne' : day(r.at), 'reminders');
   for (const c of allClients()) add('Klient', c.name, [c.phone, c.email, c.info].filter(Boolean).join(', '), c);
   for (const d of allDates()) add('Ważna data', line(d), '', 'dates');
+  for (const b of openBills()) add('Rachunek', billLine(b), '', 'bills');
+  for (const m of allMeds()) add('Lek', medLine(m), '', 'meds');
+  for (const e of allCar()) add('Auto', describe(e), day(e.at), 'car');
   for (const e of allExpenses().slice().reverse()) add('Wydatek', `${money(e.amount, e.currency)}${e.what ? `, ${e.what}` : ''}`, day(e.at), null);
   for (const t of store.get('templates', [])) add('Szablon', t.name, '', 'docs');
   return out;
@@ -25,7 +31,7 @@ export function search(q) {
 export function createFind({ go }) {
   let timer = 0;
   function paint() {
-    const q = $('find-q').value.trim(), hit = search(q); $('find-info').textContent = !q ? 'Szukam w notatkach, listach, przypomnieniach, klientach, datach i wydatkach.' : hit.length ? `Znalezione: ${hit.length}.` : 'Nic nie znalazłem.';
+    const q = $('find-q').value.trim(), hit = search(q); $('find-info').textContent = !q ? 'Szukam w notatkach, listach, przypomnieniach, klientach, datach, wydatkach, rachunkach, lekach i dzienniku auta.' : hit.length ? `Znalezione: ${hit.length}.` : 'Nic nie znalazłem.';
     $('find-list').replaceChildren(...hit.slice(0, 60).map(h => { const b = Object.assign(document.createElement(h.go ? 'button' : 'div'), { className: 'hit' }), k = Object.assign(document.createElement('small'), { textContent: h.kind }), t = Object.assign(document.createElement('span'), { textContent: h.text }), s = Object.assign(document.createElement('small'), { textContent: h.small ?? '' }); b.append(k, t, s); if (h.go) { b.type = 'button'; b.onclick = () => { if (h.full && !b.dataset.open) { b.dataset.open = 1; s.textContent = h.full; s.className = 'full'; return; } $('dlg-find').close(); go(h.go); }; } return b; }));
   }
   $('find-q').oninput = () => { clearTimeout(timer); timer = setTimeout(paint, 120); }; $('find-form').onsubmit = e => { e.preventDefault(); paint(); };

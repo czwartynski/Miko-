@@ -1,4 +1,4 @@
-// Wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy na wszystkich urządzeniach z tym samym kontem Google.
+// Wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty, rachunki, leki, dziennik auta i czas pracy na wszystkich urządzeniach z tym samym kontem Google.
 // Miejsce parkowania zostaje w urządzeniu. Klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Bez logowania ten plik nic nie robi. Nie używa AI.
 import { settings, saveSettings, store } from './settings.js';
 import { accessToken, signedIn } from './account.js';
@@ -9,7 +9,7 @@ import { finish } from './work.js';
 import { merge } from './merge.js';
 // Plik leży na Dysku użytkownika. Szukam go po znaczniku, więc można go przenieść albo zmienić mu nazwę.
 const FILE = 'Miko - wspólne dane.json', MARK = { miko: 'wspolne' }, FIND = "appProperties has { key='miko' and value='wspolne' } and trashed = false", LISTS = ['zakupy', 'zadania'];
-const ROWS = [['E:', 'expenses'], ['D:', 'important'], ['W:', 'work']]; // proste spisy z polem id
+const ROWS = [['E:', 'expenses'], ['D:', 'important'], ['W:', 'work'], ['B:', 'bills'], ['M:', 'meds'], ['K:', 'car']]; // proste spisy z polem id
 const clean = o => JSON.parse(JSON.stringify(o)); // bez undefined
 
 export function snapshot(now = Date.now()) {
@@ -18,7 +18,7 @@ export function snapshot(now = Date.now()) {
   for (const { id, ...c } of allClients()) out[`C:${id}`] = clean(c);
   for (const { id, ...t } of store.get('templates', []).filter(x => !x.word)) out[`S:${id}`] = clean(t); // szablony Worda zostają w urządzeniu
   for (const l of LISTS) for (const [f, list] of [['o', store.get(`list-${l}`, [])], ['d', store.get(`done-${l}`, [])]]) for (const t of list) { const k = `L:${l}:${t}`; out[k] ??= { o: 0, d: 0 }; out[k][f]++; }
-  for (const r of allReminders()) if (r.repeat || r.at > now || waitingSince(r, now)) out[`R:${r.id}`] = clean({ text: r.text, noteId: r.noteId, repeat: r.repeat, habit: r.habit, log: r.log, last: r.last, handled: r.handled, made: r.made, of: r.of, at: r.repeat ? undefined : r.at });
+  for (const r of allReminders()) if (r.repeat || r.at > now || waitingSince(r, now)) out[`R:${r.id}`] = clean({ text: r.text, noteId: r.noteId, repeat: r.repeat, habit: r.habit, log: r.log, last: r.last, handled: r.handled, made: r.made, of: r.of, link: r.link, at: r.repeat ? undefined : r.at });
   for (const t of settings.topics) out[`T:${t}`] = 1;
   for (const [p, k] of ROWS) for (const { id, ...v } of store.get(k, [])) out[`${p}${id}`] = clean(v);
   for (const [k, v] of Object.entries(store.get('work-rates', {}))) out[`P:${k}`] = v;
@@ -53,7 +53,7 @@ export async function applyChanges(changes, losers = []) {
   const put = (k, v) => { if (!store.set(k, v)) throw new Error('Pamięć urządzenia jest pełna.'); };
   for (const [p, k] of ROWS) {
     const rows = of(p); if (!rows.length) continue; const map = new Map(store.get(k, []).map(x => [x.id, x])); for (const { id, value } of rows) if (value) map.set(id, { id, ...value }); else map.delete(id);
-    let list = [...map.values()]; if (k !== 'important') list.sort((a, b) => (a.at ?? a.from) - (b.at ?? b.from));
+    let list = [...map.values()]; if (k !== 'important') list.sort((a, b) => (a.at ?? a.from ?? 0) - (b.at ?? b.from ?? 0));
     else { const seen = new Set(); list = list.sort((a, b) => a.id < b.id ? -1 : 1).filter(d => { const key = [d.title, d.kind, d.month, d.day, d.year ?? ''].join('|'); return !seen.has(key) && seen.add(key); }); } // te same urodziny wczytane z kontaktów na dwóch urządzeniach
     put(k, list);
   }
@@ -64,7 +64,7 @@ export async function applyChanges(changes, losers = []) {
   for (const { id, value } of of('R:')) { if (value) await putReminder({ id: Number(id), ...value }); else await removeReminder(Number(id)); }
 }
 
-async function drive(path, init = {}, again = true) {
+export async function drive(path, init = {}, again = true) {
   const r = await fetch(`https://www.googleapis.com/${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${await accessToken()}` } });
   if (r.status === 401 && again) { await accessToken(true); return drive(path, init, false); }
   if (r.ok) return r;
@@ -75,13 +75,13 @@ async function download() {
   const q = new URLSearchParams({ q: FIND, orderBy: 'createdTime', fields: 'files(id)', pageSize: '10' });
   const id = (await (await drive(`drive/v3/files?${q}`)).json()).files?.[0]?.id; if (!id) return { id: null, items: {} };
   const data = await (await drive(`drive/v3/files/${id}?alt=media`)).json();
-  if (!([1, 2, 3].includes(data?.v)) || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
+  if (!([1, 2, 3, 4].includes(data?.v)) || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
   return { id, items: data.items };
 }
-// v: 2 od kartoteki klientów, 3 od wydatków, dat i czasu pracy. Starszy Miko odmówi zapisu, zamiast uznać nieznane wpisy za skasowane.
+// v: 2 od kartoteki klientów, 3 od wydatków, dat i czasu pracy, 4 od rachunków, leków i auta. Starszy Miko odmówi zapisu, zamiast uznać nieznane wpisy za skasowane.
 async function save(id, items) {
   id ??= (await (await drive('drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FILE, appProperties: MARK, description: 'Notatki, listy, przypomnienia, wydatki, daty i czas pracy z Mika. Nie usuwaj ani nie zmieniaj zawartości.' }) })).json()).id;
-  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 3, items }) });
+  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 4, items }) });
 }
 // Pusty plik po przerwanym pierwszym zapisie traktuję jak brak danych.
 async function once() {
@@ -110,7 +110,7 @@ export function createSync({ onChange, onState, always = false }) {
     await busy; busy = null; if (again) { again = false; soon(); }
   }
   const soon = (ms = 3000) => { clearTimeout(timer); timer = setTimeout(run, ms); };
-  store.watch(k => { if (/^(notes|reminders|settings|clients|templates|expenses|important|work|work-now|work-rates|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(k === 'reminders' ? 300 : 3000); } });
+  store.watch(k => { if (/^(notes|reminders|settings|clients|templates|expenses|important|bills|meds|car|work|work-now|work-rates|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(k === 'reminders' ? 300 : 3000); } });
   addEventListener('online', () => soon(1000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(500); });
   setInterval(() => { if (always || !document.hidden) run(); }, 3 * 6e4);

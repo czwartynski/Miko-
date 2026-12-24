@@ -1,9 +1,9 @@
 // Wydatki: { id, at, amount, currency, what }. Zostają w tym urządzeniu i w kopii zapasowej. Bez AI.
 import { store } from './settings.js';
 export const allExpenses = () => store.get('expenses', []);
-export function addExpense({ amount, currency = 'PLN', what = '', at = Date.now() }) {
+export function addExpense({ id, amount, currency = 'PLN', what = '', at = Date.now() }) {
   if (!(amount > 0 && amount < 1e9)) throw new Error('Nie rozumiem kwoty.');
-  const e = { id: crypto.randomUUID(), at, amount: Math.round(amount * 100) / 100, currency, what: String(what).trim().slice(0, 80) };
+  const e = { id: id ?? crypto.randomUUID(), at, amount: Math.round(amount * 100) / 100, currency, what: String(what).trim().slice(0, 80) };
   if (!store.set('expenses', [...allExpenses(), e])) throw new Error('Pamięć urządzenia jest pełna.'); return e;
 }
 export const removeExpense = id => store.set('expenses', allExpenses().filter(e => e.id !== id));

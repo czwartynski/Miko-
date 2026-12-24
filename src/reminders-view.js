@@ -6,6 +6,7 @@ import { canRead } from './skills/calendar.js';
 import { meetingsOn, refreshMeetings, setMeetings, todayEvents } from './meetings.js';
 import { describeReminder, when } from './skills/reminder.js';
 import { localDate } from './skills/util.js';
+import { relink } from './meds.js';
 const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const DAYS = [['Pn', 'poniedziałek', 1], ['Wt', 'wtorek', 2], ['Śr', 'środa', 3], ['Cz', 'czwartek', 4], ['Pt', 'piątek', 5], ['So', 'sobota', 6], ['Nd', 'niedziela', 0]];
@@ -31,9 +32,9 @@ export function createReminders({ persistent }) {
   function list() {
     const mine = upcoming(), open = waiting();
     $('rem-wait').replaceChildren(...(open.length ? [el('h3', { textContent: 'Do potwierdzenia' })] : []), ...open.map(r => {
-      const done = el('button', { type: 'button', className: 'primary', textContent: 'Zrobione' }), sel = $('alarm-when').cloneNode(true); sel.removeAttribute('id'); sel.prepend(el('option', { value: '', textContent: 'Odłóż…' })); sel.value = '';
+      const done = el('button', { type: 'button', className: 'primary', textContent: r.link?.k === 'bill' ? 'Zapłacone' : 'Zrobione' }), sel = $('alarm-when').cloneNode(true); sel.removeAttribute('id'); sel.prepend(el('option', { value: '', textContent: 'Odłóż…' })); sel.value = '';
       done.setAttribute('aria-label', `Zrobione: ${r.text}`); sel.setAttribute('aria-label', `Odłóż: ${r.text}`);
-      done.onclick = () => markDone(r.id).then(list, e => info(e.message)); sel.onchange = () => moveReminder(r.id, Date.now() + sel.value * 6e4).then(n => { list(); info(`Przypomnę ${when(n.at)}.`); }, e => info(e.message));
+      done.onclick = () => markDone(r.id).then(t => { list(); if (t) info(t); }, e => info(e.message)); sel.onchange = () => moveReminder(r.id, Date.now() + sel.value * 6e4).then(n => { list(); info(`Przypomnę ${when(n.at)}.`); }, e => info(e.message));
       return el('div', { className: 'item' }, el('div', { className: 'rem' }, r.text, el('small', { textContent: `termin: ${when(r.since)}` })), el('div', { className: 'row' }, done, sel));
     }));
     $('reminders').replaceChildren(...(mine.length ? [el('h3', { textContent: 'Ustawione' })] : [el('p', { textContent: persistent ? 'Nie masz jeszcze przypomnień.' : 'Nie masz jeszcze przypomnień. W przeglądarce działają tylko przy otwartym Miku, a w aplikacji na Androida zawsze.' })]), ...mine.map(r => {
@@ -65,8 +66,8 @@ export function createReminders({ persistent }) {
     const monthday = Number($('rem-month').value); if (k === 'month' && !(monthday >= 1 && monthday <= 31)) return info('Podaj dzień miesiąca od 1 do 31.');
     const at = new Date(`${$('rem-date').value}T${clock[0]}`).getTime(); if (k === 'once' && !(at > Date.now())) return info('Wybierz datę i godzinę w przyszłości.');
     try {
-      const old = editing, r = await addReminder({ text, noteId: old?.noteId, at, repeat: k === 'once' ? undefined : { times: clock, ...(k === 'days' ? { days } : k === 'month' ? { monthday } : {}) } });
-      if (old) await removeReminder(old.id);
+      const old = editing, r = await addReminder({ text, noteId: old?.noteId, link: old?.link, at, repeat: k === 'once' ? undefined : { times: clock, ...(k === 'days' ? { days } : k === 'month' ? { monthday } : {}) } });
+      if (old) { relink(old.id, r.id); await removeReminder(old.id); }
       const cal = $('rem-cal').checked; reset(); list(); info(`Zapisane: ${describeReminder(r)}.`);
       if (cal) try {
         const links = await reminderToCalendar(r);

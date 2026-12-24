@@ -156,7 +156,7 @@ export default {
     if (action === 'moveask') return { say: 'Na kiedy odłożyć? Powiedz na przykład: odłóż na 18 albo odłóż na jutro.' };
     if (action === 'done') {
       const r = id ? open.find(x => x.id === id) : (text ? pick(open, text) : open)[0]; if (!r) return { say: 'Nie mam nic do potwierdzenia.' };
-      await markDone(r.id); return { say: `Odhaczone: ${nameOf(r)}.`, gesture: 'nod' };
+      const more = await markDone(r.id); return { say: `Odhaczone: ${nameOf(r)}.${more ? ` ${more}` : ''}`, gesture: 'nod' };
     }
     if (action === 'move') {
       const hit = text ? [pick(open, text), pick(mine, text)].find(x => x.length) ?? [] : open.length ? open : mine.length === 1 ? mine : null;

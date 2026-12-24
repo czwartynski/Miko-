@@ -255,7 +255,7 @@ test('spotkania', async () => {
   assert.equal(parseEvent('Dodaj spotkanie', now).open, true); assert.deepEqual(parseEvent('Dodaj spotkanie z klientem jutro', now), { open: true, title: 'Spotkanie z klientem', start: '2026-12-25', length: 60 });
   assert.equal(parseEvent('Dodaj spotkanie z klientem dziś o 8', now).past, true);
   for (const q of ['Dodaj mleko do listy zakupów', 'Dodaj spotkanie do listy zadań', 'Jakie mam spotkania jutro?', 'Zapisz: klient z Krakowa', 'Zaplanuj mi jutrzejszy dzień', 'Przypomnij mi jutro o 10 o spotkaniu', 'Dodaj przypomnienie jutro o 10']) assert.equal(parseEvent(q, now), null, q);
-  assert.equal(first('Dodaj spotkanie z klientem jutro o 10')[0], 'dodaj_spotkanie'); assert.equal(first('Przesuń spotkanie z klientem na piątek')[0], 'kalendarz_google');
+  assert.equal(first('Dodaj spotkanie z klientem jutro o 10')[0], 'dodaj_spotkanie'); assert.equal(first('Przesuń spotkanie z klientem na piątek')[0], 'zmiana_spotkania');
   const u = new URL(calendarLink(toEvent({ title: 'Kawa & ciasto', start: '2026-12-25T23:30' }))); assert.equal(u.searchParams.get('dates'), '20261225T233000/20261226T003000'); assert.equal(u.searchParams.get('text'), 'Kawa & ciasto');
   assert.equal(new URL(calendarLink(toEvent({ title: 'U', start: '2026-12-31' }))).searchParams.get('dates'), '20261231/20270101');
 });
@@ -492,4 +492,42 @@ test('Zrobione na innym urządzeniu: co gasić', async () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(id => settled(id, now)), [false, true, false, true, true]); assert.deepEqual(watchList(now), []); // bez konta nic
   store.set('account', { refresh: 'r' }); const w = Object.fromEntries(watchList(now).map(x => [x.id, x])); store.remove('account');
   assert.deepEqual(w[1], { id: 1, nids: [1, 21, 22], repeat: false, times: [now - M] }); assert.equal(w[3].times[0], now - M); assert.equal(w[3].times.length, 8); assert.equal(w[4].times.length, 7); assert.ok(w[4].times[0] > now); store.remove('reminders');
+});
+
+const { store: st } = await import('../src/settings.js'), wipe = () => { for (const k of ['bills', 'bill-rem', 'meds', 'car', 'car-rem', 'reminders', 'expenses', 'list-zakupy']) st.remove(k); };
+test('rachunki: polecenia, przypomnienia, zapłata i cofnięcie', async () => {
+  wipe(); const B = await import('../src/bills.js'), R = await import('../src/reminders.js'), E = await import('../src/expenses.js'), { default: skill } = await import('../src/skills/bills.js'), now = new Date(2027, 0, 2, 12);
+  const m = t => skill.match(t, now); assert.deepEqual(m('Prąd 180 zł do 15 stycznia'), { action: 'add', name: 'Prąd', amount: 180, due: '2027-01-15' }); assert.deepEqual(m('Zapłać za internet 60,50 zł do 1 każdego miesiąca'), { action: 'add', name: 'internet', amount: 60.5, due: '2027-02-01', every: 1 });
+  assert.equal(m('Czynsz 1 200 zł miesięcznie do 5.').amount, 1200); for (const t of ['Zapłaciłem 50 zł za obiad', 'Wydałem 50 zł na paliwo', 'Oferta dla Kowalskiego 500 zł do piątku', 'Ile to 180 zł w euro', 'Przypomnij mi zapłacić 180 zł do 15 stycznia', 'Mam 100 zł']) assert.equal(m(t), null, t);
+  assert.equal(B.nextDue('2027-01-31', 1, 31), '2027-02-28'); assert.equal(B.nextDue('2027-02-28', 1, 31), '2027-03-31'); assert.equal(B.nextDue('2027-12-10', 2, 10), '2028-02-10');
+  const far = new Date(Date.now() + 40 * 864e5), due = `${far.getFullYear()}-${String(far.getMonth() + 1).padStart(2, '0')}-${String(Math.min(far.getDate(), 28)).padStart(2, '0')}`, b = B.putBill({ name: 'prąd', amount: 180, due, every: 1 }); await B.planBills(); assert.equal(R.allReminders().length, 5); await B.planBills(); assert.equal(R.allReminders().length, 5, 'bez powtórzeń');
+  const r = R.allReminders()[0]; st.set('reminders', R.allReminders().map(x => x.id === r.id ? { ...x, at: Date.now() - 1000 } : x)); assert.match(await R.markDone(r.id), /Zapłacone: Prąd, 180.*Następny termin/); assert.equal(E.allExpenses().length, 1); assert.equal(B.allBills()[0].due, B.nextDue(due, 1, b.day)); assert.ok(R.allReminders().every(x => x.link.key.includes(B.allBills()[0].due)));
+  const p = await B.payBill(b.id, 200); assert.equal(E.allExpenses().at(-1).amount, 200); await p.undo(); assert.equal(E.allExpenses().length, 1); assert.equal(R.allReminders().length, 5); await B.removeBill(b.id); assert.equal(R.allReminders().length, 0);
+  assert.equal(B.wantedBills([{ id: 'x', name: 'Gaz', amount: 0, due: '2027-01-10', lead: 3 }], +new Date(2027, 0, 20)).length, 1, 'po terminie zostaje jedno');
+});
+test('zapas leków: odejmowanie, ostrzeżenie i lista zakupów', async () => {
+  wipe(); const M = await import('../src/meds.js'), R = await import('../src/reminders.js'), { basic, default: skill } = await import('../src/skills/meds.js');
+  assert.deepEqual(skill.match('Mam 30 tabletek Euthyroxu'), { action: 'set', count: 30, name: 'Euthyroxu' }); assert.deepEqual(['Euthyroxu', 'Metforminy', 'witamina D'].map(basic), ['Euthyrox', 'Metformina', 'witamina D']);
+  const rem = await R.addReminder({ text: 'Euthyrox', repeat: { times: ['08:00', '20:00'] } }), due = () => st.set('reminders', R.allReminders().map(x => ({ ...x, made: Date.now() - 3 * 864e5, last: undefined })));
+  const out = await skill.run({ action: 'set', name: 'Euthyroxu', count: 17 }, {}); assert.match(out.say, /Euthyrox: 17 tabletek, wystarczy na 8 dni/); due(); assert.equal(await R.markDone(rem.id), ''); assert.equal(M.allMeds()[0].count, 16);
+  assert.equal(await R.markDone(rem.id), '', 'drugi raz nic nie odejmuje'); assert.equal(M.allMeds()[0].count, 16); due(); assert.match(await R.markDone(rem.id), /Kończy się lek.*wystarczy na 7 dni.*listy zakupów/); assert.deepEqual(st.get('list-zakupy'), ['Euthyrox']); due(); assert.equal(await R.markDone(rem.id), '');
+  const n = await R.moveReminder(rem.id, Date.now() + 6e5); await R.markDone(n.id); assert.equal(M.allMeds()[0].count, 13, 'odłożona dawka też się liczy'); M.refill(M.allMeds()[0].id, 60); assert.equal(M.allMeds()[0].warned, false);
+});
+test('dziennik auta: spalanie, olej, naprawy i koszty', async () => {
+  wipe(); const C = await import('../src/car.js'), E = await import('../src/expenses.js'), { default: skill } = await import('../src/skills/car.js'), day = n => Date.now() - n * 864e5;
+  assert.deepEqual(skill.match('Zatankowałem 40,5 litra za 260,30 zł, przebieg 123 400'), { action: 'add', kind: 'fuel', km: 123400, cost: 260.3, litres: 40.5 }); assert.deepEqual(skill.match('Naprawa auta: klocki hamulcowe 450 zł przy 123 tys. km'), { action: 'add', kind: 'repair', km: 123000, cost: 450, what: 'klocki hamulcowe' }); assert.equal(skill.match('Naprawiłem kran'), null);
+  C.putCar({ kind: 'fuel', at: day(40), km: 100000, litres: 40 }); C.putCar({ kind: 'fuel', at: day(30), litres: 10, km: 100200, full: false }); const last = C.putCar({ kind: 'fuel', at: day(20), km: 100500, litres: 25, cost: 160 }); assert.equal(C.usage().average.toFixed(3), '7.000'); assert.throws(() => C.putCar({ kind: 'km', km: 90000 }), /mniejszy/);
+  C.putCar({ kind: 'oil', at: day(39), km: 100000, nextKm: 1200, nextMonths: 12 }); assert.equal(C.oilDue().left, 700); assert.ok(C.oilDue().at < Date.now() + 30 * 864e5); await C.planCar(); assert.equal(st.get('reminders').length, 1);
+  C.putCar({ kind: 'repair', km: 100600, cost: 450, what: 'klocki hamulcowe' }); assert.match((await skill.run(skill.match('Kiedy wymieniałem klocki?'), {})).say, /klocki hamulcowe, 450/); assert.equal(E.allExpenses().length, 2); assert.match(C.report(), /Historia napraw.*klocki hamulcowe/s); await C.removeCar(last.id); assert.equal(E.allExpenses().length, 1);
+});
+test('zmiana spotkań: rozumienie i nowy termin', async () => {
+  const { newTime, parseChange, pickEvents } = await import('../src/skills/meeting.js'), now = new Date(2027, 0, 4, 9); const p = t => parseChange(t, now);
+  assert.deepEqual(p('Przesuń spotkanie z Nowakiem na 15'), { action: 'move', who: 'Nowakiem', to: { time: 900 } }); assert.deepEqual(p('Przełóż jutrzejszą wizytę u dentysty na piątek o 10'), { action: 'move', day: '2027-01-05', who: 'dentysty', kind: 'wizyt', to: { day: '2027-01-08', time: 600 } }); assert.deepEqual(p('Przenieś spotkanie z Anią na jutro na 9').to, { day: '2027-01-05', time: 540 }); assert.deepEqual(p('Przesuń spotkanie o pół godziny wcześniej').to, { shift: -30 }); assert.deepEqual(p('Odwołaj spotkanie jutro o 10'), { action: 'drop', day: '2027-01-05', time: 600 }); assert.equal(p('Usuń przypomnienie o spotkaniu'), null);
+  const e = { title: 'Nowak, wycena', start: new Date(2027, 0, 5, 10).toISOString(), end: new Date(2027, 0, 5, 11, 30).toISOString() }; assert.equal(pickEvents([e], { who: 'Nowakiem' }).length, 1); assert.equal(pickEvents([e], { who: 'Kowalskim' }).length, 0); const n = newTime(e, { day: '2027-01-08' }); assert.equal(+n.start, +new Date(2027, 0, 8, 10)); assert.equal(n.end - n.start, 54e5);
+});
+test('skan: znajduje kartkę, prostuje i składa poprawny PDF', async () => {
+  const S = await import('../src/scan-image.js'), w = 300, h = 400, data = new Uint8ClampedArray(w * h * 4), q = [[60, 40], [250, 60], [240, 350], [40, 330]], inside = (x, y) => q.every((p, i) => { const n = q[(i + 1) % 4]; return (n[0] - p[0]) * (y - p[1]) - (n[1] - p[1]) * (x - p[0]) >= 0; });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set(inside(x, y) ? [200 - x / 5, 200 - x / 5, 190 - x / 5, 255] : [60 + (x * 7 + y * 13) % 25, 50, 40, 255], (y * w + x) * 4);
+  const c = S.findSheet({ data, width: w, height: h }); c.forEach(([x, y], i) => assert.ok(Math.hypot(x * w - q[i][0], y * h - q[i][1]) < 5, `róg ${i}: ${x * w},${y * h}`)); const flat = S.clean(S.straighten({ data, width: w, height: h }, c, [200, 283]), 'color'); for (const [x, y] of [[20, 20], [180, 20], [100, 140], [20, 260], [180, 260]]) assert.ok(flat.data[(y * 200 + x) * 4] > 240, 'papier jest biały');
+  assert.equal(S.findSheet({ data: new Uint8ClampedArray(w * h * 4).fill(230), width: w, height: h }), null); const pdf = Buffer.from(await S.toPdf([{ bytes: new Uint8Array([255, 216, 255, 217]), width: 100, height: 141 }], 'Umowa ąę').arrayBuffer()).toString('latin1'); const at = Number(pdf.match(/startxref\n(\d+)/)[1]); assert.ok(pdf.slice(at).startsWith('xref')); for (const [i, l] of pdf.slice(at).split('\n').slice(3, 9).entries()) assert.ok(pdf.slice(Number(l.slice(0, 10))).startsWith(`${i + 1} 0 obj`));
 });

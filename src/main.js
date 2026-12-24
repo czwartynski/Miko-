@@ -16,7 +16,7 @@ import { addNote } from './notes-store.js';
 import { extractOffer, offerRequest, wantsOffer } from './offer.js';
 import { applyTheme, showThemes } from './themes.js';
 import { createTranslator } from './translate.js';
-import { account, calendarOn, configured, signedIn, signIn, signOut } from './account.js';
+import { account, calendarOn, calendarWrite, configured, signedIn, signIn, signOut } from './account.js';
 import { createSync } from './sync.js';
 import { createClients } from './clients-view.js';
 import { createDocs } from './docs.js';
@@ -30,6 +30,7 @@ import { cleanNumber } from './skills/phone.js';
 import { localDate } from './skills/util.js';
 import { createWidget } from './widget.js';
 import { createEvents } from './event-view.js';
+import { eventWatchers } from './events.js';
 import { createSafety } from './safety.js';
 import { createReminders } from './reminders-view.js';
 import { refreshMeetings, watchMeetings } from './meetings.js';
@@ -51,6 +52,10 @@ import { createWork } from './work.js';
 import { offerList, parseList } from './share-list.js';
 import { createAskFile } from './ask-file.js';
 import { planDates } from './important.js';
+import { createBills, isBill, planBills } from './bills.js';
+import { createMeds } from './meds.js';
+import { createCar, planCar } from './car.js';
+import { createScan } from './scan.js';
 import { createTalk, talk } from './talk.js';
 
 watchErrors(); applyTheme();
@@ -197,7 +202,7 @@ const ctx = {
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
   openTranslator: o => translator.open(o),
-  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openFile: () => fileView.open(),
+  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openBills: o => billsView.open(o), openMeds: o => medsView.open(o), openCar: o => carView.open(o), openScan: () => scanView.open(), openFile: () => fileView.open(),
   screen: on => on ? (screenView.available && screenView.open(), screenView.available) : screenView.stop(),
   openEvent: o => eventsView.open(o),
   openSafety: () => safety.open(),
@@ -321,8 +326,8 @@ function quiet() { // potwierdzone albo odłożone na innym urządzeniu
 }
 function ring(text, noteId, due) {
   ringing = due?.ids.filter(Boolean) ?? []; if (ringing.length) { const ids = ringing; sync?.follow(() => ids.some(id => !settled(id))); }
-  interrupt(); $('alarm-text').textContent = text; $('alarm-stop').textContent = due?.ids.length ? 'Zrobione' : due ? 'Dobrze' : 'Wyłącz'; $('alarm-later').hidden = !due?.ids.length; $('alarm-when').value = '10'; $('alarm-note').hidden = !noteId;
-  $('alarm-stop').onclick = () => { $('dlg-alarm').close(); for (const id of due?.ids ?? []) markDone(id).catch(e => show('', e.message)); };
+  interrupt(); $('alarm-text').textContent = text; $('alarm-stop').textContent = due?.ids.length ? due.ids.every(isBill) ? 'Zapłacone' : 'Zrobione' : due ? 'Dobrze' : 'Wyłącz'; $('alarm-later').hidden = !due?.ids.length; $('alarm-when').value = '10'; $('alarm-note').hidden = !noteId;
+  $('alarm-stop').onclick = () => { $('dlg-alarm').close(); for (const id of due?.ids ?? []) markDone(id).then(t => { if (t) show('', t); }, e => show('', e.message)); };
   $('alarm-snooze').onclick = () => { $('dlg-alarm').close(); const o = $('alarm-when').selectedOptions[0]; Promise.all(due.ids.map(id => moveReminder(id, Date.now() + o.value * 6e4))).then(() => show('', `Przypomnę: ${o.textContent.toLowerCase()}.`), e => show('', e.message)); };
   $('alarm-note').onclick = () => { $('dlg-alarm').close(); notebook.open(noteId); }; if (!$('dlg-alarm').open) $('dlg-alarm').showModal();
   clearInterval(bell); if (due?.quiet) return; // dotknięte powiadomienie już zadzwoniło
@@ -342,7 +347,7 @@ function ring(text, noteId, due) {
 $('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
 if (!talk) watchAlarms(text => ring(text));
 if (!talk) watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text), onMorning: () => { closeAll(); ask('Skrót dnia'); } }).catch(console.warn);
-const meetings = watchMeetings({ onDue: t => { if ($('dlg-alarm').open) return false; ring(t, undefined, { ids: [], once: true }); }, onData: () => widget.refresh?.() });
+const meetings = watchMeetings({ onDue: t => { if ($('dlg-alarm').open) return false; ring(t, undefined, { ids: [], once: true }); }, onData: () => widget.refresh?.() }); eventWatchers.push(() => meetings.load());
 if (isNative && !talk) { moveChannel().then(refreshMeetings).then(async () => (await import('@capacitor/local-notifications')).LocalNotifications.deleteChannel({ id: 'przypomnienia' })).catch(console.warn); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetings().catch(console.warn); }); }
 
 // ---- ekran
@@ -371,10 +376,11 @@ const ear = createEar({
 });
 const morningNow = () => ask('Skrót dnia');
 if (!talk) watchMorning({ idle: () => state === 'idle', tell: morningNow });
-const findView = createFind({ go: w => w === 'notes' ? notebook.open() : w === 'reminders' ? remindersView.open() : w === 'dates' ? datesView.open() : w === 'docs' ? docsView.open() : typeof w === 'string' ? listsView.open(w) : clientsView.open(w) });
+const findView = createFind({ go: w => w === 'notes' ? notebook.open() : w === 'reminders' ? remindersView.open() : w === 'dates' ? datesView.open() : w === 'docs' ? docsView.open() : w === 'bills' ? billsView.open() : w === 'meds' ? medsView.open() : w === 'car' ? carView.open() : typeof w === 'string' ? listsView.open(w) : clientsView.open(w) });
 const datesView = createDates({ onWish: () => ask('Napisz życzenia urodzinowe') }), habitsView = createHabits(), fileView = createAskFile({ ready: aiAvailable, explain: explainError, before: () => interrupt() });
 $('btn-find').onclick = () => findView.open(); $('btn-dates').onclick = () => datesView.open(); $('btn-habits').onclick = () => habitsView.open(); $('btn-file').onclick = () => fileView.open();
-if (!talk) { planDates().catch(console.warn); setInterval(() => planDates().catch(console.warn), 6 * 36e5); }
+const planAll = () => { for (const f of [planDates, planBills, planCar]) f().catch(console.warn); }; if (!talk) { planAll(); setInterval(planAll, 6 * 36e5); }
+const billsView = createBills(), medsView = createMeds(), carView = createCar(), scanView = createScan(); $('btn-bills').onclick = () => billsView.open(); $('btn-meds').onclick = () => medsView.open(); $('btn-car').onclick = () => carView.open(); $('btn-scan').onclick = () => scanView.open();
 const workView = createWork(); $('btn-work').onclick = $('btn-work-now').onclick = () => workView.open(); $('btn-park').onclick = () => ask('Gdzie zaparkowałem?');
 $('btn-spend').onclick = () => ask('Pokaż wydatki');
 $('morning').onchange = e => setMorning(e.target.value).then(() => { $('morning-info').textContent = settings.morning ? isNative ? 'O tej godzinie przyjdzie powiadomienie.' : 'Opowiem Ci o dniu, jeśli będę wtedy włączony.' : 'Wyłączony.'; }, x => { $('morning-info').textContent = x.message; e.target.value = settings.morning; });
@@ -415,12 +421,12 @@ $('photo').onchange = async e => {
 let login = null, syncNote = '';
 const sync = isClaudeHost || talk ? null : createSync({
   always: Boolean(desktop), onState: t => { syncNote = t; showAccount(); },
-  onChange: () => { quiet(); notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); if ($('dlg-dates').open) datesView.refresh(); planDates().catch(console.warn); },
+  onChange: () => { quiet(); notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); for (const [id, v] of [['dates', datesView], ['bills', billsView], ['meds', medsView], ['car', carView]]) if ($(`dlg-${id}`).open) v.refresh(); planAll(); },
 });
 function showAccount() {
   const inside = signedIn(), at = store.get('synced');
-  $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}${calendarOn() ? ' Kalendarz jest połączony, tylko do odczytu.' : ''}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy są wspólne na telefonie i komputerze.';
-  $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = !login; $('acc-cal').hidden = isNative || Boolean(login) || calendarOn(); $('acc-code').hidden = !login || isNative; $('acc-setup').hidden = inside;
+  $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}${calendarWrite() ? ' Kalendarz jest połączony. Mogę dodawać i zmieniać spotkania.' : calendarOn() ? ' Kalendarz jest połączony, tylko do odczytu.' : ''}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, leki, dziennik auta, ważne daty i czas pracy są wspólne na telefonie i komputerze.';
+  $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = !login; $('acc-cal').hidden = isNative || Boolean(login) || calendarWrite(); $('acc-cal').textContent = calendarOn() ? 'Pozwól zmieniać spotkania' : 'Połącz Kalendarz Google'; $('acc-code').hidden = !login || isNative; $('acc-setup').hidden = inside;
 }
 if (isNative) {
   $('acc-code-setup').hidden = true; $('acc-app-setup').hidden = false;

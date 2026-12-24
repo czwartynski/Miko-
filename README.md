@@ -43,7 +43,7 @@ Miko dobiera specjalistę do pytania, a kolor oczu pokazuje, kto odpowiada. Moż
 
 ## Konto Google: wspólne dane na telefonie i komputerze
 
-Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy są wspólne. Miejsce parkowania, klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w jednym pliku „Miko - wspólne dane.json” na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.file`).
+Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, ważne daty i czas pracy są wspólne. Skany PDF trafiają na Dysk tylko po naciśnięciu „Zapisz na Dysku Google”. Miejsce parkowania, klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w jednym pliku „Miko - wspólne dane.json” na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.file`).
 
 Konfiguracja, raz:
 
@@ -66,7 +66,11 @@ Godzina i data na wiele sposobów (także w innych miastach), święta, odliczan
 - **Klienci**: „Dodaj klienta Jan Kowalski, telefon…”, „Co ustaliłem z Kowalskim?”. Karta zbiera wpisy przypisane oraz te, w których pada nazwisko.
 - **Rozmowy**: nagranie w notatniku → „Zamień na tekst” (Gemini) → „Podsumuj rozmowę”. Nic nie zapisuje się bez zatwierdzenia.
 - **Skan paragonu**: „Zeskanuj fakturę”. Potrzebny moduł AI.
-- **Wydatki**: „Wydałem 50 zł na paliwo”, „Ile wydałem w tym miesiącu?”. Działa bez AI, a zeskanowany paragon dolicza się po zatwierdzeniu. Wydatki zostają w urządzeniu i w kopii zapasowej, nie trafiają na Dysk Google.
+- **Wydatki**: „Wydałem 50 zł na paliwo”, „Ile wydałem w tym miesiącu?”. Działa bez AI, a zeskanowany paragon dolicza się po zatwierdzeniu. Po zalogowaniu kontem Google wydatki są wspólne na urządzeniach.
+- **Rachunki**: „Prąd 180 zł do 15 stycznia”, także co miesiąc. Miko przypomina przed terminem, a „Zapłacone” dopisuje kwotę do wydatków (`src/bills.js`).
+- **Zapas leków**: „Mam 30 tabletek Euthyroxu”. Każde „Zrobione” odejmuje dawkę, a na tydzień przed końcem lek trafia na listę zakupów (`src/meds.js`).
+- **Dziennik auta**: tankowania, spalanie, wymiana oleju i naprawy, na razie dla jednego auta (`src/car.js`).
+- **Skan do PDF**: prostuje zdjęcia kartek i składa je w jeden plik, bez AI i internetu (`src/scan.js`, `src/scan-image.js`).
 - **Poranny skrót**: „Poranny skrót codziennie o 7:30” albo godzina w ustawieniach. Komputer mówi sam, telefon wysyła powiadomienie. Bez AI.
 - **Dokumenty**: szablony z polami `{{nazwa}}`, także z własnego pliku Word. Wynik to edytowalny plik .docx.
 - **Poczta i teksty**: na komputerze skopiuj mail i naciśnij Ctrl+Alt+K (Mac: Control+Option+K), na Androidzie zaznacz tekst i wybierz „Pomóż z tekstem”. Z Apple Mail i klasycznego Outlooka Miko sam pobiera zaznaczoną wiadomość (`desktop/mail.cjs`), a do Gmaila i Outlooka w przeglądarce jest [wtyczka](wtyczka/README.md).
@@ -94,7 +98,7 @@ Potrzebne jest to samo konto i ten sam klient OAuth co do wspólnych danych („
 1. W console.cloud.google.com, w tym samym projekcie, włącz Google Calendar API.
 2. W Miku otwórz Ustawienia, Konto Google i wybierz „Połącz Kalendarz Google”. Wpisz kod na stronie Google i zaznacz zgodę na kalendarz.
 
-Miko widzi kalendarze zaznaczone na liście w Kalendarzu Google, także udostępnione (`src/google.js`). Dostęp jest tylko do odczytu, a nowe spotkanie otwiera się jako gotowy wpis do zapisania. Tak samo działa to w PWA.
+Miko widzi kalendarze zaznaczone na liście w Kalendarzu Google, także udostępnione (`src/google.js`). Po zgodzie na zapis dodaje, przesuwa i odwołuje spotkania po potwierdzeniu (`src/events.js`, `src/skills/meeting.js`). Przy logowaniu kodem Google przyjmuje tylko pełną zgodę `auth/calendar`. Kto połączył kalendarz przed 1.17.0, ma sam odczyt i w ustawieniach zobaczy „Pozwól zmieniać spotkania”. Tak samo działa to w PWA.
 
 ## Kalendarz Google w PWA, tylko główny kalendarz
 

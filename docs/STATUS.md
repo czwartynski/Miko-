@@ -11,13 +11,16 @@
 - Przypomnienia cykliczne: leki, rachunki, „Zrobione” i „Za 10 minut”
 - Bezpieczeństwo: ocena wiadomości i linków, CERT Polska, pliki w VirusTotal
 - Tłumacz tekstów, dyktowania i nagrań
-- Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty i czas pracy
+- Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, ważne daty i czas pracy
 - Stawka godzinowa, zestawienie czasu pracy w Wordzie, Start i Stop na widżecie Androida
 - Przypomnienia: odkładanie na dowolny termin, pilnowanie do potwierdzenia, spotkania z dnia i powiadomienie pół godziny wcześniej (APK)
 - Widżet: Android (plan dnia, mikrofon), Windows i Mac (okienko na pulpicie, ze spotkaniami po połączeniu kalendarza)
 - Kalendarz w APK: zajętość, wolne terminy, tydzień i miesiąc, kalendarze udostępnione, spotkania cykliczne, przypomnienia jako wpisy
 - Kalendarz Google na komputerze i w PWA: kalendarze udostępnione, zajętość, wolne terminy, przypomnienie pół godziny wcześniej (komputer)
-- Dodawanie spotkań: APK wprost do kalendarza telefonu, gdzie indziej gotowy link do Kalendarza Google
+- Dodawanie spotkań: APK wprost do kalendarza telefonu, na komputerze i w PWA wprost do Kalendarza Google (bez zgody gotowy link)
+- Przesuwanie i odwoływanie spotkań na komputerze i w PWA, głosem i z listy, z cofnięciem (`src/skills/meeting.js`)
+- Rachunki do zapłaty, zapas leków, dziennik auta z naprawami, bez AI (`src/bills.js`, `src/meds.js`, `src/car.js`)
+- Skan dokumentów do PDF, także na Dysk Google (`src/scan.js`, `src/scan-drive.js`)
 - Windows i Mac: okno, zasobnik, autostart
 - Kartoteka klientów: notatki, oferty, nagrania, przypomnienia i spotkania pod jednym nazwiskiem
 - Zapis nagranej rozmowy jako tekst, podsumowanie z ustaleniami, zadaniami i terminami do zatwierdzenia
@@ -46,6 +49,8 @@
 - Kopia zapasowa w jednym pliku, sprawdzanie nowej wersji
 
 ## Do zrobienia
+- Przesuwanie i odwoływanie spotkań w telefonie
+- Więcej niż jedno auto w dzienniku
 - „Hej Miko” na telefonie (Android nie pozwala łatwo słuchać w tle i szybko zużywa to baterię)
 - Nagrania w synchronizacji (na razie tylko tekst notatek)
 - Sklep Play: konto dewelopera, własny klucz wydania, plik AAB, zrzuty ekranu, formularz o danych
@@ -57,6 +62,8 @@
 - Prawdziwe klucze Claude, Gemini i VirusTotal
 - Logowanie i synchronizacja z prawdziwym kontem Google (sprawdzone na udawanym serwerze i w losowych próbach łączenia)
 - Kontakty, dzwonienie, zapis i udostępnianie plików oraz „Pomóż z tekstem” na prawdziwym telefonie
+- Zapis, zmiana i usuwanie spotkań w prawdziwym Kalendarzu Google, skany na prawdziwym Dysku
+- Skaner z aparatem na prawdziwym telefonie
 - Odczyt rachunków i podsumowania rozmów z prawdziwym modelem AI
 - Własny dźwięk przypomnień, dzwonienie jak budzik i próba dźwięku na prawdziwym telefonie; latarka, głośność i klawiatura po dotknięciu „Zadaj pytanie” w widżecie
 - Pobieranie maila i okno odpowiedzi w prawdziwym Apple Mail i Outlooku; wtyczka na prawdziwym Gmailu i Outlooku (sprawdzona na stronach próbnych)

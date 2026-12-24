@@ -1,4 +1,4 @@
-// Przypomnienia: { id, at, text, noteId?, repeat?, last? }. repeat: { times: ['08:00'], days: [1,3] (0 = niedziela, brak = codziennie), monthday }.
+// Przypomnienia: { id, at, text, noteId?, repeat?, last?, link? }. link: { k: 'bill' | 'car', id, key } wskazuje rachunek albo wpis o aucie. repeat: { times: ['08:00'], days: [1,3] (0 = niedziela, brak = codziennie), monthday }.
 // W APK to powiadomienia Androida (powtarzają się same, także po restarcie), gdzie indziej działają przy włączonej aplikacji.
 import { store } from './settings.js';
 import { isNative, desktop, Assistant } from './native.js';
@@ -67,7 +67,7 @@ async function schedule(r, ask = true) {
   const plan = r.repeat ? slots(r.repeat).map(on => ({ on, allowWhileIdle: true })) : Array.from({ length: NAGS + 1 }, (_, i) => ({ at: new Date(r.at + i * NAG), allowWhileIdle: true })).filter(s => s.at > Date.now());
   if (!plan.length) return [];
   const nids = plan.map((_, i) => i ? newId() : r.id);
-  await N.schedule({ notifications: plan.map((schedule, i) => ({ id: nids[i], title: !r.repeat && schedule.at - r.at > 0 ? 'Miko pilnuje' : 'Miko przypomina', body: r.text, channelId: channel(), sound: 'miko_przypomnienie.ogg', actionTypeId: 'przypomnienie', schedule, extra: { noteId: r.noteId, rid: r.id } })) });
+  await N.schedule({ notifications: plan.map((schedule, i) => ({ id: nids[i], title: !r.repeat && schedule.at - r.at > 0 ? 'Miko pilnuje' : 'Miko przypomina', body: r.text, channelId: channel(), sound: 'miko_przypomnienie.ogg', actionTypeId: r.link?.k === 'bill' ? 'rachunek' : 'przypomnienie', schedule, extra: { noteId: r.noteId, rid: r.id } })) });
   return nids;
 }
 // Już zaplanowane powiadomienia trzeba ustawić od nowa, gdy zmienia się dźwięk (także po aktualizacji ze starszej wersji).
@@ -88,8 +88,8 @@ export async function testSound() {
   await N.schedule({ notifications: [{ id: 1899999999, title: 'Miko przypomina', body: 'To tylko próba dźwięku.', channelId: channel(), sound: 'miko_przypomnienie.ogg', schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true }, extra: { test: true } }] });
   return why;
 }
-export async function addReminder({ id, at, text, noteId, repeat, of, habit }) {
-  const r = { id: id ?? newId(), at: repeat ? nextAt(repeat) : at, text, noteId, repeat, made: Date.now(), ...(of ? { of } : {}), ...(habit ? { habit: true, log: [] } : {}) };
+export async function addReminder({ id, at, text, noteId, repeat, of, habit, link }) {
+  const r = { id: id ?? newId(), at: repeat ? nextAt(repeat) : at, text, noteId, repeat, made: Date.now(), ...(of ? { of } : {}), ...(link ? { link } : {}), ...(habit ? { habit: true, log: [] } : {}) };
   if (!r.at) throw new Error('Nie znalazłem żadnego terminu dla tego przypomnienia.');
   if (isNative) { r.nids = await schedule(r); r.ch = channel(); }
   else if (!desktop && globalThis.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});
@@ -120,8 +120,14 @@ export async function removeReminder(id) {
   save(allReminders().filter(x => x.id !== id));
 }
 // Zrobione: jednorazowe znika (także z innych urządzeń), cykliczne zapamiętuje datę i czeka na następny termin.
+// Rachunki i leki dopisują się do doneHooks: (przypomnienie, potwierdzony cykliczny wpis) => zdanie dla użytkownika albo nic. Hak działa tylko tam, gdzie kliknięto.
+export const doneHooks = [];
 export async function markDone(id) {
-  const r = allReminders().find(x => x.id === id); if (!r) return;
+  const r = allReminders().find(x => x.id === id); if (!r) return ''; const open = !r.repeat || waitingSince(r);
+  await confirm(r, id); if (!open) return '';
+  const out = []; for (const f of doneHooks) try { out.push(await f(r)); } catch (e) { console.warn(e); out.push(e.message); } return out.filter(Boolean).join(' ');
+}
+async function confirm(r, id) {
   if (r.repeat) { if (r.habit) tickHabit(id, true); else patch(id, { last: Date.now() }); return clearTray(r); }
   await removeReminder(id); if (r.of) { if (allReminders().find(x => x.id === r.of)?.habit) tickHabit(r.of, true); else patch(r.of, { last: Date.now() }); }
 }
@@ -148,12 +154,12 @@ export async function moveReminder(id, at) {
 export async function watchReminders({ onDue, onOpen, onMorning }) {
   if (isNative) {
     const { LocalNotifications: N } = await native();
-    await N.registerActionTypes({ types: [{ id: 'przypomnienie', actions: [{ id: 'done', title: 'Zrobione' }, { id: 'snooze', title: 'Za 10 minut' }, { id: 'hour', title: 'Za godzinę' }] }] });
+    await N.registerActionTypes({ types: [['przypomnienie', 'Zrobione'], ['rachunek', 'Zapłacone']].map(([id, title]) => ({ id, actions: [{ id: 'done', title }, { id: 'snooze', title: 'Za 10 minut' }, { id: 'hour', title: 'Za godzinę' }] })) });
     const due = (n, quiet) => onDue(n.extra?.test ? { text: 'To tylko próba dźwięku.', ids: [], quiet } : n.extra?.meeting ? { text: `Za pół godziny: ${n.body}.`, ids: [], quiet } : { text: spoken(n.body), noteId: n.extra?.noteId, ids: [n.extra?.rid], quiet });
     N.addListener('localNotificationReceived', n => n.extra?.morning ? onMorning?.() : due(n));
     N.addListener('localNotificationActionPerformed', ({ actionId, notification: n }) => {
       if (n.extra?.morning) return onMorning?.();
-      if (actionId === 'done') return markDone(n.extra?.rid).then(() => onOpen('Super, odhaczone.'), console.warn);
+      if (actionId === 'done') return markDone(n.extra?.rid).then(t => onOpen(`Super, odhaczone.${t ? ` ${t}` : ''}`), console.warn);
       if (actionId === 'snooze' || actionId === 'hour') return moveReminder(n.extra?.rid, Date.now() + (actionId === 'hour' ? 60 : 10) * 6e4).then(() => onOpen(actionId === 'hour' ? 'Przypomnę za godzinę.' : 'Przypomnę za 10 minut.'), e => onOpen(e.message));
       due(n, true);
     });

@@ -3,7 +3,7 @@
 Miko to osobisty asystent działający na urządzeniu użytkownika. Autor nie prowadzi serwera i nie otrzymuje danych użytkowników. W aplikacji nie ma reklam ani śledzenia.
 
 ## Co zostaje w urządzeniu
-Notatki, listy, przypomnienia, kartoteka klientów, wydatki, ważne daty, czas pracy, miejsce parkowania, szablony dokumentów, rozmowy, nagrania, ustawienia i klucze do usług.
+Notatki, listy, przypomnienia, kartoteka klientów, wydatki, rachunki do zapłaty, zapas leków, dziennik auta, ważne daty, czas pracy, miejsce parkowania, szablony dokumentów, rozmowy, nagrania, ustawienia i klucze do usług.
 
 Kopię zapasową użytkownik tworzy sam i sam wybiera, gdzie zapisać plik. Nie ma w nim kluczy ani haseł, ale nie jest zaszyfrowany.
 
@@ -18,15 +18,19 @@ SMS Miko tylko przygotowuje. Wysyła go użytkownik w swojej aplikacji do wiadom
 Miko odczytuje położenie dopiero na polecenie, na przykład „Wyślij moją lokalizację”, „Zaparkowałem tutaj” albo przy pytaniu o pogodę w okolicy. Nie śledzi go w tle. Na Androidzie adres podaje usługa systemowa telefonu, a pogodę Open-Meteo. Miejsce parkowania zostaje w urządzeniu.
 
 ## Konto Google (opcjonalne)
-- Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia, śledzone tematy, kartoteka klientów, własne szablony tekstowe, wydatki, ważne daty i czas pracy. Miejsca parkowania w nim nie ma. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
+- Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia, śledzone tematy, kartoteka klientów, własne szablony tekstowe, wydatki, rachunki do zapłaty, dziennik auta, ważne daty, czas pracy oraz nazwy leków z ich zapasem i porami. Miejsca parkowania w nim nie ma. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
+- Skan PDF trafia na Dysk, do folderu „Miko - skany”, tylko po naciśnięciu „Zapisz na Dysku Google”.
 - Miko używa zakresu `drive.file`, więc widzi tylko pliki, które sam utworzył. Adres e-mail pokazuje w ustawieniach, żeby było wiadomo, które konto jest połączone.
 - Po zalogowaniu telefon po każdym przypomnieniu kilka razy odczytuje w tle wspólny plik Mika z Dysku, żeby zgasić to, co potwierdzono na innym urządzeniu. Nic wtedy nie wysyła.
-- Na komputerze i w przeglądarce można osobno połączyć Kalendarz Google, tylko do odczytu. Miko czyta wtedy widoczne kalendarze użytkownika, także te, które inni mu udostępnili. Wydarzenia nie trafiają do wspólnego pliku na Dysku.
+- Na komputerze i w przeglądarce można osobno połączyć Kalendarz Google. Miko czyta wtedy widoczne kalendarze użytkownika, także te, które inni mu udostępnili. Przy tym sposobie logowania Google nie oferuje węższej zgody na zapis, więc zgoda obejmuje cały kalendarz. Miko dodaje, zmienia i usuwa tylko te spotkania, które użytkownik wskaże i zatwierdzi. O zmianie spotkania z gośćmi Google wysyła im wiadomość, a Miko uprzedza o tym wcześniej. Wydarzenia nie trafiają do wspólnego pliku na Dysku.
 - Dane z konta Google nie są sprzedawane ani używane do reklam lub trenowania modeli przez autora.
 - Dostęp można cofnąć na https://myaccount.google.com/connections, a plik usunąć z Dysku.
 
 ## Kalendarz
-Na Androidzie, po zgodzie użytkownika, Miko odczytuje kalendarz telefonu i dodaje do niego spotkania, o które użytkownik poprosi. W innych wersjach otwiera gotowe wydarzenie w Kalendarzu Google, a użytkownik sam je zapisuje.
+Na Androidzie, po zgodzie użytkownika, Miko odczytuje kalendarz telefonu i dodaje do niego spotkania, o które użytkownik poprosi. W innych wersjach robi to samo po połączeniu Kalendarza Google, a bez niego otwiera gotowe wydarzenie, które użytkownik sam zapisuje.
+
+## Skany dokumentów
+Zdjęcia kartek są prostowane i składane w PDF w urządzeniu, bez wysyłania. Miko trzyma je tylko w pamięci, do zamknięcia aplikacji. Gotowy plik użytkownik sam zapisuje, wysyła albo umieszcza na swoim Dysku Google.
 
 ## Usługi, z których korzysta użytkownik
 Gdy użytkownik zada pytanie lub włączy daną funkcję, potrzebne do tego dane trafiają bezpośrednio do wybranej usługi:

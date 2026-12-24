@@ -100,12 +100,10 @@ export default {
     const slot = parseSlot(text); if (slot) return { ...slot, ...who };
     const free = parseFree(text); if (free) return { ...free, days: 1, ...who };
     if (!/kalendarz|spotkan|wydarzen|(mam|czy mam) (cos |jakies plany )?(na )?(dzis|dzisiaj|jutro|pojutrze)$|co mam (dzis|jutro|pojutrze|w |zaplan)|plany? na|moje plany|zaplanowan/.test(t)) return null;
-    if (/usun|przesun|odwolaj/.test(t)) return { write: true };
     const day = dayOffset(text);
     return { ...(day === null ? parseSpan(text) ?? { day_offset: 0, days: 1 } : { day_offset: day, days: 1 }), ...who };
   },
   async run(input) {
-    if (input.write) return { say: 'Umiem dodać spotkanie, ale zmiany i usuwanie zrób w aplikacji kalendarza.' };
     const { from, to } = calendarRange(input.busy || input.free ? { ...input, days: 1 } : input);
     if (!isNative && !calendarReady()) return { say: 'Kalendarz Google nie jest jeszcze połączony. Otwórz ustawienia i wybierz „Połącz Kalendarz Google”.', data: { blad: 'niepołączony' } };
     if ((input.names || input.who) && !isNative && !calendarOn()) return { say: 'Widzę teraz tylko Twój główny kalendarz. Aby zobaczyć udostępnione, w ustawieniach, w części „Konto Google”, wybierz „Połącz Kalendarz Google”.' };
