@@ -8,6 +8,12 @@ import { findSkills } from './skills/index.js';
 import { watchAlarms } from './skills/alarm.js';
 import { serverTrouble, checkKey, aiAvailable, askAI, clearHistory, explainError, getHistory, remember, translateText, useClaudeSample } from './brain.js';
 import { createWait } from './wait.js';
+import { expand } from './memory.js';
+import { geocode } from './skills/weather.js';
+import { createInterview } from './interview.js';
+import { createHello, helloDone, skipHello } from './hello.js';
+import { createMemory } from './memory-view.js';
+import { remember as memorySkill } from './skills/memory.js';
 import { KEYS, vaultDelete, vaultOff, vaultOn, vaultStart, vaultSync } from './vault.js';
 import { agents, byId, pickAgent } from './agents.js';
 import { connectHost, hostCalendar, isClaudeHost } from './claude-host.js';
@@ -207,7 +213,7 @@ const ctx = {
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
   openTranslator: o => translator.open(o),
-  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openBills: o => billsView.open(o), openMeds: o => medsView.open(o), openCar: o => carView.open(o), openScan: () => scanView.open(), openFile: () => fileView.open(),
+  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openBills: o => billsView.open(o), openMeds: o => medsView.open(o), openCar: o => carView.open(o), openScan: () => scanView.open(), openMemory: () => memoryView.open(), ...(talk ? {} : { openHello: () => viaVoice ? interview.start(tellHello) : void helloView.open() }), openFile: () => fileView.open(),
   screen: on => on ? (screenView.available && screenView.open(), screenView.available) : screenView.stop(),
   openEvent: o => eventsView.open(o),
   openSafety: () => safety.open(),
@@ -217,14 +223,24 @@ const ctx = {
   async keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { /* nieobsługiwane */ } },
 };
 
+// Pytania na start zadawane głosem. Gdy rozmowa idzie mikrofonem, po każdym pytaniu Miko sam słucha odpowiedzi.
+const interview = createInterview({ findCity: async c => (await geocode(c))?.name });
+const tellHello = r => { if (r) { const voice = viaVoice; interrupt(); viaVoice = voice && !r.last; answer('', r); } };
 async function ask(text, photo = null, agentId = null) {
   text = text.trim(); text = wakeWord(text) || text; if (!text) return; // „Hej Miko, która godzina?” to po prostu pytanie
+  if (interview.on && /\?$|^(która|jaka|jaki|ile|pokaż|otwórz|zadzwoń|przypomnij|ustaw|włącz|wyłącz)\s/i.test(text) && findSkills(text).length) interview.stop(); // zwykłe polecenie przerywa pytania
+  if (interview.on && !photo && !agentId) {
+    const mine = ++turn; abort?.abort(); hearing.abort(); speaker.stop(); setState('thinking'); show(text, '');
+    let r; try { r = await interview.answer(text); } catch (e) { console.warn(e); interview.stop(); r = { say: explainError(e), last: true }; }
+    if (r && mine === turn) { if (r.last) viaVoice = false; answer(text, r); } return;
+  }
   if (/^(nowa notatka|(po)?dyktuj(ę|e)? notatk[ęe]|(chcę |chce )?podyktować notatkę|nagraj notatkę|zrób notatkę|notatka głosowa)[.!]?$/i.test(text)) return notebook.dictate();
   if (/^(włącz|otwórz|uruchom|pokaż) (aparat|kamerę)|^co widzisz\??$/i.test(text) && !camera.on && !photo) return openCamera();
   if (/^(wyłącz|zamknij) (aparat|kamerę)/i.test(text)) { closeCamera(); return answer(text, { say: 'Aparat wyłączony.' }); }
+  const own = photo || agentId || memorySkill.match(text) ? null : expand(text), said = text; if (own?.run) text = own.run; // polecenie nauczone przez użytkownika
   abort?.abort(); hearing.abort(); speaker.stop();
   const mine = ++turn, ctl = abort = new AbortController();
-  setState('thinking'); show(text, '');
+  setState('thinking'); show(said, ''); if (own?.say) return answer(said, { say: own.say });
   const ai = aiAvailable();
   const direct = findSkills(text).find(m => !(isClaudeHost && m.skill.online) && (typeof m.skill.direct === 'function' ? m.skill.direct(m.input) : m.skill.direct));
   if (direct && !agentId && !photo && !(direct.skill.ui && camera.on)) { // z aparatem „przetłumacz” dotyczy obrazu
@@ -384,11 +400,14 @@ const ear = createEar({
 });
 const morningNow = () => ask('Skrót dnia');
 if (!talk) watchMorning({ idle: () => state === 'idle', tell: morningNow });
-const findView = createFind({ go: w => w === 'notes' ? notebook.open() : w === 'reminders' ? remindersView.open() : w === 'dates' ? datesView.open() : w === 'docs' ? docsView.open() : w === 'bills' ? billsView.open() : w === 'meds' ? medsView.open() : w === 'car' ? carView.open() : typeof w === 'string' ? listsView.open(w) : clientsView.open(w) });
+const findView = createFind({ go: w => w === 'notes' ? notebook.open() : w === 'reminders' ? remindersView.open() : w === 'dates' ? datesView.open() : w === 'docs' ? docsView.open() : w === 'bills' ? billsView.open() : w === 'meds' ? medsView.open() : w === 'car' ? carView.open() : w === 'memory' ? memoryView.open() : typeof w === 'string' ? listsView.open(w) : clientsView.open(w) });
 const datesView = createDates({ onWish: () => ask('Napisz życzenia urodzinowe') }), habitsView = createHabits(), fileView = createAskFile({ ready: aiAvailable, explain: explainError, before: () => interrupt() });
 $('btn-find').onclick = () => findView.open(); $('btn-dates').onclick = () => datesView.open(); $('btn-habits').onclick = () => habitsView.open(); $('btn-file').onclick = () => fileView.open();
 const planAll = () => { for (const f of [planDates, planBills, planCar]) f().catch(console.warn); }; if (!talk) { planAll(); setInterval(planAll, 6 * 36e5); }
 const billsView = createBills(), medsView = createMeds(), carView = createCar(), scanView = createScan(); $('btn-bills').onclick = () => billsView.open(); $('btn-meds').onclick = () => medsView.open(); $('btn-car').onclick = () => carView.open(); $('btn-scan').onclick = () => scanView.open();
+const helloView = createHello({ tell: say => answer('', { say, gesture: 'wave' }) }); $('hi-voice').hidden = isClaudeHost; $('hi-voice').onclick = () => { $('dlg-hello').close(); interrupt(); viaVoice = hearing.available; answer('', interview.start(tellHello)); }; $('mem-hello').onclick = () => { $('dlg-memory').close(); helloView.open(); };
+if (!talk && !isClaudeHost && !helloDone()) { const b = (t, f) => Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: t, onclick: () => { show(null, 'O czym porozmawiamy?'); f(); } }); $('links').append(b('Poznajmy się', () => helloView.open()), b('Nie teraz', skipHello)); }
+const memoryView = createMemory({ ctx }); $('btn-memory').onclick = () => memoryView.open();
 const workView = createWork(); $('btn-work').onclick = $('btn-work-now').onclick = () => workView.open(); $('btn-park').onclick = () => ask('Gdzie zaparkowałem?');
 $('btn-spend').onclick = () => ask('Pokaż wydatki');
 $('morning').onchange = e => setMorning(e.target.value).then(() => { $('morning-info').textContent = settings.morning ? isNative ? 'O tej godzinie przyjdzie powiadomienie.' : 'Opowiem Ci o dniu, jeśli będę wtedy włączony.' : 'Wyłączony.'; }, x => { $('morning-info').textContent = x.message; e.target.value = settings.morning; });
@@ -430,7 +449,7 @@ let login = null, syncNote = '';
 const sync = isClaudeHost || talk ? null : createSync({
   always: Boolean(desktop), onState: t => { syncNote = t; showAccount(); },
   after: async () => { try { const r = await vaultSync(); if (r.note) keysNote = r.note; if (r.changed) keysChanged(); } catch (e) { console.warn(e); keysNote = e instanceof TypeError ? '' : e.message; } showKeys(); },
-  onChange: () => { quiet(); notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); for (const [id, v] of [['dates', datesView], ['bills', billsView], ['meds', medsView], ['car', carView]]) if ($(`dlg-${id}`).open) v.refresh(); planAll(); },
+  onChange: () => { quiet(); notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); for (const [id, v] of [['dates', datesView], ['bills', billsView], ['meds', medsView], ['car', carView], ['memory', memoryView]]) if ($(`dlg-${id}`).open) v.refresh(); planAll(); },
 });
 // Wspólne klucze: zaszyfrowany plik na Dysku, włączany osobno.
 let keysNote = '';
@@ -447,7 +466,7 @@ for (const [id, pr] of [['gemini', 'gemini'], ['claude', 'claude']]) $(`${id}-ch
 function showAccount() {
   showKeys();
   const inside = signedIn(), at = store.get('synced');
-  $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}${calendarWrite() ? ' Kalendarz jest połączony. Mogę dodawać i zmieniać spotkania.' : calendarOn() ? ' Kalendarz jest połączony, tylko do odczytu.' : ''}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, leki, dziennik auta, ważne daty i czas pracy są wspólne na telefonie i komputerze.';
+  $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}${calendarWrite() ? ' Kalendarz jest połączony. Mogę dodawać i zmieniać spotkania.' : calendarOn() ? ' Kalendarz jest połączony, tylko do odczytu.' : ''}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, leki, dziennik auta, pamięć, ważne daty i czas pracy są wspólne na telefonie i komputerze.';
   $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = !login; $('acc-cal').hidden = isNative || Boolean(login) || calendarWrite(); $('acc-cal').textContent = calendarOn() ? 'Pozwól zmieniać spotkania' : 'Połącz Kalendarz Google'; $('acc-code').hidden = !login || isNative; $('acc-setup').hidden = inside;
 }
 if (isNative) {

@@ -3,7 +3,7 @@
 Miko to osobisty asystent działający na urządzeniu użytkownika. Autor nie prowadzi serwera i nie otrzymuje danych użytkowników. W aplikacji nie ma reklam ani śledzenia.
 
 ## Co zostaje w urządzeniu
-Notatki, listy, przypomnienia, kartoteka klientów, wydatki, rachunki do zapłaty, zapas leków, dziennik auta, ważne daty, czas pracy, miejsce parkowania, szablony dokumentów, rozmowy, nagrania, ustawienia i klucze do usług.
+Notatki, listy, przypomnienia, kartoteka klientów, wydatki, rachunki do zapłaty, zapas leków, dziennik auta, ważne daty, czas pracy, pamięć (osoby z numerami, fakty i własne polecenia), miejsce parkowania, szablony dokumentów, rozmowy, nagrania, ustawienia i klucze do usług.
 
 Kopię zapasową użytkownik tworzy sam i sam wybiera, gdzie zapisać plik. Nie ma w nim kluczy ani haseł, ale nie jest zaszyfrowany.
 
@@ -18,7 +18,8 @@ SMS Miko tylko przygotowuje. Wysyła go użytkownik w swojej aplikacji do wiadom
 Miko odczytuje położenie dopiero na polecenie, na przykład „Wyślij moją lokalizację”, „Zaparkowałem tutaj” albo przy pytaniu o pogodę w okolicy. Nie śledzi go w tle. Na Androidzie adres podaje usługa systemowa telefonu, a pogodę Open-Meteo. Miejsce parkowania zostaje w urządzeniu.
 
 ## Konto Google (opcjonalne)
-- Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia, śledzone tematy, kartoteka klientów, własne szablony tekstowe, wydatki, rachunki do zapłaty, dziennik auta, ważne daty, czas pracy oraz nazwy leków z ich zapasem i porami. Miejsca parkowania w nim nie ma. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
+- Gdy użytkownik korzysta z modułu AI, do pytania dołączane są zapamiętane imiona bliskich i fakty, bez numerów telefonów i bez własnych poleceń. Pamięć powstaje tylko na wyraźną prośbę i można ją skasować w menu, w „Pamięć”.
+- Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia, śledzone tematy, kartoteka klientów, własne szablony tekstowe, wydatki, rachunki do zapłaty, dziennik auta, ważne daty, czas pracy, pamięć Mika (także numery bliskich, które użytkownik z nią połączył) oraz nazwy leków z ich zapasem i porami. Miejsca parkowania w nim nie ma. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
 - Klucze do AI i VirusTotal trafiają na Dysk tylko wtedy, gdy użytkownik włączy „Wspólne klucze”. Leżą w osobnym pliku „Miko - klucze.json”, zaszyfrowanym hasłem użytkownika. Miko nie zapisuje tego hasła, ale na urządzeniu trzyma utworzony z niego klucz szyfrujący, do czasu wyłączenia tej opcji lub wylogowania. Plik można usunąć przyciskiem w ustawieniach.
 - Skan PDF trafia na Dysk, do folderu „Miko - skany”, tylko po naciśnięciu „Zapisz na Dysku Google”.
 - Miko używa zakresu `drive.file`, więc widzi tylko pliki, które sam utworzył. Adres e-mail pokazuje w ustawieniach, żeby było wiadomo, które konto jest połączone.

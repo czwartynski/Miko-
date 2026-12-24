@@ -11,7 +11,7 @@
 - Przypomnienia cykliczne: leki, rachunki, „Zrobione” i „Za 10 minut”
 - Bezpieczeństwo: ocena wiadomości i linków, CERT Polska, pliki w VirusTotal
 - Tłumacz tekstów, dyktowania i nagrań
-- Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, ważne daty i czas pracy
+- Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, pamięć, ważne daty i czas pracy
 - Stawka godzinowa, zestawienie czasu pracy w Wordzie, Start i Stop na widżecie Androida
 - Przypomnienia: odkładanie na dowolny termin, pilnowanie do potwierdzenia, spotkania z dnia i powiadomienie pół godziny wcześniej (APK)
 - Widżet: Android (plan dnia, mikrofon), Windows i Mac (okienko na pulpicie, ze spotkaniami po połączeniu kalendarza)
@@ -19,6 +19,7 @@
 - Kalendarz Google na komputerze i w PWA: kalendarze udostępnione, zajętość, wolne terminy, przypomnienie pół godziny wcześniej (komputer)
 - Dodawanie spotkań: APK wprost do kalendarza telefonu, na komputerze i w PWA wprost do Kalendarza Google (bez zgody gotowy link)
 - Przesuwanie i odwoływanie spotkań na komputerze i w PWA, głosem i z listy, z cofnięciem (`src/skills/meeting.js`)
+- Pamięć: osoby z rodziny, fakty, własne polecenia i pytania na start, bez AI (`src/memory.js`, `src/hello.js`). Wybór z prawdziwych kontaktów telefonu nie był sprawdzony na urządzeniu
 - Rachunki do zapłaty, zapas leków, dziennik auta z naprawami, bez AI (`src/bills.js`, `src/meds.js`, `src/car.js`)
 - Skan dokumentów do PDF, także na Dysk Google (`src/scan.js`, `src/scan-drive.js`)
 - Windows i Mac: okno, zasobnik, autostart

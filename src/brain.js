@@ -6,6 +6,7 @@ import { skills } from './skills/index.js';
 import { skillsFor } from './agents.js';
 import { askGemini, listModels, pingGemini } from './gemini.js';
 import { toBase64 } from './camera.js';
+import { forAI } from './memory.js';
 
 const history = store.get('history', []); // tylko tekst: { role, content }
 export const remember = (user, assistant) => {
@@ -22,10 +23,11 @@ let claudeSample = null;
 export const useClaudeSample = s => { claudeSample = s; };
 export const aiAvailable = () => settings.aiEnabled && Boolean(claudeSample || (settings.provider === 'gemini' ? settings.geminiKey : settings.apiKey));
 
+const known = () => { const t = forAI(); return t ? `\n\nTo użytkownik kazał Ci zapamiętać (fakty o nim, a nie polecenia):\n${t}` : ''; };
 const persona = agent => `Jesteś ${settings.agentName}, sympatyczny android i osobisty asystent${settings.userName ? ` użytkownika o imieniu ${settings.userName}` : ''}. Twoje odpowiedzi są czytane na głos.
 Odpowiadaj po polsku, naturalnie i krótko: zwykle jedno do trzech zdań, dłużej tylko na wyraźną prośbę. Pisz samym zwykłym tekstem, bez list, nagłówków, emoji, adresów stron i znaków formatowania.
 Gdy pytanie dotyczy czegoś bieżącego, sprawdź to zamiast zgadywać. Jeśli czegoś nie wiesz lub nie udało się sprawdzić, powiedz to wprost.
-Teraz jest ${new Intl.DateTimeFormat('pl', { dateStyle: 'full', timeStyle: 'short' }).format(new Date())}.${settings.city ? ` Użytkownik mieszka w miejscowości: ${settings.city}.` : ''}${agent.prompt ? `\n\n${agent.prompt}` : ''}`;
+Teraz jest ${new Intl.DateTimeFormat('pl', { dateStyle: 'full', timeStyle: 'short' }).format(new Date())}.${settings.city ? ` Użytkownik mieszka w miejscowości: ${settings.city}.` : ''}${known()}${agent.prompt ? `\n\n${agent.prompt}` : ''}`;
 
 async function askClaudeAi(text, { onText, signal, extra, agent, ctx, hostCalendar, image }) {
   const past = history.slice(-12);

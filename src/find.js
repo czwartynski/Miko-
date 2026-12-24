@@ -9,6 +9,7 @@ import { allExpenses, money } from './expenses.js';
 import { line as billLine, openBills } from './bills.js';
 import { allMeds, line as medLine } from './meds.js';
 import { allCar, describe } from './car.js';
+import { allFacts, describe as factText } from './memory.js';
 import { norm } from './skills/util.js';
 const $ = id => document.getElementById(id), day = ms => new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'short', year: 'numeric' }).format(ms);
 const stems = q => norm(q).split(/[^\p{L}\d]+/u).filter(w => w.length > 1).map(w => w.length > 3 ? w.slice(0, Math.max(3, w.length - 2)) : w);
@@ -23,6 +24,7 @@ export function search(q) {
   for (const d of allDates()) add('Ważna data', line(d), '', 'dates');
   for (const b of openBills()) add('Rachunek', billLine(b), '', 'bills');
   for (const m of allMeds()) add('Lek', medLine(m), '', 'meds');
+  for (const f of allFacts()) add('Pamięć', factText(f), f.phone ?? '', 'memory');
   for (const e of allCar()) add('Auto', describe(e), day(e.at), 'car');
   for (const e of allExpenses().slice().reverse()) add('Wydatek', `${money(e.amount, e.currency)}${e.what ? `, ${e.what}` : ''}`, day(e.at), null);
   for (const t of store.get('templates', [])) add('Szablon', t.name, '', 'docs');
