@@ -389,3 +389,8 @@ test('poczta: tekst z programu, komunikaty i wersja wtyczki', async () => {
   const json = f => JSON.parse(readFileSync(new URL(f, import.meta.url))); assert.equal(json('../wtyczka/manifest.json').version, json('../package.json').version);
   const { scripts } = (await import('../desktop/mail.cjs')).default; for (const k of ['JXA_READ', 'JXA_REPLY']) assert.doesNotThrow(() => new Function(scripts[k]));
 });
+
+test('nagrywanie ekranu: polecenia', () => {
+  assert.deepEqual(first('Nagraj ekran'), ['sterowanie', { k: 'screen', on: true }]); assert.deepEqual(first('Zatrzymaj nagrywanie'), ['sterowanie', { k: 'screen', on: false }]);
+  assert.notEqual(first('Nagraj notatkę o ekranie')?.[0], 'sterowanie');
+});

@@ -55,12 +55,22 @@
   <button type="button" id="btn-event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 5.500h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1zM4.500 9.500h15M8.500 3.500v3.500m7-3.500v3.500M12 12v5m-2.500-2.500h5"/></svg>Spotkanie</button>
   <button type="button" id="btn-topics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h12.500v13H5.500A1.500 1.500 0 0 1 4 17zM16.500 9H20v8a1.500 1.500 0 0 1-3 0M7 9h6.500M7 12.500h6.500M7 16h3.500"/></svg>Tematy</button>
   <button type="button" id="btn-tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6h10M8.500 3.500V6c0 4-2 7-5 8.500M5.500 9.500c1 2.500 3 4.500 6 5M11.500 20.500l4.500-10 4.500 10M13 17.500h6"/></svg>Tłumacz</button>
+  <button type="button" id="btn-screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6"/><circle cx="12" cy="10.500" r="2"/></svg>Nagraj ekran</button>
   <button type="button" id="btn-safe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.500 7 2.500v5.500c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6zM9 12l2.200 2.200L15.200 10"/></svg>Bezpieczeństwo</button>
   <button type="button" id="btn-agents"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 19.500a6.500 6.500 0 0 1 13 0M16 5.200a3.500 3.500 0 0 1 0 6.600M18.500 14a6.500 6.500 0 0 1 3 5.500"/></svg>Agenci AI</button>
   <button type="button" id="btn-history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 5.500h15v11h-8l-4.500 3.500v-3.500H4.500z"/></svg>Rozmowa</button>
   <button type="button" id="btn-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></svg>Ustawienia</button>
 </div></dialog>
 
+<dialog id="dlg-screen"><form method="dialog"><h2>Nagraj ekran</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <div id="scr-list" role="group" aria-label="Co nagrać"></div>
+  <p id="scr-info" role="status"></p><button type="button" class="plain" id="scr-allow" hidden>Otwórz ustawienia Maca</button>
+  <label class="check"><input id="scr-mic" type="checkbox" checked>Nagraj też mój głos</label>
+  <label class="check" id="scr-sound-row"><input id="scr-sound" type="checkbox">Nagraj dźwięk z komputera</label>
+  <p>Miko schowa się na czas nagrania. Zatrzymasz je z menu jego ikonki przy zegarze albo z okna Mika.</p>
+  <div class="row"><button type="button" class="primary" id="scr-start" disabled>Zacznij nagrywać</button><button type="button" id="scr-refresh">Odśwież listę</button></div>
+</dialog>
+<div id="scr-bar" role="status" hidden><i></i><span>Nagrywam ekran <b id="scr-time">0:00</b></span><button type="button" id="scr-stop">Zatrzymaj</button></div>
 <dialog id="dlg-rem">
   <form method="dialog"><h2>Przypomnienia</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <form id="rem-form">
@@ -226,6 +236,7 @@
     <label>Tempo mowy<input id="rate" type="range" min="0.7" max="1.4" step="0.05"></label>
     <label class="check"><input id="handsFree" type="checkbox">Po odpowiedzi słuchaj dalej</label>
   </fieldset>
+  <fieldset id="perms" hidden><legend>Uprawnienia na Macu</legend><div></div><p>Po aktualizacji Mika Mac może zapytać o nie ponownie.</p></fieldset>
   <fieldset><legend>Moduł AI</legend>
     <label class="check"><input id="aiEnabled" type="checkbox">Swobodna rozmowa, agenci i aparat</label>
     <p>Bez AI nadal działają: godzina, budzik, minutnik, kalkulator i notatki<span class="standalone">, a także pogoda, kursy walut, wiadomości i Wikipedia</span>.</p>

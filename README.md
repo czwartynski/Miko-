@@ -73,6 +73,10 @@ Godzina i data na wiele sposobów (także w innych miastach), święta, odliczan
 
 Ustawienia → Pomoc albo menu w zasobniku: plan dnia lub sama ikonka Miko, której dotknięcie włącza rozmowę. W planie dnia na komputerze jest pole na pytanie, na telefonie przyciski „Zadaj pytanie” i „Przypomnienia”. Ikony i grafiki do sklepu Play robi `node brand/render.cjs && node brand/make.cjs` z postaci 3D.
 
+## Nagrywanie ekranu
+
+Na komputerze powiedz „Nagraj ekran”, wybierz ekran lub okno i ewentualnie swój głos. Film trafia do folderu Miko w Twoich filmach i nigdzie nie jest wysyłany. Mac poprosi o zgodę przy pierwszym użyciu; wszystkie zgody są w Ustawieniach, „Uprawnienia na Macu”.
+
 ## Bezpieczeństwo
 
 - Podejrzany SMS, mail lub link: ocena w urządzeniu, bez AI (`src/scam.js`). W APK i na komputerze także lista ostrzeżeń CERT Polska, pobierana dopiero przy sprawdzaniu linku. Sprawdzany adres nie jest nigdzie wysyłany.

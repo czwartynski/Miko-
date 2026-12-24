@@ -33,6 +33,9 @@ Te usługi mają własne zasady prywatności.
 ## Poczta
 Na komputerze Miko czyta zaznaczoną wiadomość z Apple Mail lub Outlooka tylko na polecenie użytkownika. Wtyczka do przeglądarki czyta otwartą wiadomość dopiero po naciśnięciu przycisku i przekazuje ją do Mika przez schowek. Miko nie zna haseł do poczty, nie wysyła wiadomości i nie przechowuje ich, chyba że użytkownik zapisze wynik w notatniku.
 
+## Nagrywanie ekranu
+Nagranie zaczyna się tylko na polecenie użytkownika i po wybraniu ekranu lub okna. Film zostaje na jego komputerze, w folderze filmów.
+
 ## Usuwanie danych
 Odinstalowanie aplikacji lub wyczyszczenie jej danych usuwa wszystko z urządzenia.
 

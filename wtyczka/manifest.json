@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Miko: pomoc w poczcie",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Przekazuje otwartą wiadomość z Gmaila lub Outlooka do aplikacji Miko na tym komputerze.",
   "icons": { "128": "icon.png" },
   "permissions": ["contextMenus", "activeTab", "scripting"],

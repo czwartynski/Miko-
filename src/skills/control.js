@@ -15,6 +15,8 @@ const RULES = [
   [/^((otworz|cala|moja) )?(historia|historie)( rozmowy| rozmow)?$|^((wyczysc|skasuj|usun|nowa) (cala )?(rozmowe|rozmowa|historie))$|^(co|o czym) (mowilismy|rozmawialismy)$/, { k: 'open', what: 'history' }],
   [/^(zrob|strzel) (mi )?(zdjecie|fotke)$|^(wlacz|otworz|uruchom) (aparat|kamere)$/, { k: 'open', what: 'camera' }],
   [/^(wlacz|zapal|odpal) (latarke|swiatlo w telefonie)$|^(latarka|poswiec( mi)?)$/, { k: 'torch', on: true }],
+  [/^(nagraj|nagrywaj|zacznij nagrywac|rozpocznij nagrywanie|wlacz nagrywanie) (moj )?(ekran|ekranu|pulpit)$/, { k: 'screen', on: true }],
+  [/^(zatrzymaj|zakoncz|skoncz|wylacz|przerwij|stop) (nagrywanie|nagrywac)( ekranu| ekran)?$/, { k: 'screen', on: false }],
   [/^(wylacz|zgas) latarke$/, { k: 'torch', on: false }],
 ];
 export default {
@@ -39,6 +41,7 @@ export default {
       if (!isNative) return { say: 'Latarkę włączę tylko w aplikacji na telefonie z Androidem.' };
       await Assistant.torch({ on }); return { say: on ? 'Świecę.' : 'Latarka zgaszona.' };
     }
+    if (k === 'screen') return ctx.screen?.(on) ? { say: on ? 'Wybierz, co nagrać.' : 'Kończę nagranie.' } : { say: on ? 'Ekran nagram w aplikacji Miko na Windowsie i Macu. W telefonie użyj nagrywania z paska szybkich ustawień.' : 'Teraz nie nagrywam ekranu.' };
     if (k === 'open') { ctx.openPart?.(what); return { say: { settings: 'Oto ustawienia.', history: 'Oto nasza rozmowa.', camera: 'Włączam aparat.' }[what] }; }
     const set = id => { saveSettings({ theme: id }); applyTheme(); };
     if (k === 'themes') return { say: 'Wybierz kolory.', picks: THEMES.map(([id, label]) => ({ label, run: () => { set(id); ctx.reply?.({ say: `Gotowe, teraz jestem: ${label}.` }); } })) };

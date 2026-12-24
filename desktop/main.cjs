@@ -3,7 +3,7 @@ const { app, BrowserWindow, Tray, Menu, clipboard, globalShortcut, Notification,
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const MAC = process.platform === 'darwin', ROOT = path.join(__dirname, 'app'), ORIGIN = 'app://miko';
 const FEEDS = ['www.polsatnews.pl', 'tvn24.pl', 'www.rmf24.pl', 'news.google.com', 'cert.pl', 'hole.cert.pl']; // tylko te adresy strona może czytać z pominięciem CORS
-const mail = require('./mail.cjs');
+const mail = require('./mail.cjs'), capture = require('./capture.cjs');
 let win = null, tray = null, quitting = false;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
@@ -79,6 +79,7 @@ function menu() {
     ...(mail.SUPPORTED ? [{ label: 'Pomóż z zaznaczonym mailem', click: () => show('mail') }] : []),
     { label: 'Pomóż ze skopiowanym tekstem', accelerator: 'Control+Alt+K', registerAccelerator: false, click: fromClipboard },
     { label: 'Moje tematy', click: () => show('topics') },
+    capture.recording() ? { label: 'Zatrzymaj nagrywanie ekranu', click: () => show('screenstop') } : { label: 'Nagraj ekran', click: () => show('screen') },
     { type: 'separator' },
     { label: 'Widżet na pulpicie', submenu: [['Wyłączony', false], ['Plan dnia', true, false], ['Ikonka Miko', true, true]].map(([label, on, icon]) => ({ label, type: 'radio', checked: on === wstate.on && (!on || icon === wstate.icon), click: () => showWidget(on, icon) })) },
     { label: 'Plan dnia zawsze na wierzchu', type: 'checkbox', checked: wstate.top, enabled: wstate.on && !wstate.icon, click: i => { wstate.top = i.checked; wsave(); widget?.setAlwaysOnTop(i.checked); } },
@@ -99,12 +100,15 @@ app.whenReady().then(() => {
   });
   const allowed = ['media', 'notifications', 'clipboard-sanitized-write', 'screen-wake-lock', 'persistent-storage'];
   const own = u => String(u ?? '').startsWith(ORIGIN);
-  session.defaultSession.setPermissionCheckHandler((wc, p, origin) => own(origin) && allowed.includes(p));
+  session.defaultSession.setPermissionCheckHandler((wc, p, origin) => own(origin) && (allowed.includes(p) || p === 'display-capture'));
   session.defaultSession.setPermissionRequestHandler(async (wc, p, done, d) => {
+    if (own(wc?.getURL()) && p === 'display-capture') return done(capture.ready()); // tylko po wybraniu ekranu w oknie Mika
     if (!own(wc?.getURL()) || !allowed.includes(p)) return done(false);
-    if (MAC && p === 'media') for (const t of d.mediaTypes ?? []) if (!await systemPreferences.askForMediaAccess(t === 'video' ? 'camera' : 'microphone')) return done(false);
+    if (MAC && p === 'media') for (const t of d.mediaTypes ?? []) if (!await systemPreferences.askForMediaAccess(t === 'video' ? 'camera' : 'microphone')) { capture.pane(t === 'video' ? 'camera' : 'microphone'); return done(false); }
     done(true);
   });
+  capture.setup({ ipcMain, session: session.defaultSession, own, onChange: () => { if (!tray) return; tray.setToolTip(capture.recording() ? 'Miko nagrywa ekran' : 'Miko'); menu(); } });
+  ipcMain.on('hide', e => { if (own(e.senderFrame?.url)) win.hide(); });
   ipcMain.handle('fetch-text', async (e, url) => {
     const u = new URL(url);
     if (!own(e.senderFrame?.url) || u.protocol !== 'https:' || !FEEDS.includes(u.hostname)) throw new Error('niedozwolony adres');
@@ -119,7 +123,7 @@ app.whenReady().then(() => {
     const r = await net.fetch(`https://www.virustotal.com/api/v3${p}`, { method: body ? 'POST' : 'GET', headers: { 'x-apikey': String(key), accept: 'application/json' }, body, credentials: 'omit', signal: AbortSignal.timeout(body ? 180000 : 15000) });
     return { status: r.status, data: await r.text() };
   });
-  ipcMain.handle('mail-read', e => { if (!own(e.senderFrame?.url)) throw new Error('niedozwolone'); return mail.read(); });
+  ipcMain.handle('mail-read', e => { if (!own(e.senderFrame?.url)) throw new Error('niedozwolone'); return mail.read().then(r => { if (r.error === 'zgoda') capture.pane('automation'); return r; }); });
   ipcMain.handle('mail-reply', async (e, { id, store, text }) => {
     if (!own(e.senderFrame?.url) || typeof id !== 'string' || !id || typeof text !== 'string') throw new Error('niedozwolone');
     await clipboard.writeText(text); return mail.reply({ id, store, text: text.slice(0, 100000) }); // schowek na wypadek, gdyby program nie przyjął treści
