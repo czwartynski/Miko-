@@ -31,6 +31,7 @@
 <main>
   <div id="captions" aria-live="polite">
     <p id="you"></p>
+    <p id="wait"></p>
     <p id="reply">Cześć! Dotknij mikrofonu i zapytaj mnie o coś.</p>
     <div id="links"></div>
   </div>
@@ -297,7 +298,7 @@
   <div id="topics-list" class="news"></div>
 </dialog>
 
-<dialog id="dlg-agents"><form method="dialog"><h2>Agenci AI</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form><p id="agents-note">Agenci potrzebują modułu AI. Włączysz go w ustawieniach.</p><div id="agents"></div></dialog>
+<dialog id="dlg-agents"><form method="dialog"><h2>Agenci AI</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form><p id="agents-note">Agenci potrzebują modułu AI. Włączysz go w ustawieniach.</p><div id="ai-pick" hidden><h3>Która AI ma odpowiadać</h3><div class="row tabs"><button type="button" data-ai="claude">Claude</button><button type="button" data-ai="gemini">Gemini</button></div><h3>Agent</h3></div><div id="agents"></div></dialog>
 
 <dialog id="dlg-settings">
   <form method="dialog"><h2>Ustawienia</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
@@ -307,6 +308,9 @@
     <button type="button" class="plain primary" id="acc-in">Zaloguj kontem Google</button>
     <button type="button" class="plain" id="acc-cal" hidden>Połącz Kalendarz Google</button>
     <div class="row"><button type="button" id="acc-sync">Synchronizuj teraz</button><button type="button" id="acc-out">Wyloguj</button><button type="button" id="acc-cancel">Anuluj logowanie</button></div>
+    <div id="keys" hidden><h3>Wspólne klucze</h3><p id="keys-info" role="status"></p>
+      <label id="keys-row">Hasło do kluczy<input id="keys-pass" type="password" autocomplete="off"></label>
+      <div class="row"><button type="button" class="primary" id="keys-on">Włącz wspólne klucze</button><button type="button" id="keys-off">Wyłącz tutaj</button><button type="button" id="keys-del">Usuń klucze z Dysku</button></div></div>
     <details id="acc-setup"><summary>Jednorazowa konfiguracja</summary>
       <div id="acc-code-setup"><p>Wejdź na console.cloud.google.com, załóż projekt i włącz Google Drive API, a dla spotkań także Google Calendar API. W ekranie zgody wybierz użytkowników zewnętrznych i opublikuj aplikację. Potem utwórz identyfikator klienta OAuth typu „TV i urządzenia z ograniczoną możliwością wpisywania” i wklej go tutaj, na każdym urządzeniu ten sam.</p>
       <label>Identyfikator klienta<input id="googleSyncId" autocomplete="off" placeholder="...apps.googleusercontent.com"></label><label>Hasło klienta<input id="googleSyncSecret" type="password" autocomplete="off"></label></div>
@@ -337,15 +341,15 @@
         <li>Otwórz <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">stronę z kluczami Google AI Studio</a> i zaloguj się kontem Google.</li>
         <li>Wybierz tworzenie klucza API i skopiuj go.</li>
         <li>Wklej klucz w pole poniżej. Gdy jest dobry, zobaczysz napis „Klucz działa”.</li></ol>
-        <p>Na start wystarczy darmowy dostęp z limitem pytań. W darmowym dostępie Google może używać Twoich pytań do ulepszania swoich usług, więc nie wysyłaj poufnych rzeczy. W płatnym tego nie robi.</p></details><label>Klucz Gemini z Google AI Studio<input id="geminiKey" type="password" autocomplete="off"></label><p id="gemini-state" role="status"></p><p id="gemini-voice" hidden>Na komputerze ten klucz zamienia też Twoją mowę na tekst, także gdy rozmawiasz z Claude.</p><label>Model<select id="geminiModel"></select></label></div>
+        <p>Na start wystarczy darmowy dostęp z limitem pytań. W darmowym dostępie Google może używać Twoich pytań do ulepszania swoich usług, więc nie wysyłaj poufnych rzeczy. W płatnym tego nie robi.</p></details><label>Klucz Gemini z Google AI Studio<input id="geminiKey" type="password" autocomplete="off"></label><button type="button" class="plain" id="gemini-check">Sprawdź klucz</button><p id="gemini-state" role="status"></p><p id="gemini-voice" hidden>Na komputerze ten klucz zamienia też Twoją mowę na tekst, także gdy rozmawiasz z Claude.</p><label>Model<select id="geminiModel"></select></label></div>
       <div data-provider="claude"><details id="how-claude" class="how"><summary>Jak podłączyć Claude?</summary><ol>
         <li>Otwórz <a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a> i załóż konto. To osobne konto, inne niż zwykły czat Claude.</li>
         <li>Doładuj je w części z płatnościami. Najmniejsza kwota to 5 dolarów.</li>
         <li>W części z kluczami API utwórz klucz i od razu go skopiuj, bo potem nie zobaczysz go w całości.</li>
         <li>Wklej klucz w pole poniżej. Zaczyna się od „sk-ant-”.</li></ol>
-        <p>Płacisz z doładowania za każde pytanie. Najtaniej wychodzi model Haiku. Abonament Claude Pro nie obejmuje tego klucza.</p></details><label>Klucz API Anthropic<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+        <p>Płacisz z doładowania za każde pytanie. Najtaniej wychodzi model Haiku. Abonament Claude Pro nie obejmuje tego klucza.</p></details><label>Klucz API Anthropic<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label><button type="button" class="plain" id="claude-check">Sprawdź klucz</button><p id="claude-state" role="status"></p>
       <label>Model<select id="model"><option value="claude-opus-5-6">Opus 5.6, najmądrzejszy</option><option value="claude-sonnet-5-6">Sonnet 5.6, tańszy</option><option value="claude-haiku-5-5">Haiku 5.5, najtańszy</option></select></label></div>
-      <p>Klucz zostaje tylko w tym urządzeniu. Pytania i zdjęcia trafiają do wybranego dostawcy, a koszty obciążają Twoje konto u niego.</p>
+      <p>Klucz zostaje w tym urządzeniu, chyba że w części „Konto Google” włączysz wspólne klucze. Pytania i zdjęcia trafiają do wybranego dostawcy, a koszty obciążają Twoje konto u niego.</p>
     </div>
   </fieldset>
   <fieldset id="vt"><legend>Sprawdzanie plików</legend><label>Klucz VirusTotal<input id="vtKey" type="password" autocomplete="off"></label><p>Darmowy klucz dostaniesz po założeniu konta na virustotal.com. Służy do użytku prywatnego i ma dzienny limit.</p></fieldset>

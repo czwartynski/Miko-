@@ -531,3 +531,32 @@ test('skan: znajduje kartkę, prostuje i składa poprawny PDF', async () => {
   const c = S.findSheet({ data, width: w, height: h }); c.forEach(([x, y], i) => assert.ok(Math.hypot(x * w - q[i][0], y * h - q[i][1]) < 5, `róg ${i}: ${x * w},${y * h}`)); const flat = S.clean(S.straighten({ data, width: w, height: h }, c, [200, 283]), 'color'); for (const [x, y] of [[20, 20], [180, 20], [100, 140], [20, 260], [180, 260]]) assert.ok(flat.data[(y * 200 + x) * 4] > 240, 'papier jest biały');
   assert.equal(S.findSheet({ data: new Uint8ClampedArray(w * h * 4).fill(230), width: w, height: h }), null); const pdf = Buffer.from(await S.toPdf([{ bytes: new Uint8Array([255, 216, 255, 217]), width: 100, height: 141 }], 'Umowa ąę').arrayBuffer()).toString('latin1'); const at = Number(pdf.match(/startxref\n(\d+)/)[1]); assert.ok(pdf.slice(at).startsWith('xref')); for (const [i, l] of pdf.slice(at).split('\n').slice(3, 9).entries()) assert.ok(pdf.slice(Number(l.slice(0, 10))).startsWith(`${i + 1} 0 obj`));
 });
+
+test('Gemini: przeciążenie jest ponawiane, a potem odpowiada inny lekki model', async () => {
+  const { askGemini, WAITS } = await import('../src/gemini.js'), { explainError } = await import('../src/brain.js'), real = globalThis.fetch, seen = []; WAITS.splice(0, 2, 1, 1); let ok = () => true, code = 503;
+  globalThis.fetch = async u => { u = String(u); if (/models\?/.test(u)) return Response.json({ models: ['gemini-3.8-flash', 'gemini-3.8-pro', 'gemini-3.5-flash-lite', 'gemini-3.9-flash-preview'].map(n => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })) }); const m = u.match(/models\/([^:]+):/)[1]; seen.push(m); return ok(m) ? new Response('data: {"candidates":[{"content":{"parts":[{"text":"Cześć"}]}}]}\n\n') : Response.json({ error: { message: 'x' } }, { status: code }); };
+  const ask = signal => askGemini({ key: 'k', model: 'gemini-3.8-flash', system: '', history: [], text: 'hej', skills: [], web: false, onText() {}, signal });
+  try {
+    ok = () => seen.length > 1; assert.equal((await ask()).text, 'Cześć'); assert.deepEqual(seen.splice(0), ['gemini-3.8-flash', 'gemini-3.8-flash']);
+    ok = m => /lite/.test(m); assert.equal((await ask()).text, 'Cześć'); assert.deepEqual(seen.splice(0).slice(3), ['gemini-3.5-flash-lite']);
+    ok = () => false; await assert.rejects(ask(), e => /problem z serwerem AI.*503.*nie wina Twojego klucza/.test(explainError(e))); assert.ok(!seen.splice(0).some(m => /pro/.test(m)));
+    { const ov = Object.assign(new Error('{"type":"error","error":{"type":"overloaded_error"}}'), {}); assert.match(explainError(ov), /problem z serwerem AI\. To/); assert.match(explainError({ status: 529 }), /529/); } code = 429; await assert.rejects(ask(), { status: 429 }); assert.equal(seen.splice(0).length, 1); code = 503; WAITS[0] = 5000; const c = new AbortController(); setTimeout(() => c.abort(), 20); await assert.rejects(ask(c.signal), { name: 'AbortError' }); assert.equal(seen.length, 1);
+  } finally { globalThis.fetch = real; }
+});
+
+test('wspólne klucze: szyfrowanie i łączenie', async () => {
+  const V = await import('../src/vault.js'), { hash } = await import('../src/merge.js'), key = btoa('k'.repeat(32)), box = await V.seal(key, 'c29s', { apiKey: 'TAJNE' });
+  assert.ok(!JSON.stringify(box).includes('TAJNE')); assert.deepEqual(await V.unseal(key, box), { apiKey: 'TAJNE' }); assert.equal(await V.unseal(btoa('x'.repeat(32)), box), null);
+  const o = (apiKey, geminiKey = '', vtKey = '') => ({ apiKey, geminiKey, vtKey }), base = Object.fromEntries(Object.entries(o('a', 'g')).map(([k, v]) => [k, hash(v)]));
+  assert.deepEqual(V.join(o('', 'moj'), o('wspolny'), null), o('wspolny', 'moj'), 'pierwsze włączenie nic nie kasuje'); assert.deepEqual(V.join(o('nowy', 'g'), o('a', 'g2'), base), o('nowy', 'g2')); assert.deepEqual(V.join(o('', 'g'), o('a', 'g'), base), o('', 'g'), 'usunięcie przechodzi dalej');
+});
+
+test('przełączanie AI poleceniem', async () => {
+  const { findSkills } = await import('../src/skills/index.js'), f = q => { const r = findSkills(q)[0]; return r?.skill.name === 'sterowanie' ? [r.input.k, r.input.name] : r?.skill.name; };
+  for (const q of ['Użyj Gemini', 'Przełącz na Gemini', 'Włącz Gemini', 'Przełącz się na Gemini']) assert.deepEqual(f(q), ['provider', 'gemini'], q); for (const q of ['Użyj Claude', 'Przełącz na Claude']) assert.deepEqual(f(q), ['provider', 'claude'], q);
+  assert.deepEqual(f('Jakiej AI używasz?'), ['provider', undefined]); assert.deepEqual(f('Jak podłączyć Gemini?'), ['ai', undefined]);
+});
+
+test('czekanie na AI: zdania zależnie od czasu i zdarzeń', async () => {
+  const { waitNote } = await import('../src/wait.js'); assert.match(waitNote(1, ''), /Czekam na odpowiedź/); assert.match(waitNote(12, ''), /Jeszcze czekam/); assert.match(waitNote(3, 'busy'), /zajęte/); assert.match(waitNote(5, 'other'), /inny/); assert.match(waitNote(50, 'busy'), /przerwać/);
+});

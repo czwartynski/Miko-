@@ -1,5 +1,5 @@
 // Wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty, rachunki, leki, dziennik auta i czas pracy na wszystkich urządzeniach z tym samym kontem Google.
-// Miejsce parkowania zostaje w urządzeniu. Klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Bez logowania ten plik nic nie robi. Nie używa AI.
+// Miejsce parkowania zostaje w urządzeniu. Ustawienia, rozmowy i pliki nagrań nie są wysyłane, a klucze tylko zaszyfrowane i na życzenie (vault.js). Bez logowania ten plik nic nie robi. Nie używa AI.
 import { settings, saveSettings, store } from './settings.js';
 import { accessToken, signedIn } from './account.js';
 import { allNotes, addNote, replaceNotes } from './notes-store.js';
@@ -94,14 +94,14 @@ async function once() {
   return { changed: r.apply.length > 0 || r.losers.length > 0, more: r.losers.length > 0 };
 }
 
-export function createSync({ onChange, onState, always = false }) {
+export function createSync({ onChange, onState, after, always = false }) {
   let busy = null, again = false, timer = 0, applying = false;
   async function run() {
     if (!signedIn()) return; if (busy) { again = true; return busy; }
     busy = (async () => {
       onState('Synchronizuję.'); applying = true;
       try {
-        const work = async () => { const r = await once(); if (r.changed) onChange(); if (r.more) again = true; };
+        const work = async () => { const r = await once(); if (r.changed) onChange(); if (r.more) again = true; await after?.(); };
         if (navigator.locks) await navigator.locks.request('miko-sync', work); else await work();
         store.set('synced', Date.now()); onState('');
       } catch (e) { console.warn(e); onState(e instanceof TypeError ? 'Brak połączenia. Spróbuję później.' : e.message); again = false; }

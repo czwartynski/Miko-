@@ -205,12 +205,22 @@ export function createAndroid(canvas) {
     pointerUntil = performance.now() + 1800;
   }, { passive: true });
 
+  // Klepsydra zamiast oczu i ust: piasek przesypuje się przez 2,6 s, potem klepsydra się obraca.
+  let waiting = false, waitFrom = 0;
+  function drawGlass(t, color) {
+    if (!waitFrom) waitFrom = t; const p = (t - waitFrom) % 3.2, run = Math.min(1, p / 2.6), spin = p > 2.6 && !reduced ? (p - 2.6) / 0.6 : 0, H = 128, W = 84, neck = 9;
+    ctx.save(); ctx.translate(320, 220); ctx.rotate(Math.PI * spin * spin * (3 - 2 * spin)); ctx.lineWidth = 15;
+    const glass = () => { ctx.beginPath(); ctx.moveTo(-W, -H); ctx.bezierCurveTo(-W, -H * 0.42, -neck, -H * 0.3, -neck, 0); ctx.bezierCurveTo(-neck, H * 0.3, -W, H * 0.42, -W, H); ctx.lineTo(W, H); ctx.bezierCurveTo(W, H * 0.42, neck, H * 0.3, neck, 0); ctx.bezierCurveTo(neck, -H * 0.3, W, -H * 0.42, W, -H); ctx.closePath(); };
+    ctx.save(); glass(); ctx.clip(); ctx.shadowBlur = 0; ctx.fillStyle = '#ffd36b'; const top = -H * 0.72 * (1 - run); ctx.fillRect(-W, top, 2 * W, -top); const heap = H * 0.72 * run; ctx.beginPath(); ctx.moveTo(-W * 1.5, H); ctx.quadraticCurveTo(0, H - heap * 1.9, W * 1.5, H); ctx.fill(); if (run < 1) ctx.fillRect(-4, 0, 8, H); ctx.restore();
+    glass(); ctx.stroke(); ctx.lineWidth = 20; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-W - 14, s * H); ctx.lineTo(W + 14, s * H); ctx.stroke(); } ctx.restore();
+  }
   function drawFace(t) {
     const W = 640, H = 440, color = '#' + glowColor.getHexString();
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = ctx.strokeStyle = color;
     ctx.shadowColor = color; ctx.shadowBlur = 22;
     ctx.lineCap = ctx.lineJoin = 'round';
+    if (waiting) { drawGlass(t, color); faceTex.needsUpdate = true; return; }
     const ex = cur.eyeX * 26, ey = -cur.eyeY * 20;
     for (const s of [-1, 1]) {
       const x = W / 2 + s * 118 + ex, y = 178 + ey;
@@ -358,6 +368,7 @@ export function createAndroid(canvas) {
 
   return {
     setState(s) { state = s; },
+    setWaiting(on) { waiting = on; waitFrom = 0; },
     setMouth(open, wide) { mouthTarget = { open, wide }; },
     setGlow(color) { accentGlow = color; },
     // Drobne gesty samego Mika nie przerywają ruchu, o który poprosił użytkownik.

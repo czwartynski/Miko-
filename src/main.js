@@ -6,7 +6,9 @@ import { createSpeaker, polishVoices, sentenceSplitter } from './voice-out.js';
 import { settings, saveSettings, store } from './settings.js';
 import { findSkills } from './skills/index.js';
 import { watchAlarms } from './skills/alarm.js';
-import { aiAvailable, askAI, clearHistory, explainError, getHistory, remember, translateText, useClaudeSample } from './brain.js';
+import { serverTrouble, checkKey, aiAvailable, askAI, clearHistory, explainError, getHistory, remember, translateText, useClaudeSample } from './brain.js';
+import { createWait } from './wait.js';
+import { KEYS, vaultDelete, vaultOff, vaultOn, vaultStart, vaultSync } from './vault.js';
 import { agents, byId, pickAgent } from './agents.js';
 import { connectHost, hostCalendar, isClaudeHost } from './claude-host.js';
 import { connectGoogle, disconnectGoogle, finishGoogleLogin, googleReady, redirectUri } from './google.js';
@@ -67,8 +69,9 @@ let state = 'idle', android = null, abort = null, viaVoice = false, turn = 0;
 try { if (!talk) android = createAndroid($('stage')); }
 catch (e) { console.error(e); $('stage').hidden = true; } // telefon bez WebGL: zostaje rozmowa
 
+const wait = createWait({ text: $('wait'), status: $('status'), face: on => android?.setWaiting(on) });
 function setState(s) {
-  state = s; document.body.dataset.state = s;
+  state = s; document.body.dataset.state = s; if (s !== 'thinking') wait.stop();
   $('status').textContent = STATUS[s];
   $('btn-mic').setAttribute('aria-label', s === 'idle' || s === 'error' ? 'Mów' : 'Przerwij');
   android?.setState(s);
@@ -80,6 +83,7 @@ function aiGuide(gemini = settings.provider === 'gemini') {
   const d = $(gemini ? 'how-gemini' : 'how-claude'); d.closest('[data-provider]').hidden = false; d.open = true; d.scrollIntoView({ block: 'center' });
 }
 function show(you, reply, links = []) {
+  if (reply) wait.stop();
   if (you !== null) $('you').textContent = you.length > 140 ? `${you.slice(0, 137)}…` : you;
   $('reply').textContent = plain(reply);
   $('links').replaceChildren(...links.filter(l => /^https?:\/\//.test(l.url)).map(l => {
@@ -198,6 +202,7 @@ function answer(you, r) {
 let wake = null;
 const ctx = {
   ask: q => ask(q), mute: on => { if (speaker.muted !== on) $('btn-mute').click(); }, openPart: w => w === 'ai' && !isClaudeHost ? aiGuide() : talk ? Assistant.openApp() : w === 'camera' ? openCamera() : $(w === 'settings' ? 'btn-settings' : 'btn-history').click(), reply: r => answer('', r), last: () => lastSaid,
+  ...(isClaudeHost ? {} : { aiGuide }), aiChanged: () => { if ($('dlg-settings').open) { $('provider').value = settings.provider; showProvider(); } },
   announce: text => ring(text),
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
@@ -259,21 +264,22 @@ async function ask(text, photo = null, agentId = null) {
     if (mine !== turn || e?.name === 'AbortError' || e?.name === 'APIUserAbortError') return;
     console.warn(e);
     const say = explainError(e);
-    answer(text, { say }); viaVoice = false;
+    answer(text, { say, ...(serverTrouble(e) ? { picks: [{ label: 'Spróbuj ponownie', run: () => ask(text, photo, agentId) }] } : {}) }); viaVoice = false;
   }
 }
 async function converse(text, mine, ctl, extra, image, agentId) {
   let whole = '';
   const agent = pickAgent(text, agentId ?? settings.agent);
   android?.setGlow(agent.color); $('status').textContent = agent.id === 'rozmowa' ? 'Myślę' : `Myśli ${agent.name}`;
-  speaker.begin();
+  speaker.begin(); wait.start($('status').textContent);
   const split = sentenceSplitter(s => speaker.push(plain(s)));
-  const r = await askAI(text, { signal: ctl.signal, ctx, extra, image, agent, hostCalendar, onText: d => {
+  const r = await askAI(text, { signal: ctl.signal, ctx, extra, image, agent, hostCalendar, onWait: e => { if (mine === turn) wait.note(e); }, onText: d => {
     if (mine !== turn) return;
+    if (d.trim()) wait.stop();
     whole += d; $('reply').textContent = plain(whole); $('captions').scrollTop = 1e6; if (!agent.offer) split.push(d);
   } });
   if (mine !== turn) return;
-  const offer = agent.offer ? extractOffer(plain(r.text)) : null;
+  wait.stop(); const offer = agent.offer ? extractOffer(plain(r.text)) : null;
   let note = null, trouble = '';
   if (offer) try { note = addNote(offer, 'oferta'); } catch (e) { trouble = e.message; }
   // Oferty nie czytam na głos w całości.
@@ -312,9 +318,11 @@ function showAgents() {
     b.onclick = () => { saveSettings({ agent: a.id }); applyAgent(); $('dlg-agents').close(); };
     return b;
   }));
-  $('agents-note').hidden = aiAvailable();
+  $('agents-note').hidden = aiAvailable(); showPick();
   $('dlg-agents').showModal();
 }
+// Dwa klucze naraz: wybór, kto odpowiada, bez wchodzenia w ustawienia.
+function showPick() { $('ai-pick').hidden = isClaudeHost || !settings.apiKey || !settings.geminiKey; for (const b of document.querySelectorAll('[data-ai]')) { b.setAttribute('aria-pressed', settings.provider === b.dataset.ai); b.onclick = () => { saveSettings({ provider: b.dataset.ai, aiEnabled: true }); showPick(); $('agents-note').hidden = true; }; } }
 function applyAgent() { const a = byId(settings.agent); android?.setGlow(a?.color ?? null); STATUS.idle = a ? `Gotowy: ${a.name}` : 'Gotowy do rozmowy'; if (state === 'idle') $('status').textContent = STATUS.idle; }
 
 // ---- budzik w aplikacji
@@ -421,9 +429,23 @@ $('photo').onchange = async e => {
 let login = null, syncNote = '';
 const sync = isClaudeHost || talk ? null : createSync({
   always: Boolean(desktop), onState: t => { syncNote = t; showAccount(); },
+  after: async () => { try { const r = await vaultSync(); if (r.note) keysNote = r.note; if (r.changed) keysChanged(); } catch (e) { console.warn(e); keysNote = e instanceof TypeError ? '' : e.message; } showKeys(); },
   onChange: () => { quiet(); notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); for (const [id, v] of [['dates', datesView], ['bills', billsView], ['meds', medsView], ['car', carView]]) if ($(`dlg-${id}`).open) v.refresh(); planAll(); },
 });
+// Wspólne klucze: zaszyfrowany plik na Dysku, włączany osobno.
+let keysNote = '';
+function keysChanged() { for (const k of KEYS) $(k).value = settings[k]; loadGeminiModels(); }
+function showKeys() {
+  const on = vaultOn(); $('keys').hidden = !signedIn() || Boolean(login); $('keys-row').hidden = $('keys-on').hidden = on; $('keys-off').hidden = $('keys-del').hidden = !on;
+  $('keys-info').textContent = keysNote || (on ? 'Włączone. Klucze do AI i VirusTotal są takie same na urządzeniach, na których podasz to hasło.' : 'Klucze do AI i VirusTotal trafią na Twój Dysk Google zaszyfrowane hasłem. Wpisz to samo hasło na każdym urządzeniu. Zapamiętaj je, bo nie da się go odzyskać.');
+}
+const keysDo = f => async () => { const b = [$('keys-on'), $('keys-off'), $('keys-del')]; for (const x of b) x.disabled = true; try { await f(); } catch (e) { console.warn(e); keysNote = e instanceof TypeError ? 'Nie mogę połączyć się z internetem.' : e.message; } for (const x of b) x.disabled = false; $('keys-del').textContent = 'Usuń klucze z Dysku'; delete $('keys-del').dataset.sure; showKeys(); };
+$('keys-on').onclick = keysDo(async () => { $('keys-info').textContent = 'Szyfruję i łączę.'; const r = await vaultStart($('keys-pass').value); $('keys-pass').value = ''; keysNote = r.joined ? 'Gotowe. Klucze z innych urządzeń są już tutaj.' : 'Gotowe. Teraz zrób to samo na drugim urządzeniu, z tym samym hasłem.'; if (r.changed) keysChanged(); });
+$('keys-off').onclick = keysDo(async () => { vaultOff(); keysNote = 'Wyłączone w tym urządzeniu. Klucze zostają tutaj i na Dysku.'; });
+$('keys-del').onclick = () => { if (!$('keys-del').dataset.sure) { $('keys-del').dataset.sure = 1; $('keys-del').textContent = 'Na pewno usunąć z Dysku?'; return; } keysDo(async () => { await vaultDelete(); keysNote = 'Usunięte z Dysku. W urządzeniach klucze zostają.'; })(); };
+for (const [id, pr] of [['gemini', 'gemini'], ['claude', 'claude']]) $(`${id}-check`).onclick = async () => { const b = $(`${id}-check`), out = $(`${id}-state`); b.disabled = true; out.textContent = 'Sprawdzam.'; out.textContent = (await checkKey(pr)).say; b.disabled = false; };
 function showAccount() {
+  showKeys();
   const inside = signedIn(), at = store.get('synced');
   $('acc-state').textContent = inside ? `Zalogowany${account().email ? ` jako ${account().email}` : ''}. ${syncNote || (at ? `Ostatnia synchronizacja: ${new Intl.DateTimeFormat('pl', { dateStyle: 'short', timeStyle: 'short' }).format(at)}.` : '')}${calendarWrite() ? ' Kalendarz jest połączony. Mogę dodawać i zmieniać spotkania.' : calendarOn() ? ' Kalendarz jest połączony, tylko do odczytu.' : ''}` : login ? '' : syncNote || 'Bez logowania Miko działa normalnie. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, leki, dziennik auta, ważne daty i czas pracy są wspólne na telefonie i komputerze.';
   $('acc-in').hidden = inside || Boolean(login); $('acc-out').hidden = $('acc-sync').hidden = !inside; $('acc-cancel').hidden = !login; $('acc-cal').hidden = isNative || Boolean(login) || calendarWrite(); $('acc-cal').textContent = calendarOn() ? 'Pozwól zmieniać spotkania' : 'Połącz Kalendarz Google'; $('acc-code').hidden = !login || isNative; $('acc-setup').hidden = inside;
@@ -445,7 +467,7 @@ const enter = calendar => async () => {
 };
 $('acc-in').onclick = enter(false); $('acc-cal').onclick = enter(true);
 $('acc-cancel').onclick = () => { login?.abort(); login = null; showAccount(); };
-$('acc-out').onclick = () => { signOut(); syncNote = 'Wylogowany. Dane zostają w tym urządzeniu.'; showAccount(); meetings.load(); };
+$('acc-out').onclick = () => { signOut(); vaultOff(); keysNote = ''; syncNote = 'Wylogowany. Dane zostają w tym urządzeniu.'; showAccount(); meetings.load(); };
 $('acc-sync').onclick = () => sync.run();
 $('acc-pin').onclick = () => navigator.clipboard.writeText($('acc-pin').textContent).catch(() => {});
 
@@ -479,7 +501,7 @@ $('btn-settings').onclick = () => { showPermissions($('perms')).catch(console.wa
 };
 for (const f of FIELDS) $(f).addEventListener('change', e => {
   const el = e.target, v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value.trim();
-  saveSettings({ [f]: f === 'agentName' && !v ? 'Miko' : v }); applyName(); showProvider(); if (f === 'geminiKey') loadGeminiModels();
+  saveSettings({ [f]: f === 'agentName' && !v ? 'Miko' : v }); applyName(); showProvider(); if (f === 'geminiKey') loadGeminiModels(); if (f === 'apiKey' || f === 'model') $('claude-state').textContent = '';
 });
 const about = () => [`Miko ${__APP__}`, isNative ? 'APK' : desktop ? `komputer (${desktop.platform})` : isClaudeHost ? 'claude.ai' : 'PWA', `AI: ${aiAvailable() ? isClaudeHost ? 'claude.ai' : `${settings.provider}, ${settings.provider === 'gemini' ? settings.geminiModel : settings.model}` : 'wyłączone'}`, navigator.userAgent].join('\n');
 $('version').textContent = `Miko ${__APP__}, ${isNative ? 'Android' : desktop ? desktop.platform === 'darwin' ? 'Mac' : 'Windows' : isClaudeHost ? 'claude.ai' : 'przeglądarka'}`;

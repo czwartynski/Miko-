@@ -19,6 +19,7 @@ Miko odczytuje położenie dopiero na polecenie, na przykład „Wyślij moją l
 
 ## Konto Google (opcjonalne)
 - Po dobrowolnym zalogowaniu Miko zapisuje na Dysku Google użytkownika jeden plik „Miko - wspólne dane.json”. Są w nim teksty notatek, listy, przypomnienia, śledzone tematy, kartoteka klientów, własne szablony tekstowe, wydatki, rachunki do zapłaty, dziennik auta, ważne daty, czas pracy oraz nazwy leków z ich zapasem i porami. Miejsca parkowania w nim nie ma. Służy tylko do przenoszenia ich między urządzeniami tego użytkownika.
+- Klucze do AI i VirusTotal trafiają na Dysk tylko wtedy, gdy użytkownik włączy „Wspólne klucze”. Leżą w osobnym pliku „Miko - klucze.json”, zaszyfrowanym hasłem użytkownika. Miko nie zapisuje tego hasła, ale na urządzeniu trzyma utworzony z niego klucz szyfrujący, do czasu wyłączenia tej opcji lub wylogowania. Plik można usunąć przyciskiem w ustawieniach.
 - Skan PDF trafia na Dysk, do folderu „Miko - skany”, tylko po naciśnięciu „Zapisz na Dysku Google”.
 - Miko używa zakresu `drive.file`, więc widzi tylko pliki, które sam utworzył. Adres e-mail pokazuje w ustawieniach, żeby było wiadomo, które konto jest połączone.
 - Po zalogowaniu telefon po każdym przypomnieniu kilka razy odczytuje w tle wspólny plik Mika z Dysku, żeby zgasić to, co potwierdzono na innym urządzeniu. Nic wtedy nie wysyła.

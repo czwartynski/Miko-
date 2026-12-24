@@ -4,7 +4,7 @@
 import { settings, store } from './settings.js';
 import { skills } from './skills/index.js';
 import { skillsFor } from './agents.js';
-import { askGemini } from './gemini.js';
+import { askGemini, listModels, pingGemini } from './gemini.js';
 import { toBase64 } from './camera.js';
 
 const history = store.get('history', []); // tylko tekst: { role, content }
@@ -51,10 +51,10 @@ async function askClaudeAi(text, { onText, signal, extra, agent, ctx, hostCalend
   return { text: r.text, links: [...links, ...(r.sources ?? [])].slice(0, 4) };
 }
 
-async function askGoogle(text, { onText, signal, ctx, agent, image }) {
+async function askGoogle(text, { onText, onWait, signal, ctx, agent, image }) {
   return askGemini({
     key: settings.geminiKey, model: settings.geminiModel, system: persona(agent), history: history.slice(-20), text,
-    image: image && await toBase64(image), skills: skillsFor(agent, skills), web: agent.web, ctx, signal, onText,
+    image: image && await toBase64(image), skills: skillsFor(agent, skills), web: agent.web, ctx, signal, onText, onWait,
   });
 }
 
@@ -125,12 +125,30 @@ export function readJson(out) {
 }
 export const askJson = async (q, signal) => readJson(await askOnce({ ...q, system: `${q.system} ${DATA} Zwróć wyłącznie poprawny JSON, bez komentarza. Nie zgaduj: czego nie ma w materiale, tam wpisz null albo pustą listę. Dziś jest ${new Intl.DateTimeFormat('pl', { dateStyle: 'full' }).format(new Date())}.` }, signal));
 
+// Przycisk „Sprawdź klucz”: jedno króciutkie prawdziwe pytanie, bo sama lista modeli nie wykryje braku środków ani przeciążenia.
+export async function checkKey(provider) {
+  const key = provider === 'gemini' ? settings.geminiKey : settings.apiKey; if (!key) return { ok: false, say: 'Najpierw wklej klucz.' };
+  try {
+    if (provider === 'gemini') { await listModels(key); await pingGemini(key, settings.geminiModel); }
+    else { const { default: Anthropic } = await import('@anthropic-ai/sdk'); await new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: settings.model, max_tokens: 16, messages: [{ role: 'user', content: 'Odpowiedz: OK' }] }); }
+    return { ok: true, say: 'Klucz działa, a model odpowiada.' };
+  } catch (e) {
+    console.warn(e); if (e?.status === 429) return { ok: false, say: 'Klucz jest dobry, ale limit pytań się wyczerpał. Spróbuj później.' };
+    if (e?.status === 400 && /credit/i.test(e.message)) return { ok: false, say: 'Klucz jest dobry, ale na koncie API skończyły się środki.' };
+    if (e?.status === 404) return { ok: false, say: 'Klucz jest dobry, ale ten model jest niedostępny. Wybierz inny.' };
+    return { ok: false, say: explainError(e) };
+  }
+}
+
+// Przeciążenie albo awaria po stronie dostawcy. Claude potrafi zgłosić je także w trakcie odpowiedzi, wtedy bez numeru błędu.
+export const serverTrouble = e => e?.status >= 500 || /overloaded_error/.test(`${e?.type ?? ''} ${e?.error?.error?.type ?? ''} ${e?.message ?? ''}`);
 export function explainError(e) {
   if (e?.status === 401) return 'Klucz API jest nieprawidłowy. Sprawdź go w ustawieniach.';
   if (e?.status === 404) return 'Wybrany model AI jest niedostępny. Wybierz inny w ustawieniach.';
   if (e?.status === 429 || e?.code === 'rate_limited') return 'Za dużo pytań naraz. Odczekaj chwilę.';
   if (e?.status === 400 && /credit/i.test(e.message)) return 'Na koncie API skończyły się środki.';
   if (e?.code === 'not_granted') return 'Bez Twojej zgody nie mogę zapytać Claude. Proste umiejętności nadal działają.';
+  if (serverTrouble(e)) return `Mam chwilowy problem z serwerem AI${e.status ? ` (błąd ${e.status})` : ''}. To nie wina Twojego klucza ani internetu. Spróbuj za kilka minut.`;
   if (e?.status) return `Usługa zwróciła błąd ${e.status}. Spróbuj za chwilę.`;
   if (!navigator.onLine || e instanceof TypeError || e?.name === 'TimeoutError' || e?.name === 'APIConnectionError') return 'Nie mogę połączyć się z internetem.';
   return e?.message && !e.code ? e.message : 'Coś poszło nie tak. Spróbuj jeszcze raz.';

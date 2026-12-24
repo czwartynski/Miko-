@@ -15,7 +15,7 @@ export function createTalk({ greet, state, listen, stopListening, interrupt, ask
   const tell = () => {
     if (!quiet) return;
     if (windows()) { quiet = false; desktop.talk(null); return desktop.present(); } // potrzebny jest duży ekran
-    desktop.talk({ state: state(), you: $('you').textContent, reply: $('reply').textContent });
+    desktop.talk({ state: state(), you: $('you').textContent, reply: $('reply').textContent || $('wait').textContent, waits: document.body.classList.contains('waits') });
   };
   const eye = new MutationObserver(tell); eye.observe($('captions'), { childList: true, characterData: true, subtree: true }); eye.observe(document.body, { attributes: true, attributeFilter: ['data-state', 'class'] });
   for (const d of document.querySelectorAll('dialog')) eye.observe(d, { attributes: true, attributeFilter: ['open'] });

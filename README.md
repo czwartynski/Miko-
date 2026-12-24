@@ -43,7 +43,7 @@ Miko dobiera specjalistę do pytania, a kolor oczu pokazuje, kto odpowiada. Moż
 
 ## Konto Google: wspólne dane na telefonie i komputerze
 
-Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, ważne daty i czas pracy są wspólne. Skany PDF trafiają na Dysk tylko po naciśnięciu „Zapisz na Dysku Google”. Miejsce parkowania, klucze, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w jednym pliku „Miko - wspólne dane.json” na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.file`).
+Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, ważne daty i czas pracy są wspólne. Skany PDF trafiają na Dysk tylko po naciśnięciu „Zapisz na Dysku Google”. Klucze do AI i VirusTotal można dołączyć osobno: trafiają do pliku „Miko - klucze.json” zaszyfrowanego hasłem użytkownika (`src/vault.js`). Miejsce parkowania, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w jednym pliku „Miko - wspólne dane.json” na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.file`).
 
 Konfiguracja, raz:
 

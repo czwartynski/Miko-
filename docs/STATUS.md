@@ -46,6 +46,8 @@
 - „Zrobione” i odłożenie na jednym urządzeniu wyciszają drugie, na telefonie także przy zamkniętym Miku (`DoneWatch.java`)
 - Udostępnianie listy zakupów i dopisywanie listy otrzymanej od innej osoby
 - Zapamiętane miejsce parkowania, licznik czasu pracy, lista zakupów SMS-em
+- Dwie AI naraz z przełączaniem, „Sprawdź klucz”, wspólne klucze zaszyfrowane hasłem (`src/vault.js`), ponawianie przy błędzie 503
+- Klepsydra na twarzy i ikonce oraz opis czekania na AI (`src/wait.js`)
 - Kopia zapasowa w jednym pliku, sprawdzanie nowej wersji
 
 ## Do zrobienia

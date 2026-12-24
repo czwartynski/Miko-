@@ -16,6 +16,9 @@ const RULES = [
   [/^(zrob|strzel) (mi )?(zdjecie|fotke)$|^(wlacz|otworz|uruchom) (aparat|kamere)$/, { k: 'open', what: 'camera' }],
   [/^(wlacz|zapal|odpal) (latarke|swiatlo w telefonie)$|^(latarka|poswiec( mi)?)$/, { k: 'torch', on: true }],
   [/^(jak|pomoz) (podlaczyc|wlaczyc|podpiac|dodac|ustawic|mam podlaczyc|mam podpiac|podlacze) (modul |model |klucz )?(ai|gemini|claude|sztuczna inteligencje)$/, { k: 'ai' }],
+  [/^(uzyj|uzywaj|wlacz|wybierz|przelacz( sie)?( na)?|zmien( ai| model)?( na)?|przejdz na|rozmawiaj (przez|z)) (ai |model )?(gemini|google ai)$/, { k: 'provider', name: 'gemini' }],
+  [/^(uzyj|uzywaj|wlacz|wybierz|przelacz( sie)?( na)?|zmien( ai| model)?( na)?|przejdz na|rozmawiaj (przez|z)) (ai |model )?(claude|claudea|clauda|klod|kloda)$/, { k: 'provider', name: 'claude' }],
+  [/^(jakiej|ktorej|jakiego|ktorego|jaka|ktora) (ai|modelu|sztucznej inteligencji|sztuczna inteligencje) (teraz )?(uzywasz|masz|wlaczona)$|^(przelacz|zmien) (ai|sztuczna inteligencje|model ai)$/, { k: 'provider' }],
   [/^(nagraj|nagrywaj|zacznij nagrywac|rozpocznij nagrywanie|wlacz nagrywanie) (moj )?(ekran|ekranu|pulpit)$/, { k: 'screen', on: true }],
   [/^(zatrzymaj|zakoncz|skoncz|wylacz|przerwij|stop) (nagrywanie|nagrywac)( ekranu| ekran)?$/, { k: 'screen', on: false }],
   [/^(wylacz|zgas) latarke$/, { k: 'torch', on: false }],
@@ -36,6 +39,13 @@ export default {
     if (k === 'volume') {
       if (!isNative) return { say: 'Głośność zmienisz przyciskami urządzenia. Mogę się za to wyciszyć: powiedz „wycisz się”.' };
       await Assistant.volume({ step }); return { say: step > 0 ? 'Teraz głośniej.' : 'Teraz ciszej.' };
+    }
+    if (k === 'provider') {
+      if (!ctx.aiGuide) return { say: 'Tutaj rozmawiasz ze mną przez swoje konto Claude. Wybór AI jest w aplikacji Miko.' };
+      const N = { claude: 'Claude', gemini: 'Gemini' }, has = { claude: settings.apiKey, gemini: settings.geminiKey }, other = settings.provider === 'claude' ? 'gemini' : 'claude', pick = p => { saveSettings({ provider: p, aiEnabled: true }); ctx.aiChanged?.(); return { say: `Dobrze, od teraz odpowiada ${N[p]}.` }; };
+      if (name) return has[name] ? pick(name) : { say: `Nie mam jeszcze klucza do ${N[name]}. Wklej go w ustawieniach.`, picks: [{ label: 'Jak to podłączyć?', run: () => ctx.aiGuide(name === 'gemini') }] };
+      if (!has[settings.provider] && !has[other]) return { say: 'Nie mam jeszcze podłączonej AI. Powiedz „Jak podłączyć AI”.' };
+      return { say: `Teraz używam ${N[settings.provider]}.`, picks: has[other] ? [{ label: `Przełącz na ${N[other]}`, run: () => ctx.reply(pick(other)) }] : [] };
     }
     if (k === 'mute') { ctx.mute?.(on); return { say: on ? 'Milczę. Powiedz „włącz głos”, gdy mam wrócić.' : 'Już mówię na głos.' }; }
     if (k === 'torch') {
