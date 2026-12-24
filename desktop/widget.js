@@ -8,10 +8,10 @@ function paint() {
   if (today.length) out.push(list(today)); else if (next.length) out.push(el('h2', { textContent: 'Jutro' }), list(next));
   if (data.tasks.length) out.push(el('h2', { textContent: 'Do zrobienia' }), el('ul', {}, ...data.tasks.slice(0, 4).map(t => el('li', {}, el('span', { textContent: t })))));
   $('open').replaceChildren(...(out.length ? out : [el('p', { className: 'none', textContent: 'Nic na dziś. Dodaj przypomnienie lub zadanie.' })]));
-  miko.size(document.querySelector('main').offsetHeight);
 }
 miko.onData(d => { data = d; for (const [k, v] of Object.entries(d.colors ?? {})) if (v) document.documentElement.style.setProperty(`--${k}`, v); paint(); });
 $('ask').onsubmit = e => { e.preventDefault(); const t = $('q').value.trim(); if (t) { miko.ask(t); $('q').value = ''; } };
 $('rem').onclick = () => miko.command('rem');
 $('mic').onclick = () => miko.command('listen'); $('hide').onclick = () => miko.command('hide'); $('open').onclick = () => miko.command('');
+$('slot').replaceWith(T); const main = document.querySelector('main'); new ResizeObserver(() => miko.size(main.offsetHeight)).observe(main);
 setInterval(paint, 30000); paint();

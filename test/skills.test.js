@@ -394,3 +394,10 @@ test('nagrywanie ekranu: polecenia', () => {
   assert.deepEqual(first('Nagraj ekran'), ['sterowanie', { k: 'screen', on: true }]); assert.deepEqual(first('Zatrzymaj nagrywanie'), ['sterowanie', { k: 'screen', on: false }]);
   assert.notEqual(first('Nagraj notatkę o ekranie')?.[0], 'sterowanie');
 });
+test('dźwięk Mika: cicho bez głośnika, każda melodia ma koniec', async () => {
+  const { chirp } = await import('../src/chirp.js'); assert.equal(chirp(null), 0);
+  let on = 0, off = 0; const par = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }), node = x => ({ connect: n => n, ...x });
+  const audio = { currentTime: 0, destination: node(), createGain: () => node({ gain: par() }), createOscillator: () => node({ frequency: par(), start() { on++; }, stop: t => { off++; assert.ok(t <= 0.42 + 0.01); } }) };
+  for (let i = 0; i < 4; i++) assert.equal(chirp(audio, i), 420); assert.equal(on, off); assert.ok(on >= 8);
+});
+test('jak podłączyć AI', () => { for (const q of ['Jak podłączyć AI?', 'Jak podpiąć Gemini?', 'Jak włączyć moduł AI?']) assert.deepEqual(first(q), ['sterowanie', { k: 'ai' }], q); });

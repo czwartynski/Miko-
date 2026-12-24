@@ -40,13 +40,16 @@ import { createLists } from './lists.js';
 import { listModels, transcribe } from './gemini.js';
 import { canScan } from './vt.js';
 import { isNative, desktop, Assistant } from './native.js';
+import { chirp } from './chirp.js';
+import { createTalk, talk } from './talk.js';
 
 watchErrors(); applyTheme();
+if (desktop) document.documentElement.classList.add('desk', desktop.platform === 'darwin' ? 'mac' : 'win');
 const $ = id => document.getElementById(id);
 const STATUS = { idle: 'Gotowy do rozmowy', listening: 'Słucham', thinking: 'Myślę', speaking: 'Mówię', error: 'Mam kłopot' };
 let state = 'idle', android = null, abort = null, viaVoice = false, turn = 0;
 
-try { android = createAndroid($('stage')); }
+try { if (!talk) android = createAndroid($('stage')); }
 catch (e) { console.error(e); $('stage').hidden = true; } // telefon bez WebGL: zostaje rozmowa
 
 function setState(s) {
@@ -57,6 +60,10 @@ function setState(s) {
 }
 const plain = s => s.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
 
+function aiGuide(gemini = settings.provider === 'gemini') {
+  if (talk) return Assistant.openApp(); if (!$('dlg-settings').open) $('btn-settings').click();
+  const d = $(gemini ? 'how-gemini' : 'how-claude'); d.closest('[data-provider]').hidden = false; d.open = true; d.scrollIntoView({ block: 'center' });
+}
 function show(you, reply, links = []) {
   if (you !== null) $('you').textContent = you.length > 140 ? `${you.slice(0, 137)}…` : you;
   $('reply').textContent = plain(reply);
@@ -64,6 +71,7 @@ function show(you, reply, links = []) {
     const a = Object.assign(document.createElement('a'), { href: l.url, target: '_blank', rel: 'noopener', textContent: l.title || l.url });
     return a;
   }));
+  if (!isClaudeHost && (/klucza Gemini/.test(reply) || (/modułu AI/.test(reply) && !aiAvailable()))) $('links').append(Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Jak to podłączyć?', onclick: () => aiGuide(/Gemini/.test(reply) || undefined) }));
 }
 
 // ---- głos i słuch
@@ -71,12 +79,12 @@ const lipsync = createLipsync((o, w) => android?.setMouth(o, w));
 const speaker = createSpeaker({
   lipsync,
   onStart: () => { if (state !== 'speaking') setState('speaking'); },
-  onIdle: () => { if (state === 'listening') return; setState('idle'); if (settings.handsFree && viaVoice && !document.hidden) listen(); },
+  onIdle: () => { if (state === 'listening') return; setState('idle'); if (settings.handsFree && viaVoice && !document.hidden) listen(true); },
 });
 const sink = () => (notebook.dictating ? notebook : translator.dictating ? translator : null); // kto teraz zbiera podyktowany tekst
 const hearing = createHearing({
   onPartial: t => { const s = sink(); if (s) return s.partial(t); $('you').textContent = t; },
-  onDone: t => { const s = sink(); if (s) return s.done(t); if (t) ask(t); else { viaVoice = false; setState('idle'); show('', 'Nic nie usłyszałem. Dotknij mikrofonu, gdy zechcesz porozmawiać.'); } },
+  onDone: t => { const s = sink(); if (s) return s.done(t); if (t) ask(t); else { viaVoice = false; setState('idle'); if (!follow) show('', 'Nic nie usłyszałem. Dotknij mikrofonu, gdy zechcesz porozmawiać.'); } },
   onError: why => {
     const message = { denied: 'Nie mam dostępu do mikrofonu. Zezwól na niego w ustawieniach albo napisz do mnie.', network: 'Rozpoznawanie mowy potrzebuje internetu.', nomic: 'Nie widzę mikrofonu. Napisz do mnie.', key: 'Klucz Gemini jest nieprawidłowy. Sprawdź go w ustawieniach.' }[why];
     const s = sink(); if (s) return s.failed(message);
@@ -87,9 +95,10 @@ const NO_MIC = desktop ? 'Do rozmowy głosem na komputerze potrzebuję klucza Ge
 if (desktop) hearing.useRemote({ ready: () => Boolean(settings.geminiKey), transcribe: async (blob, signal) => transcribe({ key: settings.geminiKey, model: settings.geminiModel, wav: await toWav(blob), signal }) });
 if (isNative) { hearing.useNative(Assistant); speaker.useNative(Assistant); }
 
-function listen() {
+let follow = false; // dalszy ciąg rozmowy: poprzednia odpowiedź zostaje na ekranie
+function listen(next = false) {
   speaker.stop();
-  if (hearing.start()) { viaVoice = true; setState('listening'); android?.gesture(null); show('', 'Słucham…'); return; }
+  if (hearing.start()) { follow = next === true; viaVoice = true; setState('listening'); android?.gesture(null); if (!follow) show('', 'Słucham…'); return; }
   $('text').focus();
   show(null, NO_MIC);
 }
@@ -143,10 +152,10 @@ async function backup() {
 $('bk-make').onclick = backup; $('bk-load').onclick = () => $('bk-pick').click();
 $('bk-pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const r = await restoreBackup(await f.text()); $('bk-info').textContent = `Przywrócone. Nowych notatek: ${r.notes}. To, co już tu było, zostało bez zmian.`; notebook.refresh(); listsView.refresh(); } catch (x) { console.warn(x); $('bk-info').textContent = x.message; } };
 async function update(now) {
-  try { const u = await checkUpdate({ now }); if (!u) return; $('upd-info').replaceChildren(u.version ? Object.assign(document.createElement('a'), { href: u.url, target: '_blank', rel: 'noopener', textContent: `Pobierz Miko ${u.version}` }) : 'Masz najnowszą wersję.'); if (u.version && !now && state === 'idle') show('', `Jest nowa wersja: Miko ${u.version}.`, [{ url: u.url, title: 'Pobierz' }]); }
+  try { const u = await checkUpdate({ now }); if (!u) return; $('upd-info').replaceChildren(u.version ? Object.assign(document.createElement('a'), { href: u.url, target: '_blank', rel: 'noopener', textContent: `Pobierz Miko ${u.version}` }) : 'Masz najnowszą wersję.'); if (u.version && !now) { if (state === 'idle') show('', `Jest nowa wersja: Miko ${u.version}.`, [{ url: u.url, title: 'Pobierz' }]); if (store.get('update-told') !== u.version) { store.set('update-told', u.version); desktop?.notify(`Jest nowa wersja: Miko ${u.version}. Pobierzesz ją w oknie Mika.`); } } }
   catch (e) { console.warn(e); if (now) $('upd-info').textContent = explainError(e); }
 }
-$('upd').hidden = !isNative && !desktop; $('updates').checked = settings.updates; $('updates').onchange = e => saveSettings({ updates: e.target.checked }); $('btn-update').onclick = () => { $('upd-info').textContent = 'Sprawdzam.'; update(true); }; setTimeout(() => update(false), 8000);
+$('upd').hidden = !isNative && !desktop; $('updates').checked = settings.updates; $('updates').onchange = e => saveSettings({ updates: e.target.checked }); $('btn-update').onclick = () => { $('upd-info').textContent = 'Sprawdzam.'; update(true); }; if (!talk) { setTimeout(() => update(false), 8000); setInterval(() => update(false), 36e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) update(false); }); } // komputer: Miko bywa włączony tygodniami
 function interrupt() {
   clearTimeout(dialing);
   notebook.stop(); translator.stop();
@@ -173,7 +182,7 @@ function answer(you, r) {
 }
 let wake = null;
 const ctx = {
-  ask: q => ask(q), mute: on => { if (speaker.muted !== on) $('btn-mute').click(); }, openPart: w => w === 'camera' ? openCamera() : $(w === 'settings' ? 'btn-settings' : 'btn-history').click(), reply: r => answer('', r), last: () => lastSaid,
+  ask: q => ask(q), mute: on => { if (speaker.muted !== on) $('btn-mute').click(); }, openPart: w => w === 'ai' && !isClaudeHost ? aiGuide() : talk ? Assistant.openApp() : w === 'camera' ? openCamera() : $(w === 'settings' ? 'btn-settings' : 'btn-history').click(), reply: r => answer('', r), last: () => lastSaid,
   announce: text => ring(text),
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
@@ -315,9 +324,9 @@ function ring(text, noteId, due) {
   clearInterval(bell); beep(); bell = setInterval(beep, 1200);
 }
 $('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
-watchAlarms(text => ring(text));
-watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text) }).catch(console.warn);
-if (isNative) { moveChannel().then(refreshMeetings).then(async () => (await import('@capacitor/local-notifications')).LocalNotifications.deleteChannel({ id: 'przypomnienia' })).catch(console.warn); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetings().catch(console.warn); }); }
+if (!talk) watchAlarms(text => ring(text));
+if (!talk) watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text) }).catch(console.warn);
+if (isNative && !talk) { moveChannel().then(refreshMeetings).then(async () => (await import('@capacitor/local-notifications')).LocalNotifications.deleteChannel({ id: 'przypomnienia' })).catch(console.warn); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetings().catch(console.warn); }); }
 
 // ---- ekran
 $('btn-mic').onclick = () => {
@@ -336,10 +345,12 @@ $('btn-notes').onclick = () => notebook.open();
 $('btn-menu').onclick = () => $('dlg-menu').showModal();
 $('menu').addEventListener('click', e => { if (e.target.closest('button')) $('dlg-menu').close(); });
 $('btn-lists').onclick = () => listsView.open(); $('btn-rem').onclick = () => remindersView.open(); $('btn-topics').onclick = () => topicsView.open(); $('btn-safe').onclick = () => safety.open(); $('btn-clients').onclick = () => clientsView.open(); $('btn-docs').onclick = () => docsView.open(); $('btn-mail').onclick = () => mailView.open(); $('btn-bill').onclick = scanBill; $('btn-event').onclick = () => eventsView.open(); $('btn-tr').onclick = () => translator.open();
+const greet = () => { if (speaker.muted) return 0; if (desktop) audio ??= new AudioContext(); return chirp(audio); };
+createTalk({ greet, state: () => state, listen, stopListening: () => hearing.stop(), interrupt: () => interrupt(), ask: t => { viaVoice = false; ask(t); }, closeAll: () => closeAll() });
 $('btn-topics').hidden = isClaudeHost;
 $('btn-agents').onclick = showAgents;
 $('btn-clear').onclick = () => { clearHistory(); $('dlg-history').close(); };
-$('stage').onclick = () => android?.gesture(['wave', 'happy', 'nod'][Math.floor(Math.random() * 3)]);
+$('stage').onclick = () => { android?.gesture('wave'); if (state === 'idle' || state === 'error') greet(); }; // w trakcie słuchania bez dźwięku, bo trafiłby do nagrania
 addEventListener('pointerdown', () => {
   if (!isClaudeHost && !isNative) speaker.unlock();
   audio ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(); audio.resume?.().catch(() => {});
@@ -349,8 +360,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) aslee
 desktop?.onVisible(v => { android?.pause(!v); if (!v) asleep(); });
 const closeAll = () => { for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'dlg-alarm') d.close(); };
 const typeNow = () => { closeAll(); $('text').focus(); if (isNative) Assistant.keyboard().catch(console.warn); };
-desktop?.onAsk?.(t => { closeAll(); viaVoice = false; ask(t); });
-const command = c => ({ listen, note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open(), type: typeNow, mail: () => { closeAll(); mailView.open('', true); }, screen: () => { closeAll(); screenView.open(); }, screenstop: () => screenView.stop() })[c]?.();
+const command = c => ({ listen: () => listen(), note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open(), type: typeNow, mail: () => { closeAll(); mailView.open('', true); }, screen: () => { closeAll(); screenView.open(); }, screenstop: () => screenView.stop() })[c]?.();
 desktop?.onCommand(command); desktop?.onText?.(t => mailView.open(t));
 const widget = createWidget({ onCommand: command, onText: t => mailView.open(t) });
 if (widget.available) { $('btn-widget').hidden = $('btn-widget-icon').hidden = false; $('btn-widget').textContent = desktop ? 'Pokaż plan dnia na pulpicie' : 'Dodaj plan dnia do ekranu telefonu'; $('btn-widget-icon').textContent = desktop ? 'Pokaż ikonkę Miko na pulpicie' : 'Dodaj ikonkę Miko do ekranu telefonu'; }
@@ -370,7 +380,7 @@ $('photo').onchange = async e => {
 
 // ---- konto Google (opcjonalne): wspólne dane na kilku urządzeniach
 let login = null, syncNote = '';
-const sync = isClaudeHost ? null : createSync({
+const sync = isClaudeHost || talk ? null : createSync({
   always: Boolean(desktop), onState: t => { syncNote = t; showAccount(); },
   onChange: () => { notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); },
 });

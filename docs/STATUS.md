@@ -25,6 +25,8 @@
 - Poczta i teksty: tłumaczenie, streszczenie, poprawa, ocena, odpowiedź; schowek + Ctrl+Alt+K na komputerze, udostępnianie i zaznaczenie na Androidzie
 - Poczta z programów: Apple Mail i klasyczny Outlook (`desktop/mail.cjs`), wtyczka Chrome i Edge do Gmaila i Outlooka w przeglądarce (`wtyczka/`)
 - Nagrywanie ekranu na Windowsie i Macu (`desktop/capture.cjs`, `src/screen.js`), przegląd uprawnień Maca; brak zgody sam otwiera właściwe ustawienia
+- Rozmowa wprost z widżetu: `TalkActivity` na Androidzie, `desktop/talk.js` i dymek przy ikonce na komputerze (`src/talk.js`)
+- Lżejszy wygląd, okno bez paska tytułu na komputerze, dźwięk po dotknięciu Mika (`src/chirp.js`), aktualizacje sprawdzane co 6 godzin także przy stałej pracy w tle
 - Nowa ikona z postaci 3D, grafiki do sklepu Play (`brand/sklep-play`), widżet-ikonka na Androida, Windows i Maca
 - Automatyczne wydania na GitHubie oraz agenci: publikacja, redaktor, recenzent-opisow
 - Kilkadziesiąt nowych pytań bez AI: godzina i data w wielu wersjach, święta, dni wolne, niedziele handlowe, Księżyc, słońce, imieniny, drobiazgi
@@ -49,6 +51,8 @@
 - Własny dźwięk przypomnień, dzwonienie jak budzik i próba dźwięku na prawdziwym telefonie; latarka, głośność i klawiatura po dotknięciu „Zadaj pytanie” w widżecie
 - Pobieranie maila i okno odpowiedzi w prawdziwym Apple Mail i Outlooku; wtyczka na prawdziwym Gmailu i Outlooku (sprawdzona na stronach próbnych)
 - Skrót Ctrl+Alt+K naciśnięty na prawdziwej klawiaturze
+- Małe okno rozmowy z widżetu na prawdziwym telefonie (sprawdzona sama strona i budowanie APK)
+- Przezroczystość okna na Macu i przyciski okna na Windowsie po zmianie paska tytułu
 - Nagrywanie ekranu i zgody systemu na prawdziwym Macu i Windowsie (sprawdzone na Linuksie)
 - Imieniny z Wikipedii (z chmury blokował je limit zapytań)
 - Widżety Androida (plan dnia i ikonka) na prawdziwym telefonie; przeciąganie ikonki na Windows i Macu

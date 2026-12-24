@@ -51,7 +51,7 @@
   <button type="button" id="btn-clients"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 19.500c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500M15.500 5a3.200 3.200 0 0 1 0 6M18 14.500c2.200.700 3.500 2.500 3.500 5"/></svg>Klienci</button>
   <button type="button" id="btn-docs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h8l4.500 4.500v11.500a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM14 3.500V8h4.500M8.500 12h6.500m-6.500 4h6.500"/></svg>Dokumenty</button>
   <button type="button" id="btn-mail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3.500 7.500 12 13l8.500-5.500"/></svg>Poczta i teksty</button>
-  <button type="button" id="btn-bill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h12v17l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500-2 1.500zM9 8h6m-6 4h6"/></svg>Rachunek</button>
+  <button type="button" id="btn-bill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h12v17l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500-2 1.500zM9 8h6m-6 4h6"/></svg>Skan paragonu</button>
   <button type="button" id="btn-event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 5.500h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1zM4.500 9.500h15M8.500 3.500v3.500m7-3.500v3.500M12 12v5m-2.500-2.500h5"/></svg>Spotkanie</button>
   <button type="button" id="btn-topics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h12.500v13H5.500A1.500 1.500 0 0 1 4 17zM16.500 9H20v8a1.500 1.500 0 0 1-3 0M7 9h6.500M7 12.500h6.500M7 16h3.500"/></svg>Tematy</button>
   <button type="button" id="btn-tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6h10M8.500 3.500V6c0 4-2 7-5 8.500M5.500 9.500c1 2.500 3 4.500 6 5M11.500 20.500l4.500-10 4.500 10M13 17.500h6"/></svg>Tłumacz</button>
@@ -242,8 +242,17 @@
     <p>Bez AI nadal działają: godzina, budzik, minutnik, kalkulator i notatki<span class="standalone">, a także pogoda, kursy walut, wiadomości i Wikipedia</span>.</p>
     <div class="standalone">
       <label>Dostawca AI<select id="provider"><option value="claude">Claude (Anthropic)</option><option value="gemini">Gemini (Google)</option></select></label>
-      <div data-provider="gemini"><label>Klucz Gemini z Google AI Studio<input id="geminiKey" type="password" autocomplete="off"></label><p id="gemini-state" role="status"></p><p id="gemini-voice" hidden>Na komputerze ten klucz zamienia też Twoją mowę na tekst, także gdy rozmawiasz z Claude.</p><label>Model<select id="geminiModel"></select></label></div>
-      <div data-provider="claude"><label>Klucz API Anthropic<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <div data-provider="gemini"><details id="how-gemini" class="how"><summary>Jak podłączyć Gemini?</summary><ol>
+        <li>Otwórz <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">stronę z kluczami Google AI Studio</a> i zaloguj się kontem Google.</li>
+        <li>Wybierz tworzenie klucza API i skopiuj go.</li>
+        <li>Wklej klucz w pole poniżej. Gdy jest dobry, zobaczysz napis „Klucz działa”.</li></ol>
+        <p>Na start wystarczy darmowy dostęp z limitem pytań. W darmowym dostępie Google może używać Twoich pytań do ulepszania swoich usług, więc nie wysyłaj poufnych rzeczy. W płatnym tego nie robi.</p></details><label>Klucz Gemini z Google AI Studio<input id="geminiKey" type="password" autocomplete="off"></label><p id="gemini-state" role="status"></p><p id="gemini-voice" hidden>Na komputerze ten klucz zamienia też Twoją mowę na tekst, także gdy rozmawiasz z Claude.</p><label>Model<select id="geminiModel"></select></label></div>
+      <div data-provider="claude"><details id="how-claude" class="how"><summary>Jak podłączyć Claude?</summary><ol>
+        <li>Otwórz <a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a> i załóż konto. To osobne konto, inne niż zwykły czat Claude.</li>
+        <li>Doładuj je w części z płatnościami. Najmniejsza kwota to 5 dolarów.</li>
+        <li>W części z kluczami API utwórz klucz i od razu go skopiuj, bo potem nie zobaczysz go w całości.</li>
+        <li>Wklej klucz w pole poniżej. Zaczyna się od „sk-ant-”.</li></ol>
+        <p>Płacisz z doładowania za każde pytanie. Najtaniej wychodzi model Haiku. Abonament Claude Pro nie obejmuje tego klucza.</p></details><label>Klucz API Anthropic<input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
       <label>Model<select id="model"><option value="claude-opus-5-6">Opus 5.6, najmądrzejszy</option><option value="claude-sonnet-5-6">Sonnet 5.6, tańszy</option><option value="claude-haiku-5-5">Haiku 5.5, najtańszy</option></select></label></div>
       <p>Klucz zostaje tylko w tym urządzeniu. Pytania i zdjęcia trafiają do wybranego dostawcy, a koszty obciążają Twoje konto u niego.</p>
     </div>
@@ -258,7 +267,7 @@
   <fieldset id="backup"><legend>Kopia zapasowa</legend><p>Notatki, klienci, szablony, listy, przypomnienia i podstawowe ustawienia w jednym pliku. Klucze i hasła do niego nie trafiają. Plik nie jest zaszyfrowany.</p>
     <label class="check"><input id="bk-audio" type="checkbox">Dołącz nagrania</label>
     <div class="row"><button type="button" id="bk-make">Zrób kopię</button><button type="button" id="bk-load">Przywróć z pliku</button></div><input id="bk-pick" type="file" accept=".json,application/json" hidden><p id="bk-info" role="status"></p></fieldset>
-  <fieldset><legend>Pomoc</legend><p id="version"></p><div id="upd" hidden><label class="check"><input id="updates" type="checkbox">Sprawdzaj raz dziennie, czy jest nowa wersja</label><button type="button" class="plain" id="btn-update">Sprawdź teraz</button><p id="upd-info" role="status"></p></div><button type="button" class="plain" id="btn-widget" hidden>Pokaż widżet</button><button type="button" class="plain" id="btn-widget-icon" hidden>Ikonka Miko</button><button type="button" class="plain" id="btn-log">Dziennik błędów</button></fieldset>
+  <fieldset><legend>Pomoc</legend><p id="version"></p><div id="upd" hidden><label class="check"><input id="updates" type="checkbox">Sprawdzaj, czy jest nowa wersja</label><button type="button" class="plain" id="btn-update">Sprawdź teraz</button><p id="upd-info" role="status"></p></div><button type="button" class="plain" id="btn-widget" hidden>Pokaż widżet</button><button type="button" class="plain" id="btn-widget-icon" hidden>Ikonka Miko</button><button type="button" class="plain" id="btn-log">Dziennik błędów</button></fieldset>
 </dialog>
 
 <dialog id="dlg-log"><form method="dialog"><h2>Dziennik błędów</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>

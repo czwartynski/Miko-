@@ -5,6 +5,11 @@ contextBridge.exposeInMainWorld('mikoDesktop', {
   vt: req => ipcRenderer.invoke('vt', req),
   mail: ['darwin', 'win32'].includes(process.platform) ? { read: () => ipcRenderer.invoke('mail-read'), reply: m => ipcRenderer.invoke('mail-reply', m) } : null,
   screen: { perms: () => ipcRenderer.invoke('perm-state'), allow: k => ipcRenderer.invoke('perm-ask', k), list: () => ipcRenderer.invoke('screen-list'), choose: o => ipcRenderer.invoke('screen-choose', o), start: ext => ipcRenderer.invoke('rec-start', ext), chunk: d => ipcRenderer.invoke('rec-chunk', d), end: () => ipcRenderer.invoke('rec-end'), show: () => ipcRenderer.invoke('rec-show') },
+  onTalk: f => ipcRenderer.on('talk', (_, t) => f(t)),
+  onTalkEnd: f => ipcRenderer.on('talk-end', () => f()),
+  talk: d => ipcRenderer.send('talk', d),
+  present: () => ipcRenderer.send('present'),
+  titleColor: c => ipcRenderer.send('title-color', c),
   hide: () => ipcRenderer.send('hide'),
   notify: text => ipcRenderer.send('notify', text),
   widget: data => ipcRenderer.send('widget', data),
@@ -12,6 +17,5 @@ contextBridge.exposeInMainWorld('mikoDesktop', {
   onText: f => ipcRenderer.on('text', (_, t) => f(t)),
   onProblem: f => ipcRenderer.on('problem', (_, t) => f(t)),
   onVisible: f => ipcRenderer.on('visible', (_, v) => f(v)),
-  onAsk: f => ipcRenderer.on('ask', (_, t) => f(t)),
   onCommand: f => ipcRenderer.on('command', (_, c) => f(c)),
 });

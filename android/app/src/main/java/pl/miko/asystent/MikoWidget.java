@@ -80,7 +80,8 @@ public class MikoWidget extends AppWidgetProvider {
     }
 
     static PendingIntent open(Context c, String command) {
-        Intent i = new Intent(c, MainActivity.class).setAction("pl.miko.asystent.WIDGET_" + command).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean small = "listen".equals(command) || "type".equals(command); // mówienie i pisanie w małym oknie
+        Intent i = new Intent(c, small ? TalkActivity.class : MainActivity.class).setAction("pl.miko.asystent.WIDGET_" + command).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (command != null) i.putExtra(COMMAND, command);
         return PendingIntent.getActivity(c, command == null ? 0 : 1, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }

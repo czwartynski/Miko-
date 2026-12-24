@@ -28,7 +28,8 @@ const toggle = () => win?.isVisible() && win.isFocused() ? win.hide() : show();
 
 function create(hidden = false) {
   win = new BrowserWindow({
-    width: 430, height: 780, minWidth: 340, minHeight: 520, show: !hidden, title: 'Miko', backgroundColor: '#0d4f54', autoHideMenuBar: true,
+    width: 430, height: 780, minWidth: 340, minHeight: 520, show: !hidden, title: 'Miko', autoHideMenuBar: true,
+    ...(MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 20 }, vibrancy: 'under-window', visualEffectState: 'active', backgroundColor: '#00000000' } : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#fff6e6', height: 48 }, backgroundColor: '#0d4f54' }),
     icon: path.join(ROOT, 'icon-512.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
@@ -51,6 +52,7 @@ let widget = null, wdata = null, wstate = { on: false, top: false, icon: false }
 const wsave = () => { try { fs.writeFileSync(WFILE(), JSON.stringify(wstate)); } catch (e) { console.error(e); } };
 // Dwa rodzaje: plan dnia albo sama głowa Mika. Każdy pamięta własne miejsce.
 function showWidget(on = true, icon = wstate.icon) {
+  if (!on || icon !== wstate.icon) { closeBubble(); if (talkState) tell('talk-end'); }
   if (widget && icon !== wstate.icon) { widget.destroy(); widget = null; }
   wstate.on = on; wstate.icon = icon; wsave(); if (tray) menu();
   if (!on) { widget?.destroy(); widget = null; return; }
@@ -66,6 +68,28 @@ function showWidget(on = true, icon = wstate.icon) {
   widget.webContents.on('did-finish-load', () => { if (wdata) widget?.webContents.send('data', wdata); widget?.showInactive(); });
   const me = widget; me.on('moved', () => { const [px, py] = me.getPosition(); Object.assign(wstate, icon ? { ix: px, iy: py } : { x: px, y: py }); wsave(); });
   me.on('closed', () => { if (widget === me) widget = null; });
+}
+// ---- rozmowa z widżetu: główne okno słucha w tle, a odpowiedź widać w widżecie albo w dymku przy ikonce
+let bubble = null;
+const talkers = () => [widget, bubble].filter(w => w && !w.isDestroyed());
+function placeBubble(h) {
+  if (!bubble || !widget) return; const i = widget.getBounds(), a = screen.getDisplayMatching(i).workArea, W = 300;
+  const x = Math.max(a.x + 8, Math.min(i.x + i.width / 2 - W / 2, a.x + a.width - W - 8)), below = i.y + i.height / 2 < a.y + a.height / 2;
+  bubble.setBounds({ x: Math.round(x), y: Math.round(below ? i.y + i.height + 4 : i.y - h - 4), width: W, height: Math.ceil(h) });
+}
+function closeBubble() { bubble?.destroy(); bubble = null; }
+function openBubble() {
+  if (bubble) return;
+  const me = bubble = new BrowserWindow({ width: 300, height: 120, show: false, frame: false, transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Miko, dymek', webPreferences: { preload: path.join(__dirname, 'widget-preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
+  placeBubble(120); me.loadFile(path.join(__dirname, 'bubble.html'));
+  me.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); me.webContents.on('will-navigate', e => e.preventDefault());
+  me.webContents.on('did-finish-load', () => { if (bubble !== me) return; if (wdata) me.webContents.send('data', wdata); if (talkState) me.webContents.send('talk', talkState); me.showInactive(); });
+  me.on('closed', () => { if (bubble === me) bubble = null; });
+}
+let talkState = null;
+function talkTo(text) {
+  if (!win || win.webContents.isLoading()) { show(); return; }
+  if (wstate.icon) openBubble(); tell('talk', text ?? true);
 }
 function menu() {
   const login = app.getLoginItemSettings().openAtLogin;
@@ -133,14 +157,21 @@ app.whenReady().then(() => {
     const n = new Notification({ title: 'Miko', body: String(text).slice(0, 300) }); n.on('click', () => show()); n.show();
   });
   const mine = e => widget && e.sender === widget.webContents;
-  ipcMain.on('widget', (e, d) => { if (!own(e.senderFrame?.url)) return; wdata = d; widget?.webContents.send('data', d); });
+  ipcMain.on('widget', (e, d) => { if (!own(e.senderFrame?.url)) return; wdata = d; for (const w of talkers()) w.webContents.send('data', d); });
+  ipcMain.on('talk', (e, d) => { if (!own(e.senderFrame?.url)) return; talkState = d; for (const w of talkers()) w.webContents.send('talk', d); if (!d) closeBubble(); });
+  ipcMain.on('present', e => { if (own(e.senderFrame?.url)) show(); });
+  ipcMain.on('title-color', (e, c) => { if (!MAC && own(e.senderFrame?.url) && /^#[0-9a-f]{6}$/i.test(c)) win.setTitleBarOverlay({ color: '#00000000', symbolColor: c, height: 48 }); });
   ipcMain.on('widget-show', (e, icon) => { if (own(e.senderFrame?.url)) showWidget(true, icon === true); });
   let grab = null; // przeciąganie ikonki; samo dotknięcie włącza rozmowę
   ipcMain.on('widget-drag', (e, on) => { if (!mine(e) || !wstate.icon) return; clearInterval(grab); if (!on) return; const p = screen.getCursorScreenPoint(), [x, y] = widget.getPosition(), end = Date.now() + 30000; grab = setInterval(() => { if (!widget || Date.now() > end) return clearInterval(grab); const c = screen.getCursorScreenPoint(); widget.setBounds({ x: x + c.x - p.x, y: y + c.y - p.y, width: 104, height: 104 }); }, 16); });
-  ipcMain.on('widget-menu', e => { if (mine(e)) Menu.buildFromTemplate([{ label: 'Mów do Mika', click: () => show('listen') }, { label: 'Otwórz Mika', click: () => show() }, { label: 'Pokaż plan dnia', click: () => showWidget(true, false) }, { type: 'separator' }, { label: 'Schowaj ikonkę', click: () => showWidget(false) }]).popup({ window: widget }); });
-  ipcMain.on('widget-command', (e, c) => { if (!mine(e)) return; if (c === 'hide') showWidget(false); else show(['listen', 'rem'].includes(c) ? c : undefined); });
-  ipcMain.on('widget-ask', (e, t) => { if (!mine(e) || typeof t !== 'string' || !t.trim()) return; show(); tell('ask', t.slice(0, 1000)); });
-  ipcMain.on('widget-size', (e, h) => { if (mine(e) && !wstate.icon && h > 40 && h < 700) { widget.setResizable(true); widget.setSize(300, Math.ceil(h)); widget.setResizable(false); } });
+  ipcMain.on('widget-menu', e => { if (mine(e)) Menu.buildFromTemplate([{ label: 'Mów do Mika', click: () => talkTo() }, { label: 'Otwórz Mika', click: () => show() }, { label: 'Pokaż plan dnia', click: () => showWidget(true, false) }, { type: 'separator' }, { label: 'Schowaj ikonkę', click: () => showWidget(false) }]).popup({ window: widget }); });
+  const ours = e => mine(e) || (bubble && e.sender === bubble.webContents);
+  ipcMain.on('widget-command', (e, c) => {
+    if (!ours(e)) return;
+    if (c === 'hide') showWidget(false); else if (c === 'listen') talkTo(); else if (c === 'talk-end') { tell('talk-end'); closeBubble(); } else show(c === 'rem' ? c : undefined);
+  });
+  ipcMain.on('widget-ask', (e, t) => { if (mine(e) && typeof t === 'string' && t.trim()) talkTo(t.slice(0, 1000)); });
+  ipcMain.on('widget-size', (e, h) => { if (bubble && e.sender === bubble.webContents) { if (h > 40 && h < 500) placeBubble(h); return; } if (mine(e) && !wstate.icon && h > 40 && h < 700) { widget.setResizable(true); widget.setSize(300, Math.ceil(h)); widget.setResizable(false); } });
   try { wstate = { ...wstate, ...JSON.parse(fs.readFileSync(WFILE(), 'utf8')) }; } catch { /* pierwszy start */ }
   if (app.isPackaged) app.setAsDefaultProtocolClient('miko');
   if (!MAC) Menu.setApplicationMenu(null);

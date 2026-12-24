@@ -444,6 +444,19 @@ public class AssistantPlugin extends Plugin {
     }
 
     // Strona sama nie wysunie klawiatury bez dotknięcia, a z widżetu dotknięcia na stronie nie ma.
+    // ---- małe okno rozmowy
+    @PluginMethod
+    public void closeTalk(PluginCall call) {
+        call.resolve();
+        if (getActivity() instanceof TalkActivity) getActivity().finish();
+    }
+
+    @PluginMethod
+    public void openApp(PluginCall call) {
+        getActivity().startActivity(new Intent(getContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        closeTalk(call);
+    }
+
     @PluginMethod
     public void keyboard(PluginCall call) {
         android.webkit.WebView w = getBridge().getWebView();

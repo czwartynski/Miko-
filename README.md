@@ -63,7 +63,7 @@ Godzina i data na wiele sposobów (także w innych miastach), święta, odliczan
 
 - **Klienci**: „Dodaj klienta Jan Kowalski, telefon…”, „Co ustaliłem z Kowalskim?”. Karta zbiera wpisy przypisane oraz te, w których pada nazwisko.
 - **Rozmowy**: nagranie w notatniku → „Zamień na tekst” (Gemini) → „Podsumuj rozmowę”. Nic nie zapisuje się bez zatwierdzenia.
-- **Rachunek**: „Zeskanuj fakturę”. Potrzebny moduł AI.
+- **Skan paragonu**: „Zeskanuj fakturę”. Potrzebny moduł AI.
 - **Dokumenty**: szablony z polami `{{nazwa}}`, także z własnego pliku Word. Wynik to edytowalny plik .docx.
 - **Poczta i teksty**: na komputerze skopiuj mail i naciśnij Ctrl+Alt+K (Mac: Control+Option+K), na Androidzie zaznacz tekst i wybierz „Pomóż z tekstem”. Z Apple Mail i klasycznego Outlooka Miko sam pobiera zaznaczoną wiadomość (`desktop/mail.cjs`), a do Gmaila i Outlooka w przeglądarce jest [wtyczka](wtyczka/README.md).
 - **Zadzwoń do…**: APK dzwoni z kontaktów po trzech sekundach na rozmyślenie się. Moduł AI nie może dzwonić sam.
@@ -71,7 +71,7 @@ Godzina i data na wiele sposobów (także w innych miastach), święta, odliczan
 
 ## Widżety i ikona
 
-Ustawienia → Pomoc albo menu w zasobniku: plan dnia lub sama ikonka Miko, której dotknięcie włącza rozmowę. W planie dnia na komputerze jest pole na pytanie, na telefonie przyciski „Zadaj pytanie” i „Przypomnienia”. Ikony i grafiki do sklepu Play robi `node brand/render.cjs && node brand/make.cjs` z postaci 3D.
+Ustawienia → Pomoc albo menu w zasobniku: plan dnia lub sama ikonka Miko, której dotknięcie włącza rozmowę bez otwierania całego Mika: na telefonie w małym oknie, na komputerze w widżecie lub dymku. W planie dnia na komputerze jest pole na pytanie, na telefonie przyciski „Zadaj pytanie” i „Przypomnienia”. Ikony i grafiki do sklepu Play robi `node brand/render.cjs && node brand/make.cjs` z postaci 3D.
 
 ## Nagrywanie ekranu
 

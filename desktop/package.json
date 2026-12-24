@@ -17,7 +17,7 @@
   "build": {
     "appId": "pl.miko.asystent",
     "protocols": [{ "name": "Miko", "schemes": ["miko"] }],
-    "files": ["main.cjs", "mail.cjs", "capture.cjs", "preload.cjs", "widget-preload.cjs", "widget.html", "widget.js", "miko-icon.html", "miko-icon.js", "miko-head.png", "icons/**", "app/**"],
+    "files": ["main.cjs", "mail.cjs", "capture.cjs", "preload.cjs", "widget-preload.cjs", "widget.html", "widget.js", "talk.js", "bubble.html", "bubble.js", "miko-icon.html", "miko-icon.js", "miko-head.png", "icons/**", "app/**"],
     "directories": { "output": "out" },
     "icon": "app/icon-512.png",
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Miko-Windows.${ext}" },

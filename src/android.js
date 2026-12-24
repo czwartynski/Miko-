@@ -340,8 +340,8 @@ export function createAndroid(canvas) {
     camera.aspect = w / h;
     // Kadr zawsze mieści głowę z antenkami, a w pionie także ręce.
     const vFov = THREE.MathUtils.degToRad(camera.fov);
-    const needW = 1.72 / (2 * Math.tan(vFov / 2) * camera.aspect), needH = 2.25 / (2 * Math.tan(vFov / 2));
-    near = Math.max(needW, needH) + 0.4;
+    const needW = 1.86 / (2 * Math.tan(vFov / 2) * camera.aspect), needH = 2.25 / (2 * Math.tan(vFov / 2));
+    near = Math.max(needW, needH) + 1.1; // trochę powietrza wokół postaci
     wide = Math.max(2.35 / (2 * Math.tan(vFov / 2) * camera.aspect), 3.95 / (2 * Math.tan(vFov / 2))) + 0.4;
     camera.updateProjectionMatrix();
   }

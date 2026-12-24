@@ -14,6 +14,7 @@ export const remember = (user, assistant) => {
   if (history.length > 60) history.splice(0, history.length - 60);
   store.set('history', history);
 };
+globalThis.addEventListener?.('storage', e => { if (e.key === 'android-agent:history') history.splice(0, history.length, ...store.get('history', [])); }); // rozmowa z małego okna
 export const getHistory = () => history;
 export const clearHistory = () => { history.length = 0; store.remove('history'); };
 
