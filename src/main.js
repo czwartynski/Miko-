@@ -357,6 +357,7 @@ for (const f of FIELDS) $(f).addEventListener('change', e => {
   saveSettings({ [f]: f === 'agentName' && !v ? 'Miko' : v }); applyName(); showProvider(); if (f === 'geminiKey') loadGeminiModels();
 });
 const about = () => [`Miko ${__APP__}`, isNative ? 'APK' : desktop ? `komputer (${desktop.platform})` : isClaudeHost ? 'claude.ai' : 'PWA', `AI: ${aiAvailable() ? isClaudeHost ? 'claude.ai' : `${settings.provider}, ${settings.provider === 'gemini' ? settings.geminiModel : settings.model}` : 'wyłączone'}`, navigator.userAgent].join('\n');
+$('version').textContent = `Miko ${__APP__}, ${isNative ? 'Android' : desktop ? desktop.platform === 'darwin' ? 'Mac' : 'Windows' : isClaudeHost ? 'claude.ai' : 'przeglądarka'}`;
 $('btn-log').onclick = () => { $('log-text').textContent = report(about()); $('log-copy').textContent = 'Kopiuj'; $('dlg-log').showModal(); };
 $('log-copy').onclick = () => navigator.clipboard.writeText($('log-text').textContent).then(() => { $('log-copy').textContent = 'Skopiowane'; }, () => { getSelection().selectAllChildren($('log-text')); $('log-copy').textContent = 'Zaznaczone, skopiuj z menu'; });
 $('log-clear').onclick = () => { clearLog(); $('log-text').textContent = report(about()); };

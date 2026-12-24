@@ -29,7 +29,7 @@ const CASES = [['Ile to 12 razy 12', /144/], ['Zapisz: klient z Krakowa', /Zapis
     await p.waitForFunction(() => document.querySelectorAll('#reminders .item').length === 2); assert.match(await p.textContent('#reminders'), /codziennie o 8:00 i 20:00/); await p.click('#dlg-rem .close'); console.log('ok przypomnienie cykliczne');
     await menu('#btn-safe'); await p.fill('#safe-text', 'InPost: paczka wstrzymana, dopłać 1,50 zł: https://inpost-doplata.click/pl'); await p.click('#safe-check');
     await p.waitForSelector('#safe-out[data-level=bad]'); await p.click('#dlg-safe .close'); console.log('ok kontrola oszustwa');
-    await menu('#btn-settings'); await p.click('#themes button >> nth=5'); assert.equal(await p.getAttribute('html', 'data-theme'), 'jasny'); await p.click('#btn-log'); const text = await p.textContent('#log-text');
+    await menu('#btn-settings'); await p.click('#themes button >> nth=5'); assert.equal(await p.getAttribute('html', 'data-theme'), 'jasny'); assert.match(await p.textContent('#version'), /^Miko \d+\.\d+\.\d+, przeglądarka$/); await p.click('#btn-log'); const text = await p.textContent('#log-text');
     assert.match(text, /próbna awaria/); assert.match(text, /\(429\) limit/); assert.doesNotMatch(text, /tajne|abc123/); console.log('ok dziennik błędów');
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
     assert.equal(await p.isVisible('#stage'), true, 'postać się nie narysowała'); assert.deepEqual(errors, []);
