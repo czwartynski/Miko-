@@ -35,7 +35,7 @@ export default {
   name: 'telefon', direct: true, ui: true, // ui: dzwonić może tylko użytkownik, nigdy AI z własnej inicjatywy
   description: 'Dzwoni do osoby z kontaktów.', inputSchema: { type: 'object', properties: {} },
   match(text) {
-    const s = text.replace(/[.!?]+$/, '').match(/^(?:(?:miko|hej|proszę)[, ]+)*(?:napisz|wyślij)\s+(?:(sms-?a?|esemesa|smsa)\s+)?do\s+((?:moje[jgm]\w*\s+)?\p{L}+(?:\s+\p{Lu}\p{L}+)?)(?:\s*[,:]?\s+(?:że\s+)?(.+)|)$/iu); if (s && (s[1] || relatives(s[2]))) return { who: s[2], sms: true, body: textOf(s[3] ?? '') };
+    const s = text.replace(/[.!?]+$/, '').match(/^(?:(?:miko|hej|proszę)[, ]+)*(?:napisz|wyślij)\s+(?:(sms-?a?|esemesa|smsa)\s+)?do\s+((?:moje[jgm]\w*\s+)?\p{L}+(?:\s+(?!że\s|ze\s)\p{Lu}\p{L}+)?)(?:\s*[,:]?\s+(?:że\s+)?(.+)|)$/iu); if (s && (s[1] || relatives(s[2]))) return { who: s[2], sms: true, body: textOf(s[3] ?? '') };
     const m = text.replace(/[.!?]+$/, '').match(/^(?:(?:miko|hej|proszę)[, ]+)*(?:zadzwoń|dzwoń|połącz mnie|wykonaj telefon|zatelefonuj)\s+(?:do|z|ze|na(?: numer)?|pod(?: numer)?)\s+(.+)$/iu); return m ? { who: m[1].trim() } : null;
   },
   async run({ who, sms: write, body }, ctx) {

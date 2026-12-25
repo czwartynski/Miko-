@@ -14,6 +14,9 @@ export const isFree = id => id === FREE || /:free$/.test(id);
 export const modelOf = p => p === 'openrouter' && settings.openrouterFree && !isFree(settings.openrouterModel) ? FREE : settings[PROVIDERS[p].model];
 export const hasAI = p => Boolean(settings[PROVIDERS[p]?.key]);
 export const readyAIs = () => Object.keys(PROVIDERS).filter(hasAI);
+// Kolejność pytania: wybrana AI, potem reszta podłączonych tak, jak ustawił je użytkownik.
+export const aiOrder = () => [...new Set([settings.provider, ...(settings.aiOrder ?? []), ...readyAIs()])].filter(p => PROVIDERS[p] && hasAI(p));
+export const orderPatch = list => ({ provider: list[0], aiOrder: list, aiEnabled: true });
 export function aiName(p = settings.provider) {
   if (p === 'openrouter' && /^qwen\//.test(modelOf(p))) return 'Qwen';
   return PROVIDERS[p]?.name ?? 'AI';

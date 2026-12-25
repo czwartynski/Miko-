@@ -1,0 +1,16 @@
+// Postać 3D: mniej klatek w spoczynku, drzemka po minucie, przebudzenie dotykiem i oddawanie pamięci po schowaniu.
+const { chromium } = require('playwright'), assert = require('assert'), S = process.argv[2], { createServer } = require('vite');
+(async () => {
+ const v = await createServer({ root: process.cwd(), server: { port: 4193 }, logLevel: 'error' }); await v.listen();
+ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 220, height: 260 } }); p.on('pageerror', e => { console.log('E', e.message); process.exitCode = 1; });
+ await p.goto('http://localhost:4193/polityka.html').catch(() => {}); await p.goto('http://localhost:4193/'); await p.waitForTimeout(500);
+ await p.evaluate(async () => { document.body.innerHTML = '<canvas id="x" style="width:200px;height:240px"></canvas>'; window.a = (await import('/src/android.js')).createAndroid(document.getElementById('x')); }); await p.waitForTimeout(1500);
+ const st = () => p.evaluate(() => a.stats()), fps = async ms => { const x = (await st()).drawn; await p.waitForTimeout(ms); return ((await st()).drawn - x) / ms * 1000; };
+ const idle = await fps(2000); await p.evaluate(() => a.setState('listening')); const busy = await fps(2000); await p.evaluate(() => a.setState('idle')); console.log('klatki: spoczynek', idle.toFixed(1), 'słuchanie', busy.toFixed(1)); assert.ok(idle <= 25.5 && idle > 3, `spoczynek ${idle}`);
+ await p.evaluate(() => a.nap()); await p.waitForTimeout(2600); await p.screenshot({ path: `${S}/bateria-drzemka.png` }); let s = await st(); assert.ok(!s.running && s.sleepy, JSON.stringify(s)); assert.equal(await fps(700), 0);
+ await p.mouse.move(60, 60); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(700); s = await st(); assert.ok(s.running && !s.sleepy); await p.screenshot({ path: `${S}/bateria-budzi.png` });
+ const light = () => p.evaluate(() => new Promise(ok => { const c = document.getElementById('x'), k = document.createElement('canvas'); k.width = k.height = 40; const g = k.getContext('2d', { willReadFrequently: true }); a.setState('listening'); const go = n => requestAnimationFrame(() => { if (n) return go(n - 1); g.drawImage(c, 0, 0, 40, 40); const d = g.getImageData(0, 0, 40, 40).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; a.setState('idle'); ok(s); }); go(3); })), before = await light();
+ await p.evaluate(() => { a.pause(true); a.free(true); }); await p.waitForTimeout(300); s = await st(); assert.ok(s.freed && !s.running); await p.evaluate(() => { a.free(false); a.pause(false); }); await p.waitForTimeout(1200); s = await st(); assert.ok(!s.freed && s.running, JSON.stringify(s)); await p.screenshot({ path: `${S}/bateria-po-powrocie.png` });
+ const after = await light(); console.log('jasność przed i po', before, after); assert.ok(before > 0 && Math.abs(after / before - 1) < 0.08, `jasność ${before} i ${after}`);
+ console.log('bateria: dobrze'); await b.close(); await v.close(); process.exit(process.exitCode ?? 0);
+})().catch(e => { console.log('BŁĄD', e.message.replace(/\n+/g, ' ').slice(0, 600)); process.exit(1); });

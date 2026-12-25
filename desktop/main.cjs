@@ -107,7 +107,7 @@ function menu() {
     { type: 'separator' },
     { label: 'Widżet na pulpicie', submenu: [['Wyłączony', false], ['Plan dnia', true, false], ['Ikonka Miko', true, true]].map(([label, on, icon]) => ({ label, type: 'radio', checked: on === wstate.on && (!on || icon === wstate.icon), click: () => showWidget(on, icon) })) },
     { label: 'Plan dnia zawsze na wierzchu', type: 'checkbox', checked: wstate.top, enabled: wstate.on && !wstate.icon, click: i => { wstate.top = i.checked; wsave(); widget?.setAlwaysOnTop(i.checked); } },
-    { label: 'Uruchamiaj razem z komputerem', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },
+    ...(process.platform === 'linux' ? [] : [{ label: 'Uruchamiaj razem z komputerem', type: 'checkbox', checked: login, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) }]),
     { type: 'separator' },
     { label: 'Zakończ', click: () => { quitting = true; app.quit(); } },
   ]));

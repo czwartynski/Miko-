@@ -46,14 +46,15 @@ export default {
       return { say: `Lista gotowa: ${all.length} ${plural(all.length, 'pozycja', 'pozycje', 'pozycji')}. Wybierz, jak ją wysłać.`, lines: [all.join(', ')], picks: [...(isNative && !to ? [{ label: 'Wybierz osobę', run: () => sendToPerson(listText(all)).catch(e => ctx.reply({ say: e.message })) }] : []), ...(canShare ? [{ label: isNative ? 'Inna aplikacja' : 'Udostępnij', run: () => shareText(listText(all)).catch(e => ctx.reply({ say: e.message })) }] : []), ...smsPicks(listText(all), to, ctx).slice(isNative && !to ? 1 : 0)] };
     }
     items = items.filter(i => typeof i === 'string' && i.trim()).map(i => i.trim());
-    if (action === 'add' && items.length) { all.push(...items); store.set(key, all); return { say: `Dopisałem do listy ${NAMES[list]}: ${items.join(', ')}.`, data: all, gesture: 'nod' }; }
+    const back = (put, drop = []) => () => { const now = store.get(key, []); for (const x of drop) { const i = now.lastIndexOf(x); if (i >= 0) now.splice(i, 1); } store.set(key, [...now, ...put]); return 'Cofnięte.'; };
+    if (action === 'add' && items.length) { all.push(...items); store.set(key, all); return { say: `Dopisałem do listy ${NAMES[list]}: ${items.join(', ')}.`, data: all, gesture: 'nod', undo: back([], items) }; }
     if (action === 'done') {
       const hit = all.filter(a => items.some(i => norm(a).includes(norm(i)) || norm(i).includes(norm(a))));
       if (!hit.length) return { say: `Nie widzę tego na liście ${NAMES[list]}.`, data: all };
       all = all.filter(a => !hit.includes(a)); store.set(key, all); store.set(`done-${list}`, [...store.get(`done-${list}`, []), ...hit].slice(-50));
-      return { say: `Odhaczone: ${hit.join(', ')}. ${all.length ? `Zostało ${all.length}.` : 'Lista jest pusta, brawo!'}`, data: all, gesture: 'happy' };
+      return { say: `Odhaczone: ${hit.join(', ')}. ${all.length ? `Zostało ${all.length}.` : 'Lista jest pusta, brawo!'}`, data: all, gesture: 'happy', undo: back(hit) };
     }
-    if (action === 'clear') { store.remove(key); return { say: `Lista ${NAMES[list]} jest pusta.`, data: [] }; }
+    if (action === 'clear') { const was = all; store.remove(key); return { say: `Lista ${NAMES[list]} jest pusta.`, data: [], ...(was.length ? { undo: back(was) } : {}) }; }
     return all.length ? { say: `Na liście ${NAMES[list]} ${plural(all.length, 'jest', 'są', 'jest')} ${all.length} ${plural(all.length, 'pozycja', 'pozycje', 'pozycji')}: ${all.join(', ')}.`, data: all } : { say: `Lista ${NAMES[list]} jest pusta.`, data: [] };
   },
 };

@@ -57,6 +57,12 @@
 - Styl odpowiedzi: krótko, dokładniej, po imieniu
 - Przycisk mikrofonu zamienia się w stop lub krzyżyk; wstrzymywanie, anulowanie i „Ponów” przy zajętej AI (`src/main.js`)
 - Gwarancje i paragony ze zdjęciem, także na Dysku Google (`src/warranty.js`)
+- Więcej zwykłych zdań bez AI, podpowiedzi, gdy Miko nie rozumie, i kilka poleceń w jednym zdaniu z jednym „Cofnij” (`src/skills/phrases.js`)
+- „Nie przeszkadzaj” do wybranej pory i „Co mnie ominęło?”, osobno na każdym urządzeniu (`src/quiet.js`)
+- Kolejność AI i automatyczne pytanie następnej
+- Oszczędzanie baterii i pamięci grafiki, samoczynne odświeżenie na Androidzie po zamknięciu strony przez system
+- Mniejszy plik startowy (około 200 KB zamiast 344)
+- Wersja na Linuksa (.deb i AppImage); Mac tylko z procesorem Apple, dla Intela ostatnia jest 1.23.0
 
 ## Do zrobienia
 - Przesuwanie i odwoływanie spotkań w telefonie
@@ -104,3 +110,7 @@
 - Wysyłka pliku do VirusTotal z APK, głosy obcych języków w tłumaczu
 - Pogoda i Wikipedia na żywo (z chmury blokował je limit zapytań)
 - Wiadomości w PWA (GDELT)
+- „Nie przeszkadzaj” na prawdziwym telefonie (przesuwanie powiadomień przy zamkniętym Miku, powiadomienie „Koniec ciszy”)
+- Zużycie baterii i pamięci oraz odświeżenie po zamknięciu strony przez system na prawdziwym telefonie
+- Instalacja i działanie na Linuksie na prawdziwym komputerze (.deb i AppImage, ikona przy zegarze, mikrofon)
+- Instalator na Macu z procesorem Apple po rezygnacji z Intela

@@ -8,6 +8,7 @@ const native = () => import('@capacitor/local-notifications');
 export const loud = () => store.get('rem-loud', false);
 export const channel = () => loud() ? 'miko-budzik' : 'miko-dzwiek';
 export const allReminders = () => store.get('reminders', []);
+let held = () => false, wasQuiet = () => false; export const setHeld = (f, g) => { held = f; wasQuiet = g; }; // cisza (quiet.js)
 const save = list => { if (!store.set('reminders', list)) throw new Error('Nie mogę zapisać przypomnienia.'); };
 const patch = (id, p) => save(allReminders().map(r => r.id === id ? { ...r, ...p } : r));
 
@@ -72,7 +73,7 @@ async function schedule(r, ask = true) {
 }
 // Już zaplanowane powiadomienia trzeba ustawić od nowa, gdy zmienia się dźwięk (także po aktualizacji ze starszej wersji).
 export async function moveChannel() {
-  if (!isNative) return;
+  if (!isNative || wasQuiet(Date.now())) return; // w ciszy godziny są przesunięte, zrobię to przy następnym otwarciu
   const to = channel();
   for (const r of allReminders().filter(x => x.nids?.length && x.ch !== to && (x.repeat || x.at + NAGS * NAG > Date.now()))) {
     const { LocalNotifications: N } = await native(); if ((await N.checkPermissions()).display !== 'granted') return;
@@ -167,10 +168,10 @@ export async function watchReminders({ onDue, onOpen, onMorning, onWeekly }) {
   }
   setInterval(async () => {
     const now = Date.now(), all = allReminders(), fresh = r => r.at <= now && !(r.rang >= r.at), nag = r => !fresh(r) && r.rang && (r.nags ?? 0) < NAGS && now - r.rang >= NAG && waitingSince(r, now);
-    const due = all.filter(r => fresh(r) || nag(r)); if (!due.length) return;
+    const due = all.filter(r => (fresh(r) || nag(r)) && !held(r, now)); if (!due.length) return;
     const again = new Set(due.filter(r => !fresh(r)).map(r => r.id)), hit = new Set(due.map(r => r.id));
     save(all.filter(r => keep(r, now) || hit.has(r.id)).map(r => !hit.has(r.id) ? r : { ...r, rang: now, nags: again.has(r.id) ? (r.nags ?? 0) + 1 : 0, ...(r.repeat && r.at <= now ? { at: nextAt(r.repeat, now) } : {}) }));
-    const text = due.map(r => `${again.has(r.id) ? 'Jeszcze niepotwierdzone. ' : now - r.at > 6e5 ? 'Spóźnione, bo byłem zamknięty. ' : ''}${spoken(r.text)}`).join(' '), body = due.map(r => r.text).join(', ');
+    const text = due.map(r => `${again.has(r.id) ? 'Jeszcze niepotwierdzone. ' : now - r.at > 5000 && wasQuiet(r.at) ? 'Czekało na koniec ciszy. ' : now - r.at > 6e5 ? 'Spóźnione, bo byłem zamknięty. ' : ''}${spoken(r.text)}`).join(' '), body = due.map(r => r.text).join(', ');
     desktop?.notify(body);
     if (document.hidden && globalThis.Notification?.permission === 'granted') (await navigator.serviceWorker?.getRegistration())?.showNotification('Miko przypomina', { body, icon: './icon-192.png' }).catch(() => {});
     onDue({ text, body, noteId: due.find(r => r.noteId)?.noteId, ids: due.map(r => r.id) });

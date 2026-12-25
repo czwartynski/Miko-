@@ -2,7 +2,25 @@
 
 **[Instrukcja w PDF, ze zrzutami ekranu](docs/Instrukcja-Miko.pdf)** · **[Pobierz najnowszą wersję](https://github.com/czwartynski/Miko-/releases/latest)**
 
-Mówisz po polsku, a Miko odpowiada głosem, rusza ustami i gestykuluje. Jeden kod daje trzy wersje.
+Mówisz po polsku, a Miko odpowiada głosem, rusza ustami i gestykuluje.
+
+## Instalacja
+
+| Urządzenie | Plik z [wydania](https://github.com/czwartynski/Miko-/releases/latest) |
+|---|---|
+| Android | `Miko-<wersja>.apk` |
+| Windows | `Miko-Windows.exe` |
+| Mac z procesorem Apple (M1 i nowsze) | `Miko-Mac.dmg` |
+| Linux: Ubuntu, Mint, Debian | `Miko-Linux.deb` |
+| Inny Linux | `Miko-Linux.AppImage` |
+| Wtyczka do przeglądarki | `Miko-Wtyczka.zip` |
+| Instrukcja ze zrzutami | `Instrukcja-Miko.pdf` |
+
+Na Maca z Intelem ostatnią wersją jest [1.23.0](https://github.com/czwartynski/Miko-/releases/tag/v1.23.0). Nowszego pliku `Miko-Mac.dmg` nie pobieraj. Wersja na Linuksa jest nowa i mało sprawdzona. Nie czyta programu pocztowego i nie uruchamia się razem z komputerem.
+
+## Wersje w przeglądarce i na telefonie
+
+Ten sam kod działa też jako PWA i na claude.ai.
 
 | | PWA (iPhone, komputer, Android) | APK (Android) | claude.ai |
 |---|---|---|---|
@@ -35,6 +53,8 @@ To wersja testowa (debug), do instalacji na własnym telefonie. Do sklepu Google
 
 Ustawienia → Moduł AI. Bez niego działają wszystkie umiejętności z tabeli. Z nim Miko rozmawia swobodnie, sam wybiera umiejętności i szuka w internecie. Do wyboru są: Claude (klucz z platform.claude.com), Google Gemini (klucz z aistudio.google.com), DeepSeek (klucz z platform.deepseek.com) i OpenRouter (jeden klucz do Qwen, Mistral i innych, także darmowych modeli). Klucz jest zapisany tylko w urządzeniu; ustaw u dostawcy limit wydatków. Nie wpisuj klucza w wersji udostępnianej innym: każdy użytkownik powinien mieć własny.
 
+Gdy podłączone są co najmniej dwie AI, ich kolejność ustawia się w „Agenci AI” przyciskami „Wyżej” i „Niżej” albo głosem: „Najpierw pytaj Gemini, potem DeepSeek”. Jeśli pierwsza jest zajęta, ma skończone środki lub zły klucz, Miko pyta następną i pisze, kto odpowiedział. Można to wyłączyć. Płatna AI policzy sobie za takie pytanie.
+
 ### Aparat
 
 Ikona aparatu włącza podgląd na żywo. Miko dostaje jedną klatkę dopiero wtedy, gdy zadasz pytanie; zdjęć nie zapisuje. Potrzebny jest moduł AI.
@@ -62,6 +82,12 @@ Synchronizacja rusza po zmianie, po otwarciu Mika i co 3 minuty, gdy działa. Pr
 ## Co Miko wie bez AI
 
 Godzina i data na wiele sposobów (także w innych miastach), święta, odliczanie dni, dni wolne, niedziele handlowe, zmiana czasu, faza Księżyca, wschód i zachód słońca, imieniny, losowanie, hasła, literowanie, stan baterii, numery alarmowe, zagadki. Listę przykładów pokaże po pytaniu „Co umiesz?”. Kod: `src/skills/time.js`, `dates.js`, `bits.js`.
+
+Zwykłe zdania też działają bez AI: „Skończyło się mleko”, „O 17 przypomnij mi o lekarzu”, „Kupiłem buty za 200 zł”, „Zabierz mnie do domu” (`src/skills/phrases.js`). W jednym zdaniu można wydać kilka poleceń, a jedno „Cofnij” cofa wszystkie. Gdy Miko nie rozumie, podsuwa najbliższe polecenia i wybrane umie zapamiętać pod słowami użytkownika.
+
+## Nie przeszkadzaj
+
+„Nie przeszkadzaj do 14” (albo „przez godzinę”, „do rana”), „Koniec ciszy”, „Co mnie ominęło?”. Przypomnienia czekają do końca ciszy, a leki, budzik i minutnik dzwonią normalnie. O spotkaniach, które minęły, Miko mówi po ciszy. Telefon pilnuje tego także przy zamkniętej aplikacji, na komputerze Miko musi działać. Cisza dotyczy tylko urządzenia, na którym ją włączono (`src/quiet.js`, `src/skills/quiet.js`, `QuietEnd.java`).
 
 ## Klienci, dokumenty i poczta
 
@@ -139,9 +165,9 @@ export default {
 
 Źródła danych: Open-Meteo, NBP, Wikipedia, GDELT (wiadomości w PWA), RSS Polsat News, TVN24, RMF24 i Google News (wiadomości ogólne i lokalne w APK). W PWA z włączonym AI prasówkę robi Reporter, szukając w sieci.
 
-## Windows i Mac
+## Windows, Mac i Linux
 
-Folder `desktop/` to ta sama aplikacja w oknie Electrona. Zamknięcie okna chowa Mika do zasobnika (Windows) albo na pasek menu (Mac), a przypomnienia działają dalej. Pliki `Miko-Windows.exe` i `Miko-Mac.dmg` buduje GitHub: zakładka Actions, ostatnie uruchomienie, sekcja Artifacts. Aplikacje nie są podpisane, więc system ostrzeże przy pierwszym uruchomieniu. Mowę na tekst zamienia tam model pobierany raz w Ustawieniach (patrz niżej), a bez niego Gemini. Kalendarza Google w tej wersji nie ma.
+Folder `desktop/` to ta sama aplikacja w oknie Electrona. Zamknięcie okna chowa Mika do zasobnika (Windows, Linux) albo na pasek menu (Mac), a przypomnienia działają dalej. Mac wymaga procesora Apple. Na Linuksie nie ma czytania programu pocztowego ani uruchamiania razem z komputerem. Pliki `Miko-Windows.exe`, `Miko-Mac.dmg`, `Miko-Linux.deb` i `Miko-Linux.AppImage` buduje GitHub: zakładka Actions, ostatnie uruchomienie, sekcja Artifacts. Aplikacje nie są podpisane, więc system ostrzeże przy pierwszym uruchomieniu. Mowę na tekst zamienia tam model pobierany raz w Ustawieniach (patrz niżej), a bez niego Gemini. Kalendarza Google w tej wersji nie ma.
 
 Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
 
@@ -174,6 +200,10 @@ Wszystko działa bez AI.
 ## Mowa na komputerze i „Hej Miko”
 
 Ustawienia → Głos → „Rozumienie mowy bez klucza”. Miko pobiera raz około 490 MB i sprawdza sumę kontrolną, a potem rozumie mowę bez internetu. Silnik: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), model: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) firmy NVIDIA (CC BY 4.0), wykrywanie mowy: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Kod: `desktop/ear.cjs`, `desktop/ear-host.cjs`, `src/ear.js`. „Hej Miko” jest domyślnie wyłączone.
+
+## Bateria i pamięć
+
+Postać w spoczynku rysuje się rzadziej, po minucie bezczynności zasypia, a dotknięcie ją budzi. Schowany Miko nic nie rysuje i oddaje pamięć grafiki. Gdy Android z braku pamięci zamknie stronę Mika, aplikacja odświeża się sama (`src/android.js`, `MainActivity.java`).
 
 ## Próby
 

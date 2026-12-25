@@ -94,7 +94,7 @@ export default {
   description: 'Odczytuje wydarzenia z kalendarza użytkownika i szuka w nim wolnych terminów (tylko odczyt). Dla tygodnia ustaw days = 7.',
   inputSchema: { type: 'object', properties: { day_offset: { type: 'integer', description: 'pierwszy dzień: 0 = dziś, 1 = jutro' }, days: { type: 'integer', description: 'liczba dni, domyślnie 1, najwyżej 31' }, find: { type: 'integer', description: 'podaj, aby znaleźć wolne terminy tej długości, w minutach' }, who: { type: 'string', description: 'nazwa udostępnionego kalendarza, gdy pytanie dotyczy innej osoby' } }, additionalProperties: false },
   match(text) {
-    const t = norm(text);
+    const t = norm(text); if (/^(zapisz|zrob|nowa|dodaj) notatke/.test(t)) return null;
     if (/^(jakie|pokaz|ktore)( mam| masz| widzisz| moje)* kalendarze$/.test(t)) return { names: true };
     const w = parseWho(text), who = w ? { who: w } : {};
     const slot = parseSlot(text); if (slot) return { ...slot, ...who };

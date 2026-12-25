@@ -70,6 +70,7 @@ public class UpdateWatch extends BroadcastReceiver {
         if (!url.startsWith(OURS) || !newer(version, mine == null ? "0" : mine)) return;
         prefs(c).edit().putString("known", new JSONObject().put("version", version).put("url", url).toString()).apply();
         if (version.equals(prefs(c).getString("told", ""))) return;
+        if (QuietEnd.on(c)) return; // powiem po ciszy
         if (Build.VERSION.SDK_INT >= 33 && !m.areNotificationsEnabled()) return; // bez zgody nie zapisuję, że powiedziałem
         if (Build.VERSION.SDK_INT >= 26) m.createNotificationChannel(new NotificationChannel(CHANNEL, "Nowe wersje Mika", NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open = PendingIntent.getActivity(c, NOTE, new Intent(Intent.ACTION_VIEW, Uri.parse(url)), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

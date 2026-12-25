@@ -1,0 +1,29 @@
+// Kilka poleceń naraz, cisza, podpowiedzi, kolejność AI, okna wczytywane na żądanie i drzemka postaci.
+const { chromium } = require('playwright'), assert = require('assert'), S = process.argv[2], H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+(async () => {
+ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), c = await b.newContext({ viewport: { width: 390, height: 780 }, serviceWorkers: 'block' }), p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => { console.log('E', e.message); process.exitCode = 1; });
+ const files = []; p.on('request', r => files.push(r.url())); let asked = [];
+ await c.route(/api\.deepseek\.com/, r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: H }); asked.push('deepseek'); return r.fulfill({ status: 402, json: {}, headers: H }); });
+ await c.route(/openrouter\.ai/, r => { const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: H }); if (/\/models/.test(q.url())) return r.fulfill({ json: { data: [] }, headers: H }); asked.push('openrouter'); return r.fulfill({ headers: { ...H, 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify({ choices: [{ delta: { content: 'Oto bajka od drugiej AI.' } }] })}\n\ndata: [DONE]\n\n` }); });
+ await p.addInitScript(() => { localStorage['android-agent:hello'] ??= '"tak"'; });
+ await p.goto('http://localhost:4181/'); await p.waitForSelector('#text');
+ const get = k => p.evaluate(x => JSON.parse(localStorage[`android-agent:${x}`] ?? 'null'), k), ask = async t => { await p.fill('#text', t); await p.press('#text', 'Enter'); await p.waitForTimeout(500); return p.textContent('#reply'); }, shot = n => p.screenshot({ path: `${S}/n24-${n}.png` });
+ // kilka poleceń i jedno „Cofnij”
+ let r = await ask('Dodaj mleko do zakupów i przypomnij mi jutro o 17 o lekarzu'); assert.match(r, /mleko/i); assert.match(r, /17:00/); assert.deepEqual(await get('list-zakupy'), ['mleko']); assert.equal((await get('reminders')).length, 1); await shot('kilka');
+ await p.click('#links >> text=Cofnij'); await p.waitForTimeout(300); assert.equal((await get('list-zakupy') ?? []).length, 0); assert.equal((await get('reminders')).length, 0);
+ await ask('Skończyło się mleko'); assert.deepEqual(await get('list-zakupy'), ['mleko']);
+ // podpowiedź i nauka
+ r = await ask('Zapuść latarkę'); assert.match(r, /Nie jestem pewien/); await shot('podpowiedz'); await ask('zdaj raport z pogody'); await ask('stan samochodowy'); assert.ok(await p.$('#links >> text=Gdzie jest samochód')); await p.click('#links >> text=Gdzie jest samochód'); await p.click('#links >> text=/^Zapamiętaj/'); assert.match(await ask('stan samochodowy'), /auto/);
+ // cisza
+ r = await ask('Nie przeszkadzaj przez 2 godziny'); assert.match(r, /nie przeszkadzam do/); await p.waitForFunction(() => /Nie przeszkadzam do/.test(document.getElementById('status').textContent)); await shot('cisza');
+ await p.evaluate(() => { const now = Date.now(), q = JSON.parse(localStorage['android-agent:quiet']); localStorage['android-agent:quiet'] = JSON.stringify({ ...q, from: now - 9000 }); localStorage['android-agent:reminders'] = JSON.stringify([{ id: 1, text: 'Pranie', at: now - 2000, made: now - 99999 }]); }); await p.waitForTimeout(3800); assert.equal(await p.$('#dlg-alarm[open]'), null, 'w ciszy nie dzwoni');
+ assert.match(await ask('Koniec ciszy'), /Ominęło Cię: Pranie/); await p.waitForSelector('#dlg-alarm[open]', { timeout: 6000 }); assert.match(await p.textContent('#alarm-text'), /Pranie/); await p.click('#alarm-stop');
+ await ask('Nie przeszkadzaj do rana'); await p.evaluate(() => { const now = Date.now(); localStorage['android-agent:reminders'] = JSON.stringify([{ id: 2, text: 'Tabletki', at: now - 1000, made: now - 99999 }]); }); await p.waitForSelector('#dlg-alarm[open]', { timeout: 6000 }); await p.click('#alarm-stop'); await ask('Możesz już przeszkadzać');
+ // okna na żądanie
+ assert.ok(!files.some(f => /assets\/(scan|docs|mail|clients)/.test(f)), 'okna nie wczytują się na starcie'); for (const [id, dlg] of [['btn-scan', 'dlg-scan'], ['btn-docs', 'dlg-docs'], ['btn-clients', 'dlg-clients'], ['btn-file', 'dlg-file']]) { await p.evaluate(i => document.getElementById(i).click(), id); await p.waitForSelector(`#${dlg}[open]`); await p.evaluate(d => document.getElementById(d).close(), dlg); }
+ // kolejność AI
+ await p.evaluate(() => { const s = JSON.parse(localStorage['android-agent:settings'] ?? '{}'); localStorage['android-agent:settings'] = JSON.stringify({ ...s, provider: 'deepseek', deepseekKey: 'a', openrouterKey: 'b', geminiKey: 'c' }); }); await p.reload(); await p.waitForTimeout(800);
+ r = await ask('Najpierw DeepSeek, potem OpenRouter'); assert.match(r, /DeepSeek, potem OpenRouter, potem Gemini/); await ask('Napisz bajkę o kocie w butach'); await p.waitForSelector('text=Oto bajka od drugiej AI'); assert.deepEqual([asked[0], asked.at(-1)], ['deepseek', 'openrouter']); assert.match(await p.textContent('#links'), /Odpowiada OpenRouter, bo DeepSeek/); await shot('druga-ai');
+ await p.evaluate(() => document.getElementById('btn-agents').click()); await p.waitForSelector('#ai-tabs li'); await shot('kolejnosc'); await p.click('[data-move="gemini:-1"]'); await p.click('[data-move="gemini:-1"]'); const s = await get('settings'); assert.deepEqual([s.provider, s.aiOrder], ['gemini', ['gemini', 'deepseek', 'openrouter']]); assert.equal(await p.evaluate(() => document.activeElement.dataset.move), 'gemini:1'); await p.evaluate(() => document.getElementById('dlg-agents').close());
+ console.log('nowe 1.24: dobrze'); await b.close();
+})().catch(e => { console.log('BŁĄD', e.message.replace(/\n+/g, ' ').slice(0, 600)); process.exit(1); });

@@ -30,6 +30,7 @@ import dates from './dates.js';
 import bits from './bits.js';
 import security from './security.js';
 import capitals from './capitals.js';
+import quiet from './quiet.js';
 import control from './control.js';
 import expense from './expense.js';
 import morning from './morning.js';
@@ -47,8 +48,15 @@ import home from './home.js';
 import gift from './gift.js';
 import warranty from './warranty.js';
 import weekly from './weekly.js';
+import { correct, variants } from './phrases.js';
 import { remember, recalled } from './memory.js';
 import smalltalk from './smalltalk.js';
 
-export const skills = [control, home, place, work, car, meds, bills, expense, weekly, morning, find, offers, habit, warranty, gift, important, remember, security, phone, office, clients, dates, bits, meeting, event, translate, reminder, topics, briefing, time, weather, calendar, solve, calculator, currency, alarm, timer, lists, notes, units, recalled, open, capitals, news, wiki, move, smalltalk];
-export const findSkills = text => skills.map(skill => ({ skill, input: skill.match(text) })).filter(m => m.input);
+export const skills = [quiet, control, home, place, work, car, meds, bills, expense, weekly, morning, find, offers, habit, warranty, gift, important, remember, security, phone, office, clients, dates, bits, meeting, event, translate, reminder, topics, briefing, time, weather, calendar, solve, calculator, currency, alarm, timer, lists, notes, units, recalled, open, capitals, news, wiki, move, smalltalk];
+const exact = text => skills.map(skill => ({ skill, input: skill.match(text) })).filter(m => m.input);
+// Najpierw dosłownie, a gdy nikt nie rozumie, zdanie zamienione na prostsze (phrases.js).
+export function findSkills(text) {
+  const better = text.length < 200 ? correct(text) : null; if (better) { const m = exact(better); if (m.length) return m; }
+  const found = exact(text); if (found.length || text.length > 200) return found;
+  for (const v of variants(text)) { const m = exact(v); if (m.length && !(m[0].skill.name === 'wikipedia' && v.startsWith('znajdź'))) return m; } return found;
+}

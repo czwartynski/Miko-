@@ -38,7 +38,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: miko-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
   komputer:
-    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, cel: win }, { os: macos-15-intel, cel: mac }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, cel: win }, { os: macos-15, cel: mac }, { os: ubuntu-latest, cel: linux }] } }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -47,9 +47,6 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm ci && npm run poczta
-        working-directory: desktop
-      - if: matrix.cel == 'mac' # aplikacja działa na Macach z Intelem i z Apple Silicon, więc potrzebuje obu wersji
-        run: npm i --no-save --force sherpa-onnx-darwin-x64@2.0.4 sherpa-onnx-darwin-arm64@2.0.4
         working-directory: desktop
       - run: npm run ${{ matrix.cel }}
         working-directory: desktop
@@ -74,8 +71,8 @@ jobs:
           STAN=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"v$V\") | .draft" | head -1)
           if [ "$STAN" = false ]; then echo "Wersja $V jest już wydana."; exit 0; fi
           [ -f "$OPIS" ] || { echo "::error::Brakuje opisu $OPIS"; exit 1; }
-          mapfile -t PLIKI < <(find pliki/miko-win pliki/miko-mac -name '*.exe' -o -name '*.dmg')
-          [ ${#PLIKI[@]} -ge 2 ] || { echo "::error::Brakuje plików na komputer"; exit 1; }
+          mapfile -t PLIKI < <(find pliki/miko-win pliki/miko-mac pliki/miko-linux -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb')
+          [ ${#PLIKI[@]} -ge 4 ] || { echo "::error::Brakuje plików na komputer"; exit 1; }
           (cd wtyczka && zip -qr ../Miko-Wtyczka.zip . -x README.md); PLIKI+=(Miko-Wtyczka.zip)
           [ -f docs/Instrukcja-Miko.pdf ] && { cp docs/Instrukcja-Miko.pdf Instrukcja-Miko.pdf; PLIKI+=(Instrukcja-Miko.pdf); }
           if [ "$PODPIS" = tak ]; then cp pliki/miko-apk/app-debug.apk "Miko-$V.apk"; PLIKI+=("Miko-$V.apk"); fi

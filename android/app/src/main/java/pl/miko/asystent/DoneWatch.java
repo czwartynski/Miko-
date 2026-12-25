@@ -89,6 +89,12 @@ public class DoneWatch extends BroadcastReceiver {
         } catch (RuntimeException e) { android.util.Log.w("Miko", "pilnowanie potwierdzeń", e); }
     }
 
+    // Cisza: przestawiam już zaplanowane powiadomienia na podane godziny; at = 0 oznacza „nie pokazuj”. Cykliczne po dzwonku samo ustawia się na następny termin.
+    static void move(Context c, JSONArray items) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        for (int i = 0; i < items.length(); i++) { JSONObject o = items.optJSONObject(i); PendingIntent p = o == null ? null : alarm(c, o.optInt("id")); if (p == null) continue; long at = o.optLong("at"); if (at > 0) set(am, at, p); else am.cancel(p); }
+    }
+
     private static void set(AlarmManager am, long at, PendingIntent p) {
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
     }

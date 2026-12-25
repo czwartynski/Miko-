@@ -414,6 +414,12 @@ public class AssistantPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void quietAlarms(PluginCall call) {
+        org.json.JSONArray items = call.getArray("items"); DoneWatch.move(getContext(), items == null ? new org.json.JSONArray() : items);
+        Long until = call.getLong("until", 0L); QuietEnd.set(getContext(), until == null ? 0 : until, call.getString("note", "")); call.resolve();
+    }
+
+    @PluginMethod
     public void updateWatch(PluginCall call) { UpdateWatch.set(getContext(), Boolean.TRUE.equals(call.getBoolean("on", true))); org.json.JSONObject k = UpdateWatch.known(getContext()); call.resolve(new JSObject().put("version", k.optString("version")).put("url", k.optString("url"))); }
 
     @PluginMethod

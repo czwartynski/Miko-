@@ -61,6 +61,8 @@
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
         </receiver>
 
+        <receiver android:name=".QuietEnd" android:exported="false" />
+
         <receiver android:name=".MikoIcon" android:exported="false" android:label="@string/widget_icon_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_icon_info" />

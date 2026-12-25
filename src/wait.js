@@ -2,6 +2,7 @@
 // Zdarzenia z API: got (przyjęte), think (myśli), web (szuka w sieci), look (używa funkcji Mika), read (ma wyniki), busy, other. Bez zdarzeń opis zależy od czasu.
 const NOTE = { got: 'Zapytanie przyjęte. Szukam odpowiedzi.', think: 'Zastanawiam się nad odpowiedzią.', read: 'Mam dane. Układam odpowiedź.', web: 'Szukam w internecie.', look: 'Sprawdzam dane potrzebne do odpowiedzi.', busy: 'Serwery są zajęte, próbuję jeszcze raz.', other: 'Ten model nie odpowiada, pytam inny.' };
 export function waitNote(sec, event, who = 'AI') {
+  const next = /^next:(.+):(.+)$/.exec(event ?? ''); if (next) return sec < 15 ? `${next[1]} teraz nie odpowiada, więc pytam ${next[2]}.` : `Czekam na odpowiedź od ${next[2]}.`;
   if (sec >= 45) return 'To trwa wyjątkowo długo. Możesz poczekać albo anulować.'; if (NOTE[event] && !(sec >= 20 && /^(got|think)$/.test(event))) return NOTE[event];
   return sec < 2 ? `Łączę się z ${who} i wysyłam zapytanie.` : sec < 5 ? 'Zapytanie wysłane. Czekam na odpowiedź.' : sec < 15 ? 'Szukam odpowiedzi.' : 'Nadal szukam odpowiedzi. Trudniejsze pytania trwają dłużej.';
 }
@@ -22,6 +23,6 @@ export function createWait({ text, status, face, button }) {
   return {
     start(name, limit, ai) { stop(); label = name; who = ai; give = limit; event = ''; const at = Date.now(); timer = setTimeout(() => { from = at; status.setAttribute('aria-live', 'off'); document.body.classList.add('waits'); draw(); timer = setInterval(draw, 1000); }, 600); },
     hold(on) { if (on && held === null) held = from ? Date.now() - from : 0; else if (!on && held !== null) { if (from) from = Date.now() - held; held = null; } draw(); }, // wstrzymany czas nie liczy się do limitu
-    note(e) { event = e; if (from) draw(); }, stop,
+    note(e) { event = e; if (from && /^next:/.test(e)) from = Date.now(); if (from) draw(); }, stop,
   };
 }

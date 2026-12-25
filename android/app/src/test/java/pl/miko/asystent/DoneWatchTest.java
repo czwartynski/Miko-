@@ -50,5 +50,16 @@ public class DoneWatchTest {
     @Test public void cykliczneZostajeNaJutro() throws Exception { daily(); run("{\"R:9\":{\"t\":1,\"v\":{\"last\":" + (now - 5000) + "}}}"); assertEquals(0, tray()); assertEquals(now + 1439 * MIN, alarmAt(9)); DoneWatch.plan(c); assertEquals(now + 1439 * MIN + 20000, check()); }
     @Test public void wczorajszePotwierdzenieNieGasi() throws Exception { daily(); run("{\"R:9\":{\"t\":1,\"v\":{\"last\":" + (now - 1440 * MIN) + "}}}"); assertEquals(1, tray()); }
     @Test public void innychPowiadomienNieRuszam() throws Exception { show(77); once(); run("{\"R:5\":{\"t\":1,\"g\":1}}"); assertEquals(1, tray()); assertEquals(77, nm.getActiveNotifications()[0].getId()); }
+    @Test public void ciszaPrzesuwaIWraca() throws Exception {
+        nag(5, now + 30 * MIN); nag(6, now + 40 * MIN); nag(8, now + 50 * MIN); long end = now + 120 * MIN;
+        DoneWatch.move(c, new JSONArray("[{\"id\":5,\"at\":" + end + "},{\"id\":6,\"at\":0},{\"id\":99,\"at\":" + end + "}]"));
+        assertEquals(end, alarmAt(5)); assertEquals(0, alarmAt(6)); assertEquals(now + 50 * MIN, alarmAt(8)); assertEquals(0, alarmAt(99));
+        DoneWatch.move(c, new JSONArray("[{\"id\":5,\"at\":" + (now + 30 * MIN) + "}]")); assertEquals(now + 30 * MIN, alarmAt(5));
+        DoneWatch.move(c, new JSONArray("[{\"id\":6,\"at\":" + (now + 40 * MIN) + "}]")); assertEquals(now + 40 * MIN, alarmAt(6));
+    }
+    @Test public void koniecCiszyMowiRaz() {
+        QuietEnd.set(c, now + 60 * MIN, "W tym czasie w kalendarzu: Dentysta, 13:00."); assertTrue(QuietEnd.on(c)); QuietEnd q = new QuietEnd(); q.onReceive(c, new Intent()); q.onReceive(c, new Intent());
+        assertEquals(1, tray()); assertEquals("Koniec ciszy", nm.getActiveNotifications()[0].getNotification().extras.getString("android.title")); QuietEnd.set(c, 0, ""); assertFalse(QuietEnd.on(c));
+    }
     @Test public void bezKontaNicNieRobi() { watch("[]"); assertEquals(0, check()); MikoWidget.save(c, "{}"); assertEquals(0, check()); }
 }

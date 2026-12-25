@@ -45,15 +45,14 @@ function visorGeometry() {
 }
 
 export function createAndroid(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+  const reflect = () => { const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture; pmrem.dispose(); }; reflect(); // odbicia powstają na karcie graficznej, więc po oddaniu pamięci liczę je od nowa
   scene.environmentIntensity = 0.55;
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
 
@@ -192,6 +191,7 @@ export function createAndroid(canvas) {
   floor.rotation.x = -Math.PI / 2; floor.position.y = -2.785; floor.receiveShadow = true; scene.add(floor);
 
   // ---- stan i animacja
+  let sleepy = false, lively = performance.now(), wakeUp = () => {};
   let accentGlow = null, state = 'idle', gesture = null, gestureT = 0, queue = [], asked = false, fullView = false, farUntil = 0, near = 6, wide = 10;
   let mouthTarget = { open: 0, wide: 0.5 };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -202,7 +202,7 @@ export function createAndroid(canvas) {
 
   addEventListener('pointermove', e => {
     pointer = [(e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1)];
-    pointerUntil = performance.now() + 1800;
+    pointerUntil = performance.now() + 1800; wakeUp();
   }, { passive: true });
 
   // Klepsydra zamiast oczu i ust: piasek przesypuje się przez 2,6 s, potem klepsydra się obraca.
@@ -296,14 +296,14 @@ export function createAndroid(canvas) {
     if (gesture) MOVES[gesture].pose(P, gestureT);
     const rate = gesture ? 10 : 6;
     // mruganie i wzrok
-    if (t > blinkAt) { blink = 1; blinkAt = t + 1.8 + Math.random() * 3.6; }
+    if (sleepy) blink = 0; else if (t > blinkAt) { blink = 1; blinkAt = t + 1.8 + Math.random() * 3.6; }
     blink = Math.max(0, blink - dt * 7.5);
     if (t > lookAt) { lookAt = t + 1 + Math.random() * 2.6; look = Math.random() < 0.6 ? [0, 0] : [(Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.6]; }
     const track = performance.now() < pointerUntil && !think;
     const lx = think ? 0.75 + Math.sin(t * 0.9) * 0.15 : track ? pointer[0] : listen ? 0 : look[0];
     const ly = think ? 0.85 : track ? pointer[1] : listen ? 0 : look[1];
     damp('eyeX', lx, 11, dt); damp('eyeY', ly, 11, dt);
-    damp('eyeH', listen ? 1.13 : think ? 0.72 : 1, 9, dt); damp('eyeW', listen ? 1.1 : 1, 9, dt);
+    damp('eyeH', sleepy ? 0 : listen ? 1.13 : think ? 0.72 : 1, 9, dt); damp('eyeW', listen ? 1.1 : 1, 9, dt);
     damp('brow', listen ? 0.9 : think ? 1 : speak ? 0.35 + 0.35 * Math.sin(t * 1.3) : 0, 7, dt);
     damp('browTilt', think ? 1 : 0, 6, dt);
     damp('happy', P.happy, 10, dt);
@@ -359,26 +359,37 @@ export function createAndroid(canvas) {
     wide = Math.max(2.35 / (2 * Math.tan(vFov / 2) * camera.aspect), 3.95 / (2 * Math.tan(vFov / 2))) + 0.4;
     camera.updateProjectionMatrix();
   }
-  new ResizeObserver(resize).observe(canvas);
+  new ResizeObserver(() => { resize(); wakeUp(); }).observe(canvas);
+  addEventListener('pointerdown', () => wakeUp(), { passive: true }); addEventListener('keydown', () => wakeUp());
+  canvas.addEventListener('webglcontextrestored', () => { freed = false; reflect(); wakeUp(); }); canvas.addEventListener('webglcontextlost', () => { freed = true; run(false); }); // także gdy pamięć zabierze sam telefon
   resize();
 
-  let last = performance.now();
+  // Oszczędzanie baterii: w spoczynku 24 klatki na sekundę, a po minucie bezczynności Miko zamyka oczy i rysowanie całkiem staje.
+  const CALM = 1000 / 24, NAP = 60000, SHUT = 1600; let last = performance.now(), off = false, freed = false, running = true, drawn = 0;
+  const busy = () => state !== 'idle' && state !== 'error' || gesture || waiting || performance.now() < pointerUntil;
+  const run = on => { if (running === on) return; running = on; last = performance.now(); renderer.setAnimationLoop(on ? loop : null); };
+  wakeUp = () => { lively = performance.now(); sleepy = false; if (!off && !freed) run(true); };
   const loop = now => {
-    const dt = Math.min(0.06, (now - last) / 1000); last = now;
+    if (busy()) { lively = performance.now(); sleepy = false; } else if (now - last < CALM - 3) return;
+    const calm = performance.now() - lively; if (calm > NAP) sleepy = true; if (calm > NAP + SHUT) return run(false);
+    const dt = Math.min(0.06, (now - last) / 1000); last = now; drawn++;
     frame(now / 1000, dt);
     renderer.render(scene, camera);
   };
   renderer.setAnimationLoop(loop);
 
   return {
-    setState(s) { state = s; },
-    setWaiting(on) { waiting = on; waitFrom = 0; },
+    setState(s) { state = s; wakeUp(); },
+    setWaiting(on) { waiting = on; waitFrom = 0; wakeUp(); },
     setMouth(open, wide) { mouthTarget = { open, wide }; },
-    setGlow(color) { accentGlow = color; },
+    setGlow(color) { accentGlow = color; wakeUp(); },
     // Drobne gesty samego Mika nie przerywają ruchu, o który poprosił użytkownik.
-    pause(off) { renderer.setAnimationLoop(off ? null : loop); },
-    gesture(g) { if (asked) return; gesture = g; gestureT = 0; },
-    perform(list, view) {
+    pause(on) { off = on; if (on) run(false); else wakeUp(); },
+    // Schowany Miko oddaje pamięć karty graficznej. Po powrocie three.js wczytuje wszystko z powrotem.
+    free(on) { if (on === freed || !renderer.extensions.has('WEBGL_lose_context')) return; freed = on; if (on) { run(false); renderer.forceContextLoss(); } else renderer.forceContextRestore(); },
+    stats: () => ({ drawn, sleepy, running, freed }), nap() { lively = performance.now() - NAP; },
+    gesture(g) { if (asked) return; if (g) wakeUp(); gesture = g; gestureT = 0; },
+    perform(list, view) { wakeUp();
       if (view) fullView = view === 'full';
       queue = [...list]; gesture = queue.shift() ?? null; gestureT = 0; asked = Boolean(gesture);
     },

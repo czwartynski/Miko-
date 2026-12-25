@@ -11,7 +11,7 @@ export async function checkUpdate({ now = false } = {}) {
   if (!r.ok) throw new Error(`GitHub zwrócił błąd ${r.status}.`);
   const d = await r.json(); store.set('update-at', Date.now());
   if (!newer(d.tag_name, __APP__)) { store.remove('update-new'); return { none: true }; }
-  const want = isNative ? /\.apk$/i : desktop.platform === 'darwin' ? /\.dmg$/i : /\.exe$/i, file = d.assets?.find(a => want.test(a.name));
+  const want = isNative ? /\.apk$/i : desktop.platform === 'darwin' ? /\.dmg$/i : desktop.platform === 'linux' ? /$^/ /* są dwa pliki, więc otwieram stronę wydania */ : /\.exe$/i, file = d.assets?.find(a => want.test(a.name));
   const url = file?.browser_download_url ?? d.html_url; if (!String(url).startsWith('https://github.com/czwartynski/Miko-/')) throw new Error('Nieznany adres pliku.');
   const found = { version: String(d.tag_name).replace(/^v/, ''), url }; store.set('update-new', found); return found;
 }

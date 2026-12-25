@@ -35,7 +35,7 @@ export default {
   inputSchema: { type: 'object', properties: { city: { type: 'string', description: 'Miasto w mianowniku, np. "Kraków". Pomiń, jeśli użytkownik go nie podał.' }, day_offset: { type: 'integer', description: '0 = dziś, 1 = jutro, maks. 7' } }, additionalProperties: false },
   match(text) {
     if (/\b(wschod|zachod)(zi)?\b.*slonc|slonce (wschodzi|zachodzi)|^o ktorej (sie )?(robi sie )?(jasno|ciemno|sciemni\S*)/.test(norm(text))) return { city: cityFrom(text) ?? undefined, day_offset: dayOffset(text) ?? 0, sun: true };
-    if (!/^ile (jest )?(teraz )?stopni|^jak (jest )?na (dworze|zewnatrz)|^jak (sie |mam sie )?(dzis |jutro )?ubrac|^(czy )?(wziac|brac|zalozyc) (kurtke|czapke|parasol)|\bwieje|\bwiatr/.test(core(text)) && !/pogod|temperatur|deszcz|\bpada|snieg|parasol|stopni (jest|bedzie)|cieplo|zimno/.test(norm(text))) return null;
+    if (!/^ile (jest )?(teraz )?stopni|^jak (jest )?na (dworze|zewnatrz)|^jak (sie |mam sie )?(dzis |dzisiaj |jutro )?ubrac|^(czy )?(wziac|brac|zalozyc) (kurtke|czapke|parasol)|\bwieje|\bwiatr/.test(core(text)) && !/pogod|temperatur|deszcz|\bpada|snieg|parasol|stopni (jest|bedzie)|cieplo|zimno/.test(norm(text))) return null;
     return { city: cityFrom(text) ?? undefined, day_offset: dayOffset(text) ?? 0 };
   },
   async run({ city, day_offset: n = 0, sun }) {

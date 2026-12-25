@@ -188,10 +188,10 @@ export default {
     const about = norm(text).match(/^(?:o )?(?:(?:tej|ostatniej|ta|ostatnia) )?(notat\w+|ofer\w+)$/);
     const note = about && allNotes().filter(n => (n.kind === 'oferta') === about[1].startsWith('ofer')).at(-1);
     if (note) text = titleOf(note);
-    await addReminder({ at: ms, repeat, text: text || 'miałem Ci o czymś przypomnieć', noteId: note?.id }); ctx.keepAwake?.();
+    const made = await addReminder({ at: ms, repeat, text: text || 'miałem Ci o czymś przypomnieć', noteId: note?.id }); ctx.keepAwake?.();
     let links = [], extra = '';
     if (calendar) try { links = await (await import('./event.js')).reminderToCalendar({ text: text || 'Przypomnienie', at: ms, repeat }); extra = links.length ? ' Do kalendarza zapiszesz je z linku.' : ' Jest też w kalendarzu.'; } catch (e) { console.warn(e); extra = ` Nie wpisałem do kalendarza: ${e.message}`; }
     const label = text ? `${/^(o|do|w|na) /i.test(text) ? ' ' : ': '}${text}` : '';
-    return { say: `${repeat ? `Będę przypominać ${describeRepeat(repeat)}` : `Przypomnę ${when(ms)}`}${label}.${vague ? ' Bez podanej godziny wybrałem dziewiątą.' : ''}${isNative ? '' : desktop ? ' Nie wyłączaj mnie, mogę siedzieć schowany przy zegarze.' : ' Zadziała tylko, gdy będę otwarty.'}${extra}`, links, gesture: 'nod' };
+    return { say: `${repeat ? `Będę przypominać ${describeRepeat(repeat)}` : `Przypomnę ${when(ms)}`}${label}.${vague ? ' Bez podanej godziny wybrałem dziewiątą.' : ''}${isNative ? '' : desktop ? ' Nie wyłączaj mnie, mogę siedzieć schowany przy zegarze.' : ' Zadziała tylko, gdy będę otwarty.'}${extra}`, links, gesture: 'nod', undo: async () => { await removeReminder(made.id); return calendar && !links.length ? 'Przypomnienie usunięte. Wpis w kalendarzu został.' : 'Przypomnienie usunięte.'; } };
   },
 };
