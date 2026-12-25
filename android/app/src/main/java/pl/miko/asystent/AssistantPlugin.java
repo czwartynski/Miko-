@@ -489,6 +489,20 @@ public class AssistantPlugin extends Plugin {
     }
 
     // ---- lokalizacja: adres z systemu i gotowy SMS, który wysyła użytkownik
+    // Współrzędne zapisanego adresu domu albo pracy.
+    @PluginMethod
+    public void findAddress(PluginCall call) {
+        final String text = call.getString("address", "");
+        new Thread(() -> {
+            JSObject out = new JSObject().put("found", false);
+            try {
+                java.util.List<android.location.Address> a = android.location.Geocoder.isPresent() ? new android.location.Geocoder(getContext(), new Locale("pl", "PL")).getFromLocationName(text, 1) : null;
+                if (a != null && !a.isEmpty()) out.put("found", true).put("lat", a.get(0).getLatitude()).put("lon", a.get(0).getLongitude());
+            } catch (Exception e) { android.util.Log.w("Miko", "adres: " + e.getClass().getSimpleName()); }
+            call.resolve(out);
+        }).start();
+    }
+
     @PluginMethod
     public void address(PluginCall call) {
         final double lat = call.getDouble("lat", 0.0), lon = call.getDouble("lon", 0.0);

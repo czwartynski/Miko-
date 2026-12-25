@@ -10,6 +10,11 @@ const RULES = [
   [/^(mow |badz )?(troche |duzo )?(ciszej|scisz|przycisz)( sie)?$/, { k: 'volume', step: -1 }],
   [/^mow (troche |duzo )?(wolniej|powoli)$|^(troche )?wolniej$|^zwolnij$/, { k: 'rate', step: -0.15 }],
   [/^mow (troche |duzo )?szybciej$|^(troche )?szybciej$|^przyspiesz$/, { k: 'rate', step: 0.15 }],
+  [/^(mow|odpowiadaj|pisz)( do mnie| mi)? (bardzo )?(krotko|krocej|zwiezle|w skrocie)$|^(krotkie odpowiedzi|badz zwiezly|streszczaj sie)$/, { k: 'style', to: 'short' }],
+  [/^(mow|odpowiadaj|pisz)( do mnie| mi)? (dokladnie|dokladniej|dluzej|wiecej|szczegolowo|pelniej)$|^(dlugie|dokladne|dluzsze) odpowiedzi$/, { k: 'style', to: 'long' }],
+  [/^(mow|odpowiadaj|pisz)( do mnie| mi)? (normalnie|zwyczajnie|jak wczesniej|jak zwykle)$/, { k: 'style', to: '' }],
+  [/^(zwracaj sie|mow|pisz) (do mnie |mi )?po imieniu$/, { k: 'byName', on: true }],
+  [/^nie (zwracaj sie|mow|pisz) (do mnie |mi )?po imieniu$/, { k: 'byName', on: false }],
   [/^(badz cicho|wycisz sie|cicho|cisza|milcz|zamilknij|nie mow( nic)?|wylacz (glos|dzwiek))$/, { k: 'mute', on: true }],
   [/^(wlacz (glos|dzwiek)|mow (znowu|znow|glosno|na glos)|odezwij sie|przestan milczec)$/, { k: 'mute', on: false }],
   [/^((otworz|wejdz w|idz do) )?ustawienia$/, { k: 'open', what: 'settings' }],
@@ -34,7 +39,9 @@ export default {
     if (!/^(?:(?:zmien|wlacz|ustaw|daj|przelacz)(?: na)? )?(?:(?:tryb|motyw|kolor|kolory|wyglad)\b.*|(?:ciemny|jasny|nocny) (?:tryb|motyw|wyglad))$/.test(t)) return null;
     const name = theme(t); return name ? { k: 'theme', name } : /^(zmien|ustaw|inny)|^(motyw|kolory|kolor)$/.test(t) ? { k: 'themes' } : null;
   },
-  async run({ k, step, on, what, name }, ctx) {
+  async run({ k, step, on, what, name, to }, ctx) {
+    if (k === 'style') { const was = settings.style; saveSettings({ style: to }); return { say: { short: 'Dobrze, będę mówił krótko.', long: 'Dobrze, będę odpowiadał dokładniej.', '': 'Dobrze, wracam do zwykłych odpowiedzi.' }[to], gesture: 'nod', undo: () => { saveSettings({ style: was }); return 'Cofnięte.'; } }; }
+    if (k === 'byName') { saveSettings({ byName: on }); return { say: !on ? 'Dobrze, nie będę zwracał się po imieniu.' : settings.userName ? `Dobrze, ${settings.userName}.` : 'Chętnie, tylko nie wiem jeszcze, jak masz na imię. Powiedz „Mam na imię”, a potem swoje imię.', gesture: 'nod' }; }
     if (k === 'rate') {
       const v = Math.min(1.6, Math.max(0.6, Math.round((Number(settings.rate) + step) * 100) / 100)), same = v === Number(settings.rate); saveSettings({ rate: v });
       return { say: same ? step > 0 ? 'Szybciej już nie umiem.' : 'Wolniej już nie umiem.' : step > 0 ? 'Dobrze, mówię szybciej.' : 'Dobrze, mówię wolniej.' };

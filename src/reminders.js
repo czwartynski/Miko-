@@ -151,14 +151,14 @@ export async function moveReminder(id, at) {
 }
 
 // onDue({ text, body, noteId, ids }): czas minął; onOpen(text): odpowiedź na przycisk w powiadomieniu telefonu.
-export async function watchReminders({ onDue, onOpen, onMorning }) {
+export async function watchReminders({ onDue, onOpen, onMorning, onWeekly }) {
   if (isNative) {
     const { LocalNotifications: N } = await native();
     await N.registerActionTypes({ types: [['przypomnienie', 'Zrobione'], ['rachunek', 'Zapłacone']].map(([id, title]) => ({ id, actions: [{ id: 'done', title }, { id: 'snooze', title: 'Za 10 minut' }, { id: 'hour', title: 'Za godzinę' }] })) });
     const due = (n, quiet) => onDue(n.extra?.test ? { text: 'To tylko próba dźwięku.', ids: [], quiet } : n.extra?.meeting ? { text: `Za pół godziny: ${n.body}.`, ids: [], quiet } : { text: spoken(n.body), noteId: n.extra?.noteId, ids: [n.extra?.rid], quiet });
-    N.addListener('localNotificationReceived', n => n.extra?.morning ? onMorning?.() : due(n));
+    N.addListener('localNotificationReceived', n => n.extra?.morning ? onMorning?.() : n.extra?.weekly ? onWeekly?.() : due(n));
     N.addListener('localNotificationActionPerformed', ({ actionId, notification: n }) => {
-      if (n.extra?.morning) return onMorning?.();
+      if (n.extra?.morning) return onMorning?.(); if (n.extra?.weekly) return onWeekly?.();
       if (actionId === 'done') return markDone(n.extra?.rid).then(t => onOpen(`Super, odhaczone.${t ? ` ${t}` : ''}`), console.warn);
       if (actionId === 'snooze' || actionId === 'hour') return moveReminder(n.extra?.rid, Date.now() + (actionId === 'hour' ? 60 : 10) * 6e4).then(() => onOpen(actionId === 'hour' ? 'Przypomnę za godzinę.' : 'Przypomnę za 10 minut.'), e => onOpen(e.message));
       due(n, true);

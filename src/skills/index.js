@@ -43,8 +43,12 @@ import bills from './bills.js';
 import meds from './meds.js';
 import car from './car.js';
 import meeting from './meeting.js';
+import home from './home.js';
+import gift from './gift.js';
+import warranty from './warranty.js';
+import weekly from './weekly.js';
 import { remember, recalled } from './memory.js';
 import smalltalk from './smalltalk.js';
 
-export const skills = [control, place, work, car, meds, bills, expense, morning, find, offers, habit, important, remember, security, phone, office, clients, dates, bits, meeting, event, translate, reminder, topics, briefing, time, weather, calendar, solve, calculator, currency, alarm, timer, lists, notes, units, recalled, open, capitals, news, wiki, move, smalltalk];
+export const skills = [control, home, place, work, car, meds, bills, expense, weekly, morning, find, offers, habit, warranty, gift, important, remember, security, phone, office, clients, dates, bits, meeting, event, translate, reminder, topics, briefing, time, weather, calendar, solve, calculator, currency, alarm, timer, lists, notes, units, recalled, open, capitals, news, wiki, move, smalltalk];
 export const findSkills = text => skills.map(skill => ({ skill, input: skill.match(text) })).filter(m => m.input);

@@ -1,4 +1,4 @@
-// Wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty, rachunki, leki, dziennik auta, pamięć i czas pracy na wszystkich urządzeniach z tym samym kontem Google.
+// Wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, ważne daty, rachunki, leki, dziennik auta, pamięć, gwarancje, adresy domu i pracy i czas pracy na wszystkich urządzeniach z tym samym kontem Google.
 // Miejsce parkowania zostaje w urządzeniu. Ustawienia, rozmowy i pliki nagrań nie są wysyłane, a klucze tylko zaszyfrowane i na życzenie (vault.js). Bez logowania ten plik nic nie robi. Nie używa AI.
 import { settings, saveSettings, store } from './settings.js';
 import { accessToken, signedIn } from './account.js';
@@ -9,7 +9,7 @@ import { finish } from './work.js';
 import { merge } from './merge.js';
 // Plik leży na Dysku użytkownika. Szukam go po znaczniku, więc można go przenieść albo zmienić mu nazwę.
 const FILE = 'Miko - wspólne dane.json', MARK = { miko: 'wspolne' }, FIND = "appProperties has { key='miko' and value='wspolne' } and trashed = false", LISTS = ['zakupy', 'zadania'];
-const ROWS = [['E:', 'expenses'], ['D:', 'important'], ['W:', 'work'], ['B:', 'bills'], ['M:', 'meds'], ['K:', 'car'], ['F:', 'facts']]; // proste spisy z polem id
+const ROWS = [['E:', 'expenses'], ['D:', 'important'], ['W:', 'work'], ['B:', 'bills'], ['M:', 'meds'], ['K:', 'car'], ['F:', 'facts'], ['G:', 'warranty'], ['H:', 'places']]; // proste spisy z polem id
 const clean = o => JSON.parse(JSON.stringify(o)); // bez undefined
 
 export function snapshot(now = Date.now()) {
@@ -75,13 +75,13 @@ async function download() {
   const q = new URLSearchParams({ q: FIND, orderBy: 'createdTime', fields: 'files(id)', pageSize: '10' });
   const id = (await (await drive(`drive/v3/files?${q}`)).json()).files?.[0]?.id; if (!id) return { id: null, items: {} };
   const data = await (await drive(`drive/v3/files/${id}?alt=media`)).json();
-  if (!([1, 2, 3, 4, 5].includes(data?.v)) || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
+  if (!([1, 2, 3, 4, 5, 6].includes(data?.v)) || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
   return { id, items: data.items };
 }
-// v: 2 od kartoteki klientów, 3 od wydatków, dat i czasu pracy, 4 od rachunków, leków i auta, 5 od pamięci. Starszy Miko odmówi zapisu, zamiast uznać nieznane wpisy za skasowane.
+// v: 2 od kartoteki klientów, 3 od wydatków, dat i czasu pracy, 4 od rachunków, leków i auta, 5 od pamięci, 6 od gwarancji i adresów domu i pracy. Starszy Miko odmówi zapisu, zamiast uznać nieznane wpisy za skasowane.
 async function save(id, items) {
   id ??= (await (await drive('drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FILE, appProperties: MARK, description: 'Notatki, listy, przypomnienia, wydatki, daty i czas pracy z Mika. Nie usuwaj ani nie zmieniaj zawartości.' }) })).json()).id;
-  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 5, items }) });
+  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 6, items }) });
 }
 // Pusty plik po przerwanym pierwszym zapisie traktuję jak brak danych.
 async function once() {
@@ -110,7 +110,7 @@ export function createSync({ onChange, onState, after, always = false }) {
     await busy; busy = null; if (again) { again = false; soon(); }
   }
   const soon = (ms = 3000) => { clearTimeout(timer); timer = setTimeout(run, ms); };
-  store.watch(k => { if (/^(notes|reminders|settings|clients|templates|expenses|important|bills|meds|car|facts|work|work-now|work-rates|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(k === 'reminders' ? 300 : 3000); } });
+  store.watch(k => { if (/^(notes|reminders|settings|clients|templates|expenses|important|bills|meds|car|facts|warranty|places|work|work-now|work-rates|(list|done)-.+)$/.test(k) && signedIn()) { if (applying) again = true; else soon(k === 'reminders' ? 300 : 3000); } });
   addEventListener('online', () => soon(1000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(500); });
   setInterval(() => { if (always || !document.hidden) run(); }, 3 * 6e4);

@@ -12,7 +12,7 @@ Mówisz po polsku, a Miko odpowiada głosem, rusza ustami i gestykuluje. Jeden k
 | Kalendarz Google | logowanie Google (konfiguracja niżej) | kalendarz telefonu, bez konfiguracji | konektor Google Calendar |
 | Pogoda, waluty, Wikipedia, wiadomości | bez AI | bez AI | przez AI |
 
-Menu ma trzy zakładki: „Na co dzień”, „AI” i „Ustawienia”. W ostatniej każdą część ustawień otwiera się osobno, a „Wszystkie ustawienia” pokazują całą listę.
+Menu ma trzy zakładki: „Na co dzień”, „AI” i „Ustawienia”. W ostatniej każdą część ustawień otwiera się osobno, a „Wszystkie ustawienia” pokazują całą listę. Na górze menu możesz przypiąć ulubione: „Na co dzień” → „Przypnij ulubione”, do 6 kafelków z zakładek „Na co dzień” i „AI”, potem „Gotowe”. Ulubione są osobne na każdym urządzeniu.
 
 ## Uruchomienie
 
@@ -45,7 +45,7 @@ Miko dobiera specjalistę do pytania, a kolor oczu pokazuje, kto odpowiada. Moż
 
 ## Konto Google: wspólne dane na telefonie i komputerze
 
-Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, pamięć, ważne daty i czas pracy są wspólne. Skany PDF trafiają na Dysk tylko po naciśnięciu „Zapisz na Dysku Google”. Klucze do AI i VirusTotal można dołączyć osobno: trafiają do pliku „Miko - klucze.json” zaszyfrowanego hasłem użytkownika (`src/vault.js`). Miejsce parkowania, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w jednym pliku „Miko - wspólne dane.json” na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.file`).
+Logowanie jest opcjonalne. Bez niego Miko działa w całości na jednym urządzeniu. Po zalogowaniu notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, pamięć, ważne daty, czas pracy, gwarancje ze zdjęciami paragonów oraz adresy domu i pracy są wspólne. Po aktualizacji do 1.22.0 zaktualizuj Mika na wszystkich urządzeniach: starsza wersja przestanie się synchronizować (danych nie straci). Skany PDF trafiają na Dysk tylko po naciśnięciu „Zapisz na Dysku Google”. Klucze do AI i VirusTotal można dołączyć osobno: trafiają do pliku „Miko - klucze.json” zaszyfrowanego hasłem użytkownika (`src/vault.js`). Miejsce parkowania, ustawienia, rozmowy i pliki nagrań nie są wysyłane. Dane leżą w jednym pliku „Miko - wspólne dane.json” na Twoim Dysku Google, a Miko nie widzi innych plików (zakres `drive.file`).
 
 Konfiguracja, raz:
 
@@ -156,6 +156,16 @@ Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
 - **Parking**: „Zaparkowałem tutaj”, „Zaparkowałem na poziomie -2, miejsce 14”, „Zaprowadź mnie do auta”. Pamięta jedno, ostatnie miejsce (`src/skills/place.js`).
 - **Czas pracy**: przycisk Start i Stop, stawka godzinowa osobno dla każdego klienta, poprawianie wpisów, sumy miesięczne i zestawienie w Wordzie (`src/work.js`). Na Androidzie Start i Stop są też na widżecie: naciśnięcia czekają w telefonie, aż aplikacja je zapisze (`MikoWidget.java`, `src/widget.js`).
 - **Zakupy dla kogoś i od kogoś**: „Wyślij listę zakupów do Anny”, „Udostępnij osobie” albo komunikator. Otrzymaną wiadomość udostępnia się do Mika lub wkleja, a on dopisuje brakujące produkty (`src/share-list.js`).
+
+## Dom, tydzień, prezenty, styl i gwarancje
+
+Wszystko działa bez AI.
+
+- **Dom i praca**: „Adres domu to Długa 5, Kraków”, „Zapisz to miejsce jako dom”, „Nawiguj do domu”, „Ile mam do pracy?”. Adresy są też w Ustawienia → Asystent. Odległość jest w linii prostej, a trasę z korkami pokazują Mapy Google (`src/places.js`, `src/skills/home.js`).
+- **Podsumowanie tygodnia**: „Podsumowanie tygodnia” albo o stałej porze: „Podsumowanie tygodnia w niedzielę o 18:00”. Domyślnie wyłączone. Telefon wysyła powiadomienie, którego trzeba dotknąć, a na komputerze Miko musi działać (`src/skills/weekly.js`).
+- **Podpowiedzi prezentów**: „Anna lubi ceramikę”, „Pomysł na prezent dla Anny: kubek”, „Co kupić Annie?”. Podpowiedź trafia do przypomnienia tydzień przed urodzinami (`src/gifts.js`).
+- **Styl odpowiedzi**: „Mów krótko”, „Odpowiadaj dokładniej” (odpowiedzi AI), „Mów normalnie”, „Zwracaj się do mnie po imieniu”; także w Ustawienia → Asystent.
+- **Gwarancje i paragony**: „Kupiłem pralkę, gwarancja 2 lata”, „Gdzie mam paragon za pralkę?”, „Do kiedy mam gwarancję na pralkę?”. Przypomnienia miesiąc i tydzień przed końcem; zdjęcie zostaje w urządzeniu, a po zalogowaniu trafia też na Dysk (`src/warranty.js`).
 
 ## Mowa na komputerze i „Hej Miko”
 

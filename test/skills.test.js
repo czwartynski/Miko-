@@ -631,3 +631,36 @@ test('OpenRouter: „Tylko darmowe modele” nie przepuszcza płatnych', async (
     settings.openrouterFree = true; settings.openrouterModel = 'x/y:free'; assert.equal(modelOf('openrouter'), 'x/y:free');
   } finally { Object.assign(settings, old); globalThis.fetch = real; }
 });
+test('dom i praca: adresy, trasa i odległość', async () => {
+  const { default: home } = await import('../src/skills/home.js'), P = await import('../src/places.js'), { settings } = await import('../src/settings.js'), was = settings.city, say = async q => { const [m] = findSkills(q); assert.equal(m?.skill.name, 'dom_praca', q); return home.run(m.input, { ask() {} }); };
+  assert.match((await say('Nawiguj do domu')).say, /Nie znam jeszcze adresu domu/); settings.city = 'Kraków'; await say('Mój adres domowy to Długa 5'); assert.equal(P.placeOf('home').address, 'Długa 5, Kraków'); settings.city = was;
+  const r = await say('Jak dojechać do domu?'); assert.equal(r.links[0].url, 'https://www.google.com/maps/dir/?api=1&destination=D%C5%82uga%205%2C%20Krak%C3%B3w'); assert.match((await say('Ile mam do domu?')).say, /Mapy Google/);
+  for (const q of ['Praca u Kowalskiego 5 godzin', 'Mój dom jest daleko 5 km', 'Praca jutro na 8', 'Dom na 100 procent', 'Praca: oddać raport do 15', 'Mój dom to 2 pokoje', 'Pracuję przy projekcie 5G', 'Mieszkam na Mokotowie 5 lat', 'Zaczynam pracę', 'Jak dojechać do domu kultury']) assert.notEqual(first(q)?.[0], 'dom_praca', q);
+  assert.ok(Math.abs(P.distance({ lat: 50.06, lon: 19.94 }, { lat: 52.23, lon: 21.01 }) - 252) < 4); assert.equal(P.far(0.42), '400 m'); assert.equal(P.far(3.14), '3,1 km');
+  const u = (await say('Usuń adres domu')).undo; assert.equal(P.placeOf('home'), null); u(); assert.ok(P.placeOf('home')); assert.ok(home.private); assert.match((await say('Mieszkam przy ulicy Długiej 5, Kraków')).say, /Długiej 5, Kraków/); P.putPlace('home', null);
+});
+test('podpowiedź prezentu trafia do przypomnienia tydzień przed urodzinami', async () => {
+  const I = await import('../src/important.js'), M = await import('../src/memory.js'), G = await import('../src/gifts.js'), { store } = await import('../src/settings.js'); store.set('facts', []); store.set('important', []);
+  M.putPerson({ rel: 'zona', name: 'Anna' }); const d = I.putDate({ title: 'Urodziny: Anna', kind: 'birthday', month: 6, day: 20 }), now = new Date(2026, 5, 1);
+  assert.equal(I.wanted([d], now).filter(w => new Date(w.at).getDate() === 13).length, 0); const { default: gift } = await import('../src/skills/gift.js'), run = q => { const [m] = findSkills(q); assert.equal(m?.skill.name, 'prezenty', q); return gift.run(m.input, {}); };
+  assert.match((await run('Moja żona lubi ceramikę')).say, /Przypomnę o tym tydzień/); const w = I.wanted([d], now); assert.match(w[0].text, /^Urodziny: Anna: to za 7 dni\. Na prezent: lubi ceramikę$/); assert.equal(w.at(1).text, 'Urodziny: Anna: to dziś');
+  await run('Pomysł na prezent dla Anny: kubek'); assert.equal((await run('Co kupić Annie?')).say, 'Anna: lubi ceramikę, kubek.'); assert.equal((await run('Co kupić żonie na urodziny?')).say, 'Anna: lubi ceramikę, kubek.');
+  assert.equal(first('Marek lubi wędkowanie')[0], 'prezenty');
+  for (const q of ['Anna nie lubi kwiatów', 'Kot lubi mleko', 'Kto lubi kawę?', 'Co kupić na obiad?']) assert.notEqual(first(q)?.[0], 'prezenty', q); assert.equal(G.birthdayHints({ kind: 'birthday', title: 'Moje urodziny' }).length, 0); store.set('facts', []); store.set('important', []); await I.planDates();
+});
+test('gwarancje: koniec, przypomnienia, polecenia i kopia', async () => {
+  const W = await import('../src/warranty.js'), { default: war } = await import('../src/skills/warranty.js'), { store } = await import('../src/settings.js'); store.set('warranty', []);
+  assert.deepEqual(first('Kupiłem nową lodówkę z gwarancją na 5 lat')[1], { action: 'add', name: 'lodówka', months: 60 }); assert.equal(first('Mam rok gwarancji na ekspres')[1].name, 'ekspres'); assert.equal(first('Gwarancja na pralkę kończy się 15 maja 2038')[0], 'wazne_daty');
+  const w = W.putWar({ name: 'pralka', bought: '2026-01-31', months: 13 }); assert.equal(W.endOf(w).getDate(), 28); assert.equal(W.endOf(w).getMonth(), 1); assert.equal(W.wantedWar([w]).length, 2); assert.equal(W.wantedWar([{ ...w, months: 0 }]).length, 0);
+  assert.equal(first('Czy pralka ma gwarancję?')[1].action, 'find'); let open = null; await war.run(first('Gdzie mam paragon za pralkę?')[1], { openWarranty: o => { open = o; } }); assert.equal(open, null); store.set('warranty', [{ ...w, photo: true }]); await war.run(first('Gdzie mam paragon za pralkę?')[1], { openWarranty: o => { open = o; } }); assert.equal(open.view.id, w.id);
+  const { snapshot, applyChanges } = await import('../src/sync.js'), s = snapshot(); assert.equal(s[`G:${w.id}`].name, 'Pralka'); const B = await import('../src/backup.js'), f = JSON.stringify(await B.makeBackup(false)); await applyChanges([{ key: `G:${w.id}`, value: null }]); assert.equal(W.allWar().length, 0); await B.restoreBackup(f); assert.equal(W.allWar().length, 1); store.set('warranty', []);
+});
+test('podsumowanie tygodnia i styl odpowiedzi', async () => {
+  const { default: weekly, lastWeek } = await import('../src/skills/weekly.js'), { isDue } = await import('../src/morning.js'), { settings, store } = await import('../src/settings.js'), sun = new Date(2026, 11, 27, 18, 5);
+  assert.deepEqual(first('Podsumowanie tygodnia w piątek o 17:30')[1], { time: '17:30', day: 5 }); assert.deepEqual(first('Podsumowanie tygodnia w niedzielę o 18')[1], { time: '18:00', day: 0 }); assert.deepEqual(first('Podsumuj tydzień')[1], {}); assert.equal(first('Co mam w przyszłym tygodniu?')[0], 'kalendarz_google');
+  for (const q of ['Przypomnij mi w piątek o 15 o podsumowaniu tygodnia', 'Dodaj do listy zadań plan tygodnia', 'Zanotuj raport tygodnia dla szefa', 'Usuń z listy plan tygodnia']) assert.notEqual(first(q)?.[0], 'tydzien', q); for (const q of ['Zanotuj: gwarancja na dach 10 lat', 'Dopisz do zadań sprawdzić gwarancję na latarkę', 'Gwarancja na telewizor kończy się za rok']) assert.notEqual(first(q)?.[0], 'gwarancje', q);
+  assert.ok(isDue('18:00', null, sun, 0)); assert.ok(!isDue('18:00', null, sun, 1)); assert.ok(!isDue('18:00', '2026-12-27', sun, 0));
+  store.set('expenses', [{ id: 'a', at: +new Date(2026, 11, 23), amount: 50, currency: 'PLN', what: 'x' }]); assert.equal(lastWeek(sun).cost, '50 zł'); assert.equal(lastWeek(new Date(2026, 11, 28)).cost, '50 zł'); assert.equal(lastWeek(new Date(2026, 11, 31)).cost, ''); store.set('expenses', []);
+  settings.byName = true; settings.userName = 'Marek'; store.set('list-zadania', ['Umyć auto']); assert.match((await weekly.run({}, {})).say, /^Marek, oto Twój tydzień\. .*Do zrobienia: Umyć auto/); settings.byName = false; settings.userName = ''; store.set('list-zadania', []);
+  const { default: control } = await import('../src/skills/control.js'); await control.run(first('Mów do mnie krótko')[1], {}); assert.equal(settings.style, 'short'); await control.run(first('Mów normalnie')[1], {}); assert.equal(settings.style, ''); assert.equal(first('Mów wolniej')[1].k, 'rate');
+});

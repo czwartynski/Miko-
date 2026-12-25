@@ -3,6 +3,7 @@
 import { store } from './settings.js';
 import { addReminder, allReminders, removeReminder } from './reminders.js';
 import { hash } from './merge.js';
+import { birthdayHints, listHints } from './gifts.js';
 import { addDays, plural } from './skills/util.js';
 const AHEAD = 24;
 export const allDates = () => store.get('important', []);
@@ -19,7 +20,7 @@ export const sortedDates = (now = new Date()) => allDates().map(d => ({ ...d, in
 export function wanted(list, now = new Date()) { // przypomnienia o 9:00: z wyprzedzeniem, dzień wcześniej i w sam dzień
   const out = [];
   for (const d of list) for (const base of d.kind === 'once' ? [now] : [now, addDays(nextOf(d, now), 1)]) {
-    const day = nextOf(d, base); for (const n of new Set([d.lead ?? 0, d.kind === 'birthday' ? 0 : 1])) { const at = addDays(day, -n); at.setHours(9, 0, 0, 0); if (at > now) out.push({ key: `${d.id}|${+at}|${d.title}`, at: +at, text: `${d.title}: ${n === 0 ? 'to dziś' : `to ${inDays(n)}`}` }); }
+    const day = nextOf(d, base), hint = listHints(birthdayHints(d)).slice(0, 120); for (const n of new Set([d.lead ?? 0, d.kind === 'birthday' ? 0 : 1, ...(hint ? [7] : [])])) { const gift = hint && n > 0, at = addDays(day, -n); at.setHours(9, 0, 0, 0); if (at > now) out.push({ key: `${d.id}|${+at}|${d.title}${gift ? `|${hint}` : ''}`, at: +at, text: `${d.title}: ${n === 0 ? 'to dziś' : `to ${inDays(n)}`}${gift ? `. Na prezent: ${hint}` : ''}` }); }
   }
   return out.sort((a, b) => a.at - b.at).slice(0, AHEAD);
 }

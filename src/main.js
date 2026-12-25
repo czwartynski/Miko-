@@ -56,7 +56,7 @@ import { canScan } from './vt.js';
 import { isNative, desktop, Assistant } from './native.js';
 import { chirp } from './chirp.js';
 import { createEar, earReady, hearLocal, wakeWord } from './ear.js';
-import { setMorning, watchMorning } from './morning.js';
+import { setMorning, setWeekly, watchMorning } from './morning.js';
 import { createFind } from './find.js';
 import { createDates } from './dates-view.js';
 import { createHabits } from './habits.js';
@@ -64,6 +64,9 @@ import { createWork } from './work.js';
 import { offerList, parseList } from './share-list.js';
 import { createAskFile } from './ask-file.js';
 import { planDates } from './important.js';
+import { createWarranty, planWar } from './warranty.js';
+import { placeOf, putPlace } from './places.js';
+import { pointFor } from './skills/home.js';
 import { createBills, isBill, planBills } from './bills.js';
 import { createMeds } from './meds.js';
 import { createCar, planCar } from './car.js';
@@ -205,6 +208,8 @@ function interrupt() {
 
 // ---- rozmowa
 let lastSaid = '';
+// „Mów krótko”: na głos idą dwa pierwsze zdania, a całość widać na ekranie. Pytań z przyciskami nie skracam.
+function brief(r) { if (settings.style !== 'short' || r.picks?.length || r.call || r.whole) return r.say; const all = []; const s = sentenceSplitter(x => all.push(x)); s.push(plain(r.say)); s.flush(); return all.length > 2 ? all.slice(0, 2).join(' ') : r.say; }
 function answer(you, r) {
   lastSaid = r.say;
   show(you, r.show ?? r.say, r.links);
@@ -219,7 +224,7 @@ function answer(you, r) {
   if (r.gesture) android?.gesture(r.gesture);
   speaker.begin();
   const split = sentenceSplitter(s => speaker.push(plain(s)));
-  split.push(r.say); split.flush(); speaker.end();
+  split.push(brief(r)); split.flush(); speaker.end();
 }
 let wake = null;
 const ctx = {
@@ -229,7 +234,7 @@ const ctx = {
   openTopics: q => topicsView.open(q),
   openReminders: () => remindersView.open(),
   openTranslator: o => translator.open(o),
-  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openBills: o => billsView.open(o), openMeds: o => medsView.open(o), openCar: o => carView.open(o), openScan: () => scanView.open(), openMemory: () => memoryView.open(), ...(talk ? {} : { openHello: () => viaVoice ? interview.start(tellHello) : void helloView.open() }), openFile: () => fileView.open(),
+  openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openBills: o => billsView.open(o), openWarranty: o => warView.open(o), openMeds: o => medsView.open(o), openCar: o => carView.open(o), openScan: () => scanView.open(), openMemory: () => memoryView.open(), ...(talk ? {} : { openHello: () => viaVoice ? interview.start(tellHello) : void helloView.open() }), openFile: () => fileView.open(),
   screen: on => on ? (screenView.available && screenView.open(), screenView.available) : screenView.stop(),
   openEvent: o => eventsView.open(o),
   openSafety: () => safety.open(),
@@ -260,7 +265,7 @@ async function ask(text, photo = null, agentId = null) {
   const ai = aiAvailable();
   const direct = findSkills(text).find(m => !(isClaudeHost && m.skill.online) && (typeof m.skill.direct === 'function' ? m.skill.direct(m.input) : m.skill.direct));
   if (direct && !agentId && !photo && !(direct.skill.ui && camera.on)) { // z aparatem „przetłumacz” dotyczy obrazu
-    try { const r = await direct.skill.run(direct.input, ctx); if (mine === turn) { remember(text, r.say); answer(text, r); } }
+    try { const r = await direct.skill.run(direct.input, ctx); if (mine === turn) { if (!direct.skill.private) remember(text, r.say); answer(text, r); } }
     catch (e) { console.warn(e); if (mine === turn) answer(text, { say: explainError(e) }); }
     return;
   }
@@ -389,7 +394,7 @@ function ring(text, noteId, due) {
 }
 $('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
 if (!talk) watchAlarms(text => ring(text));
-if (!talk) watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text), onMorning: () => { closeAll(); ask('Skrót dnia'); } }).catch(console.warn);
+if (!talk) watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text), onMorning: () => { closeAll(); ask('Skrót dnia'); }, onWeekly: () => { closeAll(); ask('Podsumowanie tygodnia'); } }).catch(console.warn);
 const meetings = watchMeetings({ onDue: t => { if ($('dlg-alarm').open) return false; ring(t, undefined, { ids: [], once: true }); }, onData: () => widget.refresh?.() }); eventWatchers.push(() => meetings.load());
 if (isNative && !talk) { moveChannel().then(refreshMeetings).then(async () => (await import('@capacitor/local-notifications')).LocalNotifications.deleteChannel({ id: 'przypomnienia' })).catch(console.warn); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMeetings().catch(console.warn); }); }
 
@@ -417,11 +422,12 @@ const ear = createEar({
   onWake: q => { if (!shown) return hiddenTalk?.(q || undefined); closeAll(); if (q) { viaVoice = true; ask(q); } else setTimeout(() => { if (state === 'idle') listen(); }, greet()); },
 });
 const morningNow = () => ask('Skrót dnia');
-if (!talk) watchMorning({ idle: () => state === 'idle', tell: morningNow });
-const findView = createFind({ go: w => w === 'notes' ? notebook.open() : w === 'reminders' ? remindersView.open() : w === 'dates' ? datesView.open() : w === 'docs' ? docsView.open() : w === 'bills' ? billsView.open() : w === 'meds' ? medsView.open() : w === 'car' ? carView.open() : w === 'memory' ? memoryView.open() : typeof w === 'string' ? listsView.open(w) : clientsView.open(w) });
+if (!talk) watchMorning({ idle: () => state === 'idle', tell: morningNow, week: () => ask('Podsumowanie tygodnia') });
+const findView = createFind({ go: w => w === 'notes' ? notebook.open() : w === 'reminders' ? remindersView.open() : w === 'dates' ? datesView.open() : w === 'docs' ? docsView.open() : w === 'bills' ? billsView.open() : w === 'meds' ? medsView.open() : w === 'car' ? carView.open() : w === 'warranty' ? warView.open() : w === 'memory' ? memoryView.open() : typeof w === 'string' ? listsView.open(w) : clientsView.open(w) });
 const datesView = createDates({ onWish: () => ask('Napisz życzenia urodzinowe') }), habitsView = createHabits(), fileView = createAskFile({ ready: aiAvailable, explain: explainError, before: () => interrupt() });
 $('btn-find').onclick = () => findView.open(); $('btn-dates').onclick = () => datesView.open(); $('btn-habits').onclick = () => habitsView.open(); $('btn-file').onclick = () => fileView.open();
-const planAll = () => { for (const f of [planDates, planBills, planCar]) f().catch(console.warn); }; if (!talk) { planAll(); setInterval(planAll, 6 * 36e5); }
+const planAll = () => { for (const f of [planDates, planBills, planCar, planWar]) f().catch(console.warn); }; if (!talk) { planAll(); setInterval(planAll, 6 * 36e5); let soon = 0; store.watch(k => { if (k === 'facts') { clearTimeout(soon); soon = setTimeout(() => planDates().catch(console.warn), 1500); } }); } // nowa podpowiedź prezentu zmienia przypomnienie
+const warView = createWarranty(); $('btn-war').onclick = () => warView.open();
 const billsView = createBills(), medsView = createMeds(), carView = createCar(), scanView = createScan(); $('btn-bills').onclick = () => billsView.open(); $('btn-meds').onclick = () => medsView.open(); $('btn-car').onclick = () => carView.open(); $('btn-scan').onclick = () => scanView.open();
 const helloView = createHello({ tell: say => answer('', { say, gesture: 'wave' }) }); $('hi-voice').hidden = isClaudeHost; $('hi-voice').onclick = () => { $('dlg-hello').close(); interrupt(); viaVoice = hearing.available; answer('', interview.start(tellHello)); }; $('mem-hello').onclick = () => { $('dlg-memory').close(); helloView.open(); };
 if (!talk && !isClaudeHost && !helloDone()) { const b = (t, f) => Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: t, onclick: () => { show(null, 'O czym porozmawiamy?'); f(); } }); $('links').append(b('Poznajmy się', () => helloView.open()), b('Nie teraz', skipHello)); }
@@ -429,6 +435,8 @@ const memoryView = createMemory({ ctx }); $('btn-memory').onclick = () => memory
 const workView = createWork(); $('btn-work').onclick = $('btn-work-now').onclick = () => workView.open(); $('btn-park').onclick = () => ask('Gdzie zaparkowałem?');
 $('btn-spend').onclick = () => ask('Pokaż wydatki');
 $('morning').onchange = e => setMorning(e.target.value).then(() => { $('morning-info').textContent = settings.morning ? isNative ? 'O tej godzinie przyjdzie powiadomienie.' : 'Opowiem Ci o dniu, jeśli będę wtedy włączony.' : 'Wyłączony.'; }, x => { $('morning-info').textContent = x.message; e.target.value = settings.morning; });
+$('weekly').onchange = $('weeklyDay').onchange = () => setWeekly($('weekly').value, Number($('weeklyDay').value)).then(() => { $('weekly-info').textContent = settings.weekly ? isNative ? 'O tej godzinie przyjdzie powiadomienie.' : 'Opowiem Ci o tygodniu, jeśli będę wtedy włączony.' : 'Wyłączone.'; }, x => { $('weekly-info').textContent = x.message; $('weekly').value = settings.weekly; });
+for (const id of ['home', 'work']) $(`addr-${id}`).onchange = async e => { const address = e.target.value.trim(); try { putPlace(id, address ? { address, ...await pointFor(address) } : null); $('addr-info').textContent = address ? `Zapisane. Powiedz „Nawiguj do ${id === 'home' ? 'domu' : 'pracy'}”.` : 'Usunięte.'; } catch (x) { console.warn(x); $('addr-info').textContent = x.message; } };
 $('btn-topics').hidden = isClaudeHost;
 $('btn-agents').onclick = showAgents;
 $('btn-clear').onclick = () => { clearHistory(); $('dlg-history').close(); };
@@ -467,7 +475,7 @@ let login = null, syncNote = '';
 const sync = isClaudeHost || talk ? null : createSync({
   always: Boolean(desktop), onState: t => { syncNote = t; showAccount(); },
   after: async () => { try { const r = await vaultSync(); if (r.note) keysNote = r.note; if (r.changed) keysChanged(); } catch (e) { console.warn(e); keysNote = e instanceof TypeError ? '' : e.message; } showKeys(); },
-  onChange: () => { quiet(); notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); for (const [id, v] of [['dates', datesView], ['bills', billsView], ['meds', medsView], ['car', carView], ['memory', memoryView]]) if ($(`dlg-${id}`).open) v.refresh(); planAll(); },
+  onChange: () => { quiet(); notebook.refresh(); listsView.refresh(); if ($('dlg-rem').open) remindersView.refresh(); for (const [id, v] of [['dates', datesView], ['bills', billsView], ['meds', medsView], ['car', carView], ['war', warView], ['memory', memoryView]]) if ($(`dlg-${id}`).open) v.refresh(); planAll(); },
 });
 // Wspólne klucze: zaszyfrowany plik na Dysku, włączany osobno.
 let keysNote = '';
@@ -509,7 +517,7 @@ $('acc-sync').onclick = () => sync.run();
 $('acc-pin').onclick = () => navigator.clipboard.writeText($('acc-pin').textContent).catch(() => {});
 
 // ---- ustawienia
-const FIELDS = ['agentName', 'userName', 'city', 'voice', 'rate', 'handsFree', 'aiEnabled', 'provider', 'apiKey', 'model', 'geminiKey', 'geminiModel', 'deepseekKey', 'deepseekModel', 'openrouterKey', 'openrouterModel', 'openrouterFree', 'vtKey', 'googleSyncId', 'googleSyncSecret', 'googleClientId'];
+const FIELDS = ['style', 'byName', 'agentName', 'userName', 'city', 'voice', 'rate', 'handsFree', 'aiEnabled', 'provider', 'apiKey', 'model', 'geminiKey', 'geminiModel', 'deepseekKey', 'deepseekModel', 'openrouterKey', 'openrouterModel', 'openrouterFree', 'vtKey', 'googleSyncId', 'googleSyncSecret', 'googleClientId'];
 function applyName() { $('name').textContent = settings.agentName; }
 function showProvider() { for (const b of document.querySelectorAll('[data-provider]')) b.hidden = b.dataset.provider !== settings.provider && !(desktop && b.dataset.provider === 'gemini'); }
 // Lista modeli: OpenRouter ma ich setki, więc na górze polecane.
@@ -551,6 +559,7 @@ $('btn-settings').onclick = () => { onlyPart(); gates(); showPermissions($('perm
   $('redirect').textContent = redirectUri();
   $('google-state').textContent = googleReady() ? 'Połączony, tylko do odczytu.' : 'Niepołączony. Potrzebny jest darmowy identyfikator z Google Cloud, instrukcja jest w pliku README.';
   $('btn-google').textContent = googleReady() ? 'Rozłącz' : 'Połącz kalendarz główny';
+  $('weekly').value = settings.weekly; $('weeklyDay').value = String(settings.weeklyDay); $('weekly-info').textContent = ''; for (const id of ['home', 'work']) $(`addr-${id}`).value = placeOf(id)?.address ?? ''; $('addr-info').textContent = '';
   $('morning').value = settings.morning; $('morning-info').textContent = ''; $('dlg-settings').showModal();
 };
 for (const f of FIELDS) $(f).addEventListener('change', e => {

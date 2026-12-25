@@ -8,6 +8,7 @@ import { line } from './skills/important.js';
 import { allExpenses, money } from './expenses.js';
 import { line as billLine, openBills } from './bills.js';
 import { allMeds, line as medLine } from './meds.js';
+import { allWar, line as warLine } from './warranty.js';
 import { allCar, describe } from './car.js';
 import { allFacts, describe as factText } from './memory.js';
 import { norm } from './skills/util.js';
@@ -24,6 +25,7 @@ export function search(q) {
   for (const d of allDates()) add('Ważna data', line(d), '', 'dates');
   for (const b of openBills()) add('Rachunek', billLine(b), '', 'bills');
   for (const m of allMeds()) add('Lek', medLine(m), '', 'meds');
+  for (const w of allWar()) add('Gwarancja', warLine(w), w.shop ?? '', 'warranty');
   for (const f of allFacts()) add('Pamięć', factText(f), f.phone ?? '', 'memory');
   for (const e of allCar()) add('Auto', describe(e), day(e.at), 'car');
   for (const e of allExpenses().slice().reverse()) add('Wydatek', `${money(e.amount, e.currency)}${e.what ? `, ${e.what}` : ''}`, day(e.at), null);
@@ -33,7 +35,7 @@ export function search(q) {
 export function createFind({ go }) {
   let timer = 0;
   function paint() {
-    const q = $('find-q').value.trim(), hit = search(q); $('find-info').textContent = !q ? 'Szukam w notatkach, listach, przypomnieniach, klientach, datach, wydatkach, rachunkach, lekach i dzienniku auta.' : hit.length ? `Znalezione: ${hit.length}.` : 'Nic nie znalazłem.';
+    const q = $('find-q').value.trim(), hit = search(q); $('find-info').textContent = !q ? 'Szukam w notatkach, listach, przypomnieniach, klientach, datach, wydatkach, rachunkach, lekach, gwarancjach i dzienniku auta.' : hit.length ? `Znalezione: ${hit.length}.` : 'Nic nie znalazłem.';
     $('find-list').replaceChildren(...hit.slice(0, 60).map(h => { const b = Object.assign(document.createElement(h.go ? 'button' : 'div'), { className: 'hit' }), k = Object.assign(document.createElement('small'), { textContent: h.kind }), t = Object.assign(document.createElement('span'), { textContent: h.text }), s = Object.assign(document.createElement('small'), { textContent: h.small ?? '' }); b.append(k, t, s); if (h.go) { b.type = 'button'; b.onclick = () => { if (h.full && !b.dataset.open) { b.dataset.open = 1; s.textContent = h.full; s.className = 'full'; return; } $('dlg-find').close(); go(h.go); }; } return b; }));
   }
   $('find-q').oninput = () => { clearTimeout(timer); timer = setTimeout(paint, 120); }; $('find-form').onsubmit = e => { e.preventDefault(); paint(); };

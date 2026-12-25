@@ -48,6 +48,7 @@
 
 <dialog id="dlg-menu"><form method="dialog"><h2>Menu</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form><a id="menu-new" class="new-version" target="_blank" rel="noopener" hidden></a>
 <div class="row tabs" role="tablist" aria-label="Menu"><button type="button" role="tab" id="tab-codzienne" data-tab="codzienne" aria-controls="panel-codzienne">Na co dzień</button><button type="button" role="tab" id="tab-ai" data-tab="ai" aria-controls="panel-ai">AI</button><button type="button" role="tab" id="tab-ustawienia" data-tab="ustawienia" aria-controls="panel-ustawienia">Ustawienia</button></div><div id="menu">
+  <div id="favs"><div class="row head"><h3 id="fav-title" role="status">Ulubione</h3><button type="button" class="mini" id="fav-edit">Przypnij ulubione</button></div><div class="tiles" id="fav-list"></div></div>
   <div role="tabpanel" id="panel-codzienne" data-panel="codzienne" aria-labelledby="tab-codzienne">
     <h3>Plan</h3><div class="tiles">
       <button type="button" id="btn-rem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg>Przypomnienia</button>
@@ -66,6 +67,7 @@
     </div>
     <h3>Pieniądze, praca i auto</h3><div class="tiles">
       <button type="button" id="btn-bills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 6.500a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v5M4.500 6.500v11a1 1 0 0 0 1 1h6M4.500 9.500h15M8.500 3.500v3.500m7-3.500v3.500M14 17.500l2.200 2.200 4.300-4.700"/></svg>Rachunki</button>
+      <button type="button" id="btn-war"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l7 2.500v5.500c0 4.300-2.900 7.500-7 9-4.100-1.500-7-4.700-7-9V6zM9 12l2.200 2.200L15.200 10"/></svg>Gwarancje</button>
       <button type="button" id="btn-spend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 7.500h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1zM4.500 7.500l10-3v3M15.500 13.500h4"/></svg>Wydatki</button>
       <button type="button" id="btn-work"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.500" r="7"/><path d="M12 9.500v4l2.500 1.500M9.500 3.500h5M12 3.500v3"/></svg>Czas pracy</button>
       <button type="button" id="btn-car"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 12.500l1.600-4.700a1.800 1.800 0 0 1 1.700-1.300h8.400a1.800 1.800 0 0 1 1.700 1.300l1.600 4.700v5h-15zM4.500 12.500h15M6 17.500v2M18 17.500v2M7.500 15h1.500M15 15h1.500"/></svg>Auto</button>
@@ -146,6 +148,15 @@
     <div class="pair"><label>Powtarzanie<select id="bl-every"><option value="0">Jeden raz</option><option value="1">Co miesiąc</option><option value="2">Co 2 miesiące</option><option value="3">Co 3 miesiące</option><option value="6">Co pół roku</option><option value="12">Co rok</option></select></label><label>Przypomnij<select id="bl-lead"><option value="1">dzień wcześniej</option><option value="3">3 dni wcześniej</option><option value="7">tydzień wcześniej</option></select></label></div>
     <div class="row"><button type="submit" class="primary" id="bl-save">Dodaj rachunek</button><button type="button" id="bl-cancel" hidden>Anuluj</button></div></form>
   <p id="bl-info" role="status"></p><button type="button" class="plain" id="bl-undo" hidden>Cofnij</button><div id="bl-list"></div>
+</dialog>
+<dialog id="dlg-war"><form method="dialog"><h2>Gwarancje i paragony</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <form id="war-form"><label>Co kupiono<input id="war-name" type="text" autocomplete="off" placeholder="np. pralka"></label>
+    <div class="pair"><label>Data zakupu<input id="war-date" type="date"></label><label>Gwarancja<select id="war-months"><option value="0">Tylko paragon</option><option value="6">Pół roku</option><option value="12">Rok</option><option value="24">2 lata</option><option value="36">3 lata</option><option value="60">5 lat</option><option value="120">10 lat</option></select></label></div>
+    <label>Sklep (niekoniecznie)<input id="war-shop" type="text" autocomplete="off"></label>
+    <input id="war-pick" type="file" accept="image/*" hidden><div class="row"><button type="button" id="war-shot">Dodaj zdjęcie paragonu</button></div>
+    <div class="row"><button type="submit" class="primary" id="war-save">Zapisz</button><button type="button" id="war-cancel" hidden>Anuluj</button></div></form>
+  <p id="war-info" role="status"></p><div id="war-view" hidden><img id="war-img" alt=""><button type="button" class="plain" id="war-out" hidden>Zapisz zdjęcie</button></div><div id="war-list"></div>
+  <p>Przypomnę miesiąc i tydzień przed końcem gwarancji. Zdjęcia zostają w urządzeniu, a po zalogowaniu kontem Google trafiają też na Twój Dysk.</p>
 </dialog>
 <dialog id="dlg-meds"><form method="dialog"><h2>Zapas leków</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <p>Po każdym „Zrobione” odejmuję dawkę. Gdy zostanie zapas na tydzień, dam znać i dopiszę lek do zakupów.</p>
@@ -361,6 +372,9 @@
     <label>Twoje imię<input id="userName" maxlength="30" autocomplete="given-name"></label>
     <h3>Kontakty awaryjne</h3><div id="sos-box"></div><p id="sos-info" role="status"></p><p>Do nich przygotuję SMS z lokalizacją, gdy powiesz „Miałem wypadek” albo „Wyślij moją lokalizację”.</p>
     <label>Poranny skrót dnia o godzinie (puste pole wyłącza)<input id="morning" type="time"></label><p id="morning-info" role="status"></p>
+    <label>Podsumowanie tygodnia o godzinie (puste pole wyłącza)<input id="weekly" type="time"></label><label>Dzień podsumowania<select id="weeklyDay"><option value="0">niedziela</option><option value="1">poniedziałek</option><option value="5">piątek</option><option value="6">sobota</option><option value="2">wtorek</option><option value="3">środa</option><option value="4">czwartek</option></select></label><p id="weekly-info" role="status"></p>
+    <h3>Jak mam odpowiadać</h3><label>Długość odpowiedzi<select id="style"><option value="short">Krótko</option><option value="">Zwyczajnie</option><option value="long">Dokładnie</option></select></label><label class="check"><input id="byName" type="checkbox">Zwracaj się do mnie po imieniu</label>
+    <h3>Dom i praca</h3><label>Adres domu<input id="addr-home" maxlength="120" autocomplete="street-address" placeholder="np. Długa 5, Kraków"></label><label>Adres pracy<input id="addr-work" maxlength="120" autocomplete="off"></label><p id="addr-info" role="status"></p>
     <label>Twoje miasto (do pogody)<input id="city" maxlength="60" placeholder="np. Kraków"></label>
   </fieldset>
   <fieldset data-part="glos"><legend>Głos</legend>

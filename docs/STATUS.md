@@ -11,7 +11,7 @@
 - Przypomnienia cykliczne: leki, rachunki, „Zrobione” i „Za 10 minut”
 - Bezpieczeństwo: ocena wiadomości i linków, CERT Polska, pliki w VirusTotal
 - Tłumacz tekstów, dyktowania i nagrań
-- Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, pamięć, ważne daty i czas pracy
+- Opcjonalne konto Google: wspólne notatki, listy, przypomnienia, tematy, klienci, wydatki, rachunki, zapas leków, dziennik auta, pamięć, ważne daty, czas pracy, gwarancje i adresy domu i pracy
 - Stawka godzinowa, zestawienie czasu pracy w Wordzie, Start i Stop na widżecie Androida
 - Przypomnienia: odkładanie na dowolny termin, pilnowanie do potwierdzenia, spotkania z dnia i powiadomienie pół godziny wcześniej (APK)
 - Widżet: Android (plan dnia, mikrofon), Windows i Mac (okienko na pulpicie, ze spotkaniami po połączeniu kalendarza)
@@ -50,6 +50,12 @@
 - Dwie AI naraz z przełączaniem, „Sprawdź klucz”, wspólne klucze zaszyfrowane hasłem (`src/vault.js`), ponawianie przy błędzie 503
 - Klepsydra na twarzy i ikonce oraz opis czekania na AI (`src/wait.js`)
 - Kopia zapasowa w jednym pliku, sprawdzanie nowej wersji
+- Ulubione na górze menu, osobne na każdym urządzeniu (`src/menu.js`)
+- Adresy domu i pracy z trasą i odległością w linii prostej (`src/places.js`, `src/skills/home.js`)
+- Podsumowanie tygodnia na żądanie i o stałej porze, domyślnie wyłączone (`src/skills/weekly.js`)
+- Podpowiedzi prezentów, także w przypomnieniu przed urodzinami (`src/gifts.js`)
+- Styl odpowiedzi: krótko, dokładniej, po imieniu
+- Gwarancje i paragony ze zdjęciem, także na Dysku Google (`src/warranty.js`)
 
 ## Do zrobienia
 - Przesuwanie i odwoływanie spotkań w telefonie
@@ -77,7 +83,10 @@
 - Nagrywanie ekranu i zgody systemu na prawdziwym Macu i Windowsie (sprawdzone na Linuksie)
 - Rozumienie mowy i „Hej Miko” z prawdziwym głosem i mikrofonem, na Windowsie i Macu (sprawdzone na Linuksie z głosem syntetycznym)
 - Powiadomienie porannego skrótu na prawdziwym telefonie
-- Powiadomienie o nowej wersji przy zamkniętym Miku na prawdziwym telefonie
+- Powiadomienie o nowej wersji przy zamkniętym Miku na prawdziwym telefonie (1.22.0 to pierwsza wersja, o której 1.21.0 powinien powiadomić)
+- Powiadomienie podsumowania tygodnia na prawdziwym telefonie
+- Odległość do domu i pracy na prawdziwym telefonie
+- Zdjęcia paragonów na prawdziwym Dysku Google i na prawdziwym telefonie
 - GPS, adres, okno SMS, otwieranie nawigacji i urodziny z kontaktów na prawdziwym telefonie
 - Pytania o prawdziwy PDF z prawdziwym kluczem AI (sprawdzone na udawanym serwerze)
 - Wstawianie hasła na prawdziwych stronach logowania
