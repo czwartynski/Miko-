@@ -11,7 +11,8 @@ function pickVoice(lang) {
 }
 
 export function createSpeaker({ lipsync, onStart, onIdle }) {
-  let claude = null, native = null, queue = [], busy = false, open = false, gen = 0, muted = false;
+  let claude = null, native = null, queue = [], busy = false, open = false, gen = 0, muted = false, paused = false, current = '';
+  const hush = () => { globalThis.speechSynthesis?.cancel(); claude?.stop()?.catch?.(() => {}); native?.stopSpeaking(); lipsync.stop(); };
 
   const browserSay = (text, lang = 'pl-PL') => new Promise(done => {
     const synth = globalThis.speechSynthesis;
@@ -49,17 +50,17 @@ export function createSpeaker({ lipsync, onStart, onIdle }) {
   };
 
   async function pump() {
-    if (busy) return;
+    if (busy || paused) return;
     busy = true; const mine = gen;
     while (queue.length && mine === gen) {
-      const text = queue.shift();
+      const text = current = queue.shift();
       onStart();
       if (muted) continue;
       const ok = await (claude ? claudeSay(text) : native ? nativeSay(text) : browserSay(text));
       if (!ok && mine === gen) await new Promise(r => setTimeout(r, 250));
     }
     if (mine !== gen) return;
-    busy = false;
+    busy = false; current = '';
     if (!open) onIdle();
   }
 
@@ -86,8 +87,11 @@ export function createSpeaker({ lipsync, onStart, onIdle }) {
     },
     begin() { this.stop(); open = true; },
     push(text) { const t = text.trim(); if (/[\p{L}\d]/u.test(t)) { queue.push(t); pump(); } },
-    end() { open = false; if (!busy && !queue.length) onIdle(); },
-    stop() { gen++; queue = []; busy = false; open = false; globalThis.speechSynthesis?.cancel(); claude?.stop()?.catch?.(() => {}); native?.stopSpeaking(); lipsync.stop(); },
+    end() { open = false; if (!busy && !queue.length && !paused) onIdle(); },
+    // Wstrzymanie: po wznowieniu Miko powtarza od początku zdanie, w którym przerwał.
+    pause() { if (paused) return; paused = true; if (busy) { gen++; busy = false; if (current) queue.unshift(current); hush(); } },
+    resume() { if (!paused) return; paused = false; if (queue.length) pump(); else if (!open) onIdle(); },
+    stop() { gen++; queue = []; busy = false; open = false; paused = false; current = ''; hush(); },
   };
 }
 

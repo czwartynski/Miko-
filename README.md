@@ -157,6 +157,10 @@ Lokalnie: `npm run build && cd desktop && npm ci && npm start`.
 - **Czas pracy**: przycisk Start i Stop, stawka godzinowa osobno dla każdego klienta, poprawianie wpisów, sumy miesięczne i zestawienie w Wordzie (`src/work.js`). Na Androidzie Start i Stop są też na widżecie: naciśnięcia czekają w telefonie, aż aplikacja je zapisze (`MikoWidget.java`, `src/widget.js`).
 - **Zakupy dla kogoś i od kogoś**: „Wyślij listę zakupów do Anny”, „Udostępnij osobie” albo komunikator. Otrzymaną wiadomość udostępnia się do Mika lub wkleja, a on dopisuje brakujące produkty (`src/share-list.js`).
 
+## Stop, wstrzymaj, anuluj, ponów
+
+Główny przycisk pokazuje, co zrobi: mikrofon zaczyna słuchać, kwadrat kończy słuchanie albo mówienie, krzyżyk anuluje zadanie. Obok jest „Wstrzymaj” i „Wznów”, a podczas słuchania krzyżyk, który porzuca wypowiedź. Wstrzymane zadanie nie wykonuje kolejnych kroków. Gdy AI jest zajęta albo nie ma internetu, pojawia się „Ponów” (działa też słowo „Ponów”).
+
 ## Dom, tydzień, prezenty, styl i gwarancje
 
 Wszystko działa bez AI.

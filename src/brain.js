@@ -39,7 +39,7 @@ async function askClaudeAi(text, { onText, signal, extra, agent, ctx, hostCalend
     name: s.name, description: s.description, inputSchema: s.inputSchema,
     async execute(input) {
       if (s.name === 'kalendarz_google') return hostCalendar(input);
-      const r = await s.run(input, ctx); if (r.links) links.push(...r.links);
+      await ctx.ready?.(); const r = await s.run(input, ctx); if (r.links) links.push(...r.links);
       return r.data ?? r.say;
     },
   }));
@@ -69,7 +69,7 @@ async function askApi(text, { onText, onWait, signal, ctx, agent, image }) {
   const tools = skillsFor(agent, skills).map(s => betaTool({
     name: s.name, description: s.description, inputSchema: s.inputSchema,
     run: async input => {
-      const r = await s.run(input, ctx);
+      await ctx.ready?.(); const r = await s.run(input, ctx);
       if (r.links) links.push(...r.links);
       return JSON.stringify(r.data ?? r.say);
     },
@@ -159,6 +159,8 @@ export async function checkKey(provider) {
 
 // Przeciążenie albo awaria po stronie dostawcy. Claude potrafi zgłosić je także w trakcie odpowiedzi, wtedy bez numeru błędu.
 export const serverTrouble = e => e?.status >= 500 || /overloaded_error/.test(`${e?.type ?? ''} ${e?.error?.error?.type ?? ''} ${e?.message ?? ''}`);
+// Kłopot, który może sam minąć: warto pokazać „Ponów”.
+export const canRetry = e => serverTrouble(e) || e?.status === 429 || e?.status === 408 || e?.code === 'rate_limited' || /^(TimeoutError|APIConnectionError|APIConnectionTimeoutError)$/.test(e?.name) || e instanceof TypeError || globalThis.navigator?.onLine === false;
 const noMoney = e => e?.status === 402 || (e?.status === 400 && /credit/i.test(e.message));
 export function explainError(e) {
   if (e?.status === 401) return 'Klucz API jest nieprawidłowy. Sprawdź go w ustawieniach.';

@@ -55,6 +55,7 @@
 - Podsumowanie tygodnia na żądanie i o stałej porze, domyślnie wyłączone (`src/skills/weekly.js`)
 - Podpowiedzi prezentów, także w przypomnieniu przed urodzinami (`src/gifts.js`)
 - Styl odpowiedzi: krótko, dokładniej, po imieniu
+- Przycisk mikrofonu zamienia się w stop lub krzyżyk; wstrzymywanie, anulowanie i „Ponów” przy zajętej AI (`src/main.js`)
 - Gwarancje i paragony ze zdjęciem, także na Dysku Google (`src/warranty.js`)
 
 ## Do zrobienia

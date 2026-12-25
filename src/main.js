@@ -6,7 +6,7 @@ import { createSpeaker, polishVoices, sentenceSplitter } from './voice-out.js';
 import { settings, saveSettings, store } from './settings.js';
 import { findSkills } from './skills/index.js';
 import { watchAlarms } from './skills/alarm.js';
-import { serverTrouble, checkKey, aiAvailable, askAI, clearHistory, explainError, getHistory, remember, translateText, useClaudeSample } from './brain.js';
+import { canRetry, checkKey, aiAvailable, askAI, clearHistory, explainError, getHistory, remember, translateText, useClaudeSample } from './brain.js';
 import { createWait } from './wait.js';
 import { expand } from './memory.js';
 import { geocode } from './skills/weather.js';
@@ -83,11 +83,28 @@ try { if (!talk) android = createAndroid($('stage')); }
 catch (e) { console.error(e); $('stage').hidden = true; } // telefon bez WebGL: zostaje rozmowa
 
 const wait = createWait({ text: $('wait'), status: $('status'), face: on => android?.setWaiting(on), button: $('wait-stop') });
-$('wait-stop').onclick = () => { interrupt(); show(null, 'Przerwane. O co chcesz zapytać?'); };
+$('wait-stop').onclick = () => cancel();
+// Główny przycisk pokazuje, co zrobi: mikrofon (zacznij), stop (przestań słuchać albo mówić), krzyżyk (anuluj zadanie). Obok: wstrzymaj, wznów albo porzuć nagraną wypowiedź.
+let hold = null, holdable = true, ending = false, single = false, redo = null; // hold: obietnica, na którą czeka wstrzymane zadanie
+const ICONS = { listening: ['stop', 'Przestań słuchać', 'x', 'Anuluj, nie odpowiadaj'], thinking: ['x', 'Anuluj', 'pause', 'Wstrzymaj'], speaking: ['stop', 'Przestań mówić', 'pause', 'Wstrzymaj'] };
+function buttons() {
+  const [icon, label, side, sideLabel] = ICONS[state] ?? ['mic', 'Mów'], put = (b, i, t) => { b.dataset.icon = i; b.title = t; b.setAttribute('aria-label', t); };
+  put($('btn-mic'), icon, label); $('btn-side').hidden = !side || (side === 'pause' && !holdable); if (side) hold ? put($('btn-side'), 'play', 'Wznów') : put($('btn-side'), side, sideLabel);
+}
+const release = () => { const h = hold; hold = null; h?.free(); };
+const ready = async signal => { while (hold) await hold.wait; signal?.throwIfAborted(); };
+function pauseTask() {
+  if (hold || !holdable || !/^(thinking|speaking)$/.test(state)) return;
+  let free; const gate = new Promise(r => { free = r; }); hold = { wait: gate, free }; clearTimeout(dialing); dialing = 0; // wstrzymane połączenie samo nie ruszy
+  speaker.pause(); wait.hold(true); $('status').textContent = 'Wstrzymane'; buttons();
+}
+function resumeTask() { release(); wait.hold(false); $('status').textContent = STATUS[state]; buttons(); speaker.resume(); }
+function cancel() { if (abort) abort.cancelled = true; interrupt(); show(null, 'Anulowane. O co chcesz zapytać?'); }
+const again = run => { redo = run; return [{ label: 'Ponów', run }]; };
 function setState(s) {
   state = s; document.body.dataset.state = s; if (s !== 'thinking') wait.stop();
   $('status').textContent = STATUS[s];
-  $('btn-mic').setAttribute('aria-label', s === 'idle' || s === 'error' ? 'Mów' : 'Przerwij');
+  if (s === 'idle' || s === 'listening') { release(); holdable = true; } if (hold) $('status').textContent = 'Wstrzymane'; buttons();
   android?.setState(s);
 }
 const plain = s => s.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
@@ -112,12 +129,12 @@ const lipsync = createLipsync((o, w) => android?.setMouth(o, w));
 const speaker = createSpeaker({
   lipsync,
   onStart: () => { if (state !== 'speaking') setState('speaking'); },
-  onIdle: () => { if (state === 'listening') return; setState('idle'); if (settings.handsFree && viaVoice && !document.hidden) listen(true); },
+  onIdle: () => { if (state === 'listening') return; setState('idle'); if (settings.handsFree && viaVoice && !single && !document.hidden) listen(true); },
 });
 const sink = () => (notebook.dictating ? notebook : translator.dictating ? translator : null); // kto teraz zbiera podyktowany tekst
 const hearing = createHearing({
   onPartial: t => { const s = sink(); if (s) return s.partial(t); $('you').textContent = t; },
-  onDone: t => { const s = sink(); if (s) return s.done(t); if (t) ask(t); else { viaVoice = false; setState('idle'); if (!follow) show('', 'Nic nie usłyszałem. Dotknij mikrofonu, gdy zechcesz porozmawiać.'); } },
+  onDone: t => { const s = sink(); if (s) return s.done(t); if (t) ask(t); else { viaVoice = false; setState('idle'); if (ending) { if (!follow) show('', 'Dobrze, już nie słucham.'); } else if (!follow) show('', 'Nic nie usłyszałem. Dotknij mikrofonu, gdy zechcesz porozmawiać.'); } },
   onError: why => {
     const message = { denied: 'Nie mam dostępu do mikrofonu. Zezwól na niego w ustawieniach albo napisz do mnie.', network: 'Rozpoznawanie mowy potrzebuje internetu.', nomic: 'Nie widzę mikrofonu. Napisz do mnie.', key: 'Klucz Gemini jest nieprawidłowy. Sprawdź go w ustawieniach.' }[why];
     const s = sink(); if (s) return s.failed(message);
@@ -130,7 +147,7 @@ if (isNative) { hearing.useNative(Assistant); speaker.useNative(Assistant); }
 
 let follow = false; // dalszy ciąg rozmowy: poprzednia odpowiedź zostaje na ekranie
 function listen(next = false) {
-  speaker.stop();
+  speaker.stop(); ending = single = false;
   if (hearing.start()) { follow = next === true; viaVoice = true; setState('listening'); android?.gesture(null); if (!follow) show('', 'Słucham…'); return; }
   $('text').focus();
   show(null, NO_MIC); if (ear.available) $('links').append(Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Włącz rozumienie mowy', onclick: () => { if (!$('dlg-settings').open) $('btn-settings').click(); ear.open(); } }));
@@ -166,7 +183,7 @@ let dialing = 0;
 function dial({ name, number: raw }) {
   const number = cleanNumber(raw);
   clearTimeout(dialing); const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Nie dzwoń' }), now = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: `Zadzwoń teraz: ${raw}` });
-  const go = async () => { clearTimeout(dialing); b.remove(); now.remove(); try { if (isNative) await Assistant.call({ number }); else window.open(`tel:${number}`, '_blank', 'noopener'); } catch (e) { console.warn(e); show('', e.message); } };
+  const go = async () => { clearTimeout(dialing); dialing = 0; b.remove(); now.remove(); try { if (isNative) await Assistant.call({ number }); else window.open(`tel:${number}`, '_blank', 'noopener'); } catch (e) { console.warn(e); show('', e.message); } };
   b.onclick = () => { clearTimeout(dialing); interrupt(); show('', `Nie dzwonię: ${name}.`); }; now.onclick = go; $('links').append(b, now);
   if (isNative) dialing = setTimeout(() => { speaker.stop(); go(); }, 3000);
 }
@@ -174,10 +191,12 @@ function dial({ name, number: raw }) {
 let billShot = false;
 function scanBill() { if (!aiAvailable()) return show('', 'Do odczytu rachunku potrzebuję modułu AI. Włączysz go w ustawieniach.'); billShot = true; $('bill-pick').click(); }
 $('bill-pick').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f || !billShot) return; billShot = false; interrupt(); const mine = turn, ctl = abort = new AbortController(); setState('thinking'); show('', 'Czytam rachunek.');
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !billShot) return; billShot = false; billFrom(f); };
+async function billFrom(f) {
+  interrupt(); const mine = turn, ctl = abort = new AbortController(); holdable = false; setState('thinking'); show('', 'Czytam rachunek.');
   try { await readBill(await fileToJpeg(f, 1800), { signal: ctl.signal, done: (n, say) => answer('', { say }) }); if (mine === turn) { setState('idle'); show('', ''); } }
-  catch (x) { if (mine !== turn) return; console.warn(x); setState('idle'); show('', explainError(x)); }
-};
+  catch (x) { if (mine !== turn) return; console.warn(x); setState('idle'); if (canRetry(x)) answer('', { say: explainError(x), picks: again(() => billFrom(f)) }); else show('', explainError(x)); }
+}
 async function backup() {
   const info = t => { $('bk-info').textContent = t; if (!$('dlg-settings').open) show('', t); }; info('Przygotowuję kopię.');
   try { const ok = await putFile(new Blob([JSON.stringify(await makeBackup($('bk-audio').checked))], { type: 'application/json' }), `Miko-kopia-${localDate(new Date())}.json`); info(ok === false ? 'Kopia nie została zapisana.' : 'Kopia gotowa. Trzymaj plik w bezpiecznym miejscu.'); } catch (e) { console.warn(e); info(e.message); }
@@ -201,9 +220,9 @@ $('upd').hidden = !isNative && !desktop; $('updates').checked = settings.updates
 $('btn-update').onclick = () => { $('upd-info').textContent = 'Sprawdzam.'; update(true); };
 if (!talk) { setTimeout(() => update(false), 8000); setInterval(() => update(false), 36e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) update(false); }); } // komputer: Miko bywa włączony tygodniami
 function interrupt() {
-  clearTimeout(dialing);
+  clearTimeout(dialing); dialing = 0;
   notebook.stop(); translator.stop();
-  turn++; abort?.abort(); abort = null; viaVoice = false; hearing.abort(); speaker.stop(); setState('idle');
+  turn++; abort?.abort(); abort = null; release(); viaVoice = false; hearing.abort(); speaker.stop(); setState('idle');
 }
 
 // ---- rozmowa
@@ -248,25 +267,25 @@ const ctx = {
 const interview = createInterview({ findCity: async c => (await geocode(c))?.name });
 const tellHello = r => { if (r) { const voice = viaVoice; interrupt(); viaVoice = voice && !r.last; answer('', r); } };
 async function ask(text, photo = null, agentId = null) {
-  text = text.trim(); text = wakeWord(text) || text; if (!text) return; // „Hej Miko, która godzina?” to po prostu pytanie
+  text = text.trim(); text = wakeWord(text) || text; if (!text) return; const last = redo; redo = null; if (last && /^(ponów|(spróbuj )?(ponownie|jeszcze raz))[.!]?$/i.test(text)) return last(); // „Hej Miko, która godzina?” to po prostu pytanie
   if (interview.on && /\?$|^(która|jaka|jaki|ile|pokaż|otwórz|zadzwoń|przypomnij|ustaw|włącz|wyłącz)\s/i.test(text) && findSkills(text).length) interview.stop(); // zwykłe polecenie przerywa pytania
   if (interview.on && !photo && !agentId) {
-    const mine = ++turn; abort?.abort(); hearing.abort(); speaker.stop(); setState('thinking'); show(text, '');
+    const mine = ++turn; abort?.abort(); release(); hearing.abort(); speaker.stop(); setState('thinking'); show(text, '');
     let r; try { r = await interview.answer(text); } catch (e) { console.warn(e); interview.stop(); r = { say: explainError(e), last: true }; }
-    if (r && mine === turn) { if (r.last) viaVoice = false; answer(text, r); } return;
+    if (mine === turn) await ready(); if (r && mine === turn) { if (r.last) viaVoice = false; answer(text, r); } return;
   }
   if (/^(nowa notatka|(po)?dyktuj(ę|e)? notatk[ęe]|(chcę |chce )?podyktować notatkę|nagraj notatkę|zrób notatkę|notatka głosowa)[.!]?$/i.test(text)) return notebook.dictate();
   if (/^(włącz|otwórz|uruchom|pokaż) (aparat|kamerę)|^co widzisz\??$/i.test(text) && !camera.on && !photo) return openCamera();
   if (/^(wyłącz|zamknij) (aparat|kamerę)/i.test(text)) { closeCamera(); return answer(text, { say: 'Aparat wyłączony.' }); }
   const own = photo || agentId || memorySkill.match(text) ? null : expand(text), said = text; if (own?.run) text = own.run; // polecenie nauczone przez użytkownika
-  abort?.abort(); hearing.abort(); speaker.stop();
-  const mine = ++turn, ctl = abort = new AbortController();
+  abort?.abort(); release(); hearing.abort(); speaker.stop(); clearTimeout(dialing); dialing = 0;
+  const mine = ++turn, ctl = abort = new AbortController(); holdable = true;
   setState('thinking'); show(said, ''); if (own?.say) return answer(said, { say: own.say });
   const ai = aiAvailable();
   const direct = findSkills(text).find(m => !(isClaudeHost && m.skill.online) && (typeof m.skill.direct === 'function' ? m.skill.direct(m.input) : m.skill.direct));
   if (direct && !agentId && !photo && !(direct.skill.ui && camera.on)) { // z aparatem „przetłumacz” dotyczy obrazu
-    try { const r = await direct.skill.run(direct.input, ctx); if (mine === turn) { if (!direct.skill.private) remember(text, r.say); answer(text, r); } }
-    catch (e) { console.warn(e); if (mine === turn) answer(text, { say: explainError(e) }); }
+    try { const r = await direct.skill.run(direct.input, ctx); if (mine === turn) await ready(); if (ctl.cancelled) return void await undoLate(r, mine); if (mine === turn) { if (!direct.skill.private) remember(text, r.say); answer(text, r); } }
+    catch (e) { console.warn(e); if (mine === turn) answer(text, { say: explainError(e), picks: canRetry(e) && !direct.input?.write ? again(() => ask(said)) : [] }); }
     return;
   }
   if (!agentId && wantsOffer(text)) agentId = 'oferta';
@@ -291,31 +310,37 @@ async function ask(text, photo = null, agentId = null) {
     const blocked = isClaudeHost && skill?.online && !input.write; // na claude.ai strona nie sięga do sieci
     const better = ai && skill?.viaAI; // AI znajdzie to lepiej
     if (skill && !blocked && !better && (!ai || (found.length === 1 && short))) {
-      const r = await skill.run(input, ctx);
-      if (mine !== turn) return;
+      const r = await skill.run(input, ctx); if (mine === turn) await ready();
+      if (ctl.cancelled) return void await undoLate(r, mine); if (mine !== turn) return;
       remember(text, r.say); return answer(text, r);
     }
     if (ai) return await converse(text, mine, ctl);
     answer(text, blocked ? { say: 'Do tego potrzebuję tu włączonego modułu AI.' } : { say: `Tego bez modułu AI nie wiem. ${isClaudeHost ? 'Włącz go' : 'Możesz go włączyć'} w ustawieniach.`, picks: [{ label: 'Co umiesz bez AI?', run: () => ask('Co umiesz?') }] });
   } catch (e) {
     if (mine !== turn || e?.name === 'AbortError' || e?.name === 'APIUserAbortError') return;
-    console.warn(e);
+    console.warn(e); release(); // o kłopocie mówię od razu, także przy wstrzymaniu
     const say = explainError(e);
-    answer(text, { say, ...(serverTrouble(e) ? { picks: [{ label: 'Spróbuj ponownie', run: () => ask(text, photo, agentId) }] } : {}) }); viaVoice = false;
+    answer(text, { say, picks: canRetry(e) ? again(() => ask(said, photo, agentId)) : [] }); viaVoice = false;
   }
+}
+// Anulowane polecenie, które mimo to zdążyło się wykonać, cofam.
+async function undoLate(r, mine) {
+  if (!r?.undo) return; const free = () => turn === mine + 1; // użytkownik nie zajął się w tym czasie czymś innym
+  try { await r.undo(); } catch (e) { console.warn(e); if (free()) show(null, 'Nie zdążyłem anulować i nie udało się tego cofnąć. Sprawdź, czy nie trzeba czegoś usunąć ręcznie.'); }
 }
 async function converse(text, mine, ctl, extra, image, agentId) {
   let whole = '';
   const agent = pickAgent(text, agentId ?? settings.agent);
   android?.setGlow(agent.color); $('status').textContent = agent.id === 'rozmowa' ? 'Myślę' : `Myśli ${agent.name}`;
-  speaker.begin(); wait.start($('status').textContent, () => { if (mine !== turn) return; interrupt(); answer(text, { say: 'Nie dostałem odpowiedzi od AI przez półtorej minuty, więc przestałem czekać. Sprawdź internet albo spróbuj jeszcze raz.', picks: [{ label: 'Spróbuj ponownie', run: () => ask(text, image, agentId) }] }); }, isClaudeHost ? 'Claude' : aiName());
+  speaker.begin(); wait.start($('status').textContent, () => { if (mine !== turn) return; interrupt(); answer(text, { say: 'Nie dostałem odpowiedzi od AI przez półtorej minuty, więc przestałem czekać. Sprawdź internet albo spróbuj jeszcze raz.', picks: again(() => ask(text, image, agentId)) }); }, isClaudeHost ? 'Claude' : aiName()); if (hold) { speaker.pause(); wait.hold(true); $('status').textContent = 'Wstrzymane'; }
   const split = sentenceSplitter(s => speaker.push(plain(s)));
-  const r = await askAI(text, { signal: ctl.signal, ctx, extra, image, agent, hostCalendar, onWait: e => { if (mine === turn) wait.note(e); }, onText: d => {
+  const r = await askAI(text, { signal: ctl.signal, ctx: { ...ctx, ready: () => ready(ctl.signal) }, extra, image, agent, hostCalendar, onWait: e => { if (mine === turn) wait.note(e); }, onText: d => {
     if (mine !== turn) return;
+    whole += d; if (hold) { if (!agent.offer) split.push(d); return; } // wstrzymane: tekst czeka na wznowienie
     if (d.trim()) wait.stop();
-    whole += d; $('reply').textContent = plain(whole); $('captions').scrollTop = 1e6; if (!agent.offer) split.push(d);
+    $('reply').textContent = plain(whole); $('captions').scrollTop = 1e6; if (!agent.offer) split.push(d);
   } });
-  if (mine !== turn) return;
+  if (mine === turn) await ready(ctl.signal); if (mine !== turn) return;
   wait.stop(); const offer = agent.offer ? extractOffer(plain(r.text)) : null;
   let note = null, trouble = '';
   if (offer) try { note = addNote(offer, 'oferta'); } catch (e) { trouble = e.message; }
@@ -400,12 +425,15 @@ if (isNative && !talk) { moveChannel().then(refreshMeetings).then(async () => (a
 
 // ---- ekran
 $('btn-mic').onclick = () => {
-  if (state === 'listening') hearing.stop();
-  else if (state === 'thinking') interrupt();
-  else listen(); // także w trakcie mówienia: wejście w słowo
+  if (state === 'listening') { if (ending) return dropSpeech(); ending = single = true; $('status').textContent = 'Kończę słuchać'; hearing.stop(); } // po „stop” Miko odpowie na to, co usłyszał, ale sam nie zacznie słuchać dalej
+  else if (state === 'thinking') cancel();
+  else if (state === 'speaking') { const calling = dialing; interrupt(); if (calling) show('', 'Dobrze, nie dzwonię.'); } // odpowiedź zostaje na ekranie
+  else listen();
 };
+function dropSpeech() { const kept = follow; interrupt(); if (!kept) show('', 'Anulowane. O co chcesz zapytać?'); else $('you').textContent = ''; }
+$('btn-side').onclick = () => { if (state === 'listening') dropSpeech(); else if (hold) resumeTask(); else pauseTask(); };
 $('ask').onsubmit = e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; viaVoice = false; if (matchMedia('(pointer: coarse)').matches) $('text').blur(); ask(t); };
-$('btn-mute').onclick = () => { speaker.muted = !speaker.muted; $('btn-mute').setAttribute('aria-pressed', speaker.muted); if (state === 'speaking') setState('idle'); };
+$('btn-mute').onclick = () => { speaker.muted = !speaker.muted; $('btn-mute').setAttribute('aria-pressed', speaker.muted); if (state === 'speaking') { release(); setState('idle'); } };
 $('btn-history').onclick = () => {
   const items = getHistory().map(m => Object.assign(document.createElement('p'), { className: m.role[0], textContent: m.content }));
   $('log').replaceChildren(...(items.length ? items : [Object.assign(document.createElement('p'), { textContent: 'Jeszcze nie rozmawialiśmy.' })]));

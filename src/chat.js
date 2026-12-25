@@ -61,7 +61,7 @@ export async function askChat({ provider: p, key, model, system, history, text, 
     messages.push(...await Promise.all(use.map(async t => {
       let result; try {
         const s = skills.find(x => x.name === t.function.name); if (!s) throw new Error('nieznana funkcja');
-        const r = await s.run(JSON.parse(t.function.arguments || '{}'), ctx); if (r.links) links.push(...r.links); result = r.data ?? r.say;
+        await ctx.ready?.(); const r = await s.run(JSON.parse(t.function.arguments || '{}'), ctx); if (r.links) links.push(...r.links); result = r.data ?? r.say;
       } catch (e) { if (e?.name === 'AbortError') throw e; result = `Błąd: ${e.message}`; }
       return { role: 'tool', tool_call_id: t.id, content: typeof result === 'string' ? result : JSON.stringify(result) ?? 'Gotowe.' };
     })));

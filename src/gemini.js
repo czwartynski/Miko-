@@ -84,7 +84,7 @@ export async function askGemini({ key, model, system, history, text, image, mime
         if (f.name === 'szukaj_w_internecie') result = await search(String(f.args?.query ?? text));
         else {
           const s = skills.find(x => x.name === f.name); if (!s) throw new Error('nieznana funkcja');
-          const r = await s.run(f.args ?? {}, ctx); if (r.links) links.push(...r.links); result = r.data ?? r.say;
+          await ctx.ready?.(); const r = await s.run(f.args ?? {}, ctx); if (r.links) links.push(...r.links); result = r.data ?? r.say;
         }
       } catch (e) { if (e?.name === 'AbortError') throw e; result = `Błąd: ${e.message}`; }
       return { functionResponse: { ...(f.id ? { id: f.id } : {}), name: f.name, response: { result } } };

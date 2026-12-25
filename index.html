@@ -31,7 +31,7 @@
 <main>
   <div id="captions" aria-live="polite">
     <p id="you"></p>
-    <p id="wait"></p><button type="button" class="copy" id="wait-stop" hidden>Przerwij</button>
+    <p id="wait"></p><button type="button" class="copy" id="wait-stop" hidden>Anuluj</button>
     <p id="reply">Cześć! Dotknij mikrofonu i zapytaj mnie o coś.</p>
     <div id="links"></div>
   </div>
@@ -42,7 +42,8 @@
     <input id="photo" type="file" accept="image/*" capture="environment" hidden>
     <button type="button" id="btn-cam" aria-pressed="false" aria-label="Aparat"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
     <button type="submit" id="btn-send" aria-label="Wyślij"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
-    <button type="button" id="btn-mic" aria-label="Mów"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+    <button type="button" id="btn-side" aria-label="Wstrzymaj" title="Wstrzymaj" data-icon="pause" hidden><svg class="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg><svg class="i-play" viewBox="0 0 24 24"><path d="M8.500 5.500v13l10-6.500z"/></svg><svg class="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+    <button type="button" id="btn-mic" aria-label="Mów" title="Mów" data-icon="mic"><svg class="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg><svg class="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
   </form>
 </main>
 
