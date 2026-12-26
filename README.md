@@ -85,6 +85,10 @@ Godzina i data na wiele sposobów (także w innych miastach), święta, odliczan
 
 Zwykłe zdania też działają bez AI: „Skończyło się mleko”, „O 17 przypomnij mi o lekarzu”, „Kupiłem buty za 200 zł”, „Zabierz mnie do domu” (`src/skills/phrases.js`). W jednym zdaniu można wydać kilka poleceń, a jedno „Cofnij” cofa wszystkie. Gdy Miko nie rozumie, podsuwa najbliższe polecenia i wybrane umie zapamiętać pod słowami użytkownika.
 
+## Budziki
+
+„Budź mnie od poniedziałku do piątku o 6:30”, „Budzik na 5:00, samolot”, „Budzik na 5 stycznia o 4:30” albo okno „Budziki” w menu. Na telefonie budzik trafia do systemowego Zegara. Zegar nie przyjmuje daty od innych aplikacji, więc przy dalszym dniu Miko proponuje budzik co tydzień albo jednorazowe przypomnienie. Na komputerze dzwoni włączony Miko, z drzemką (`src/skills/alarm.js`).
+
 ## Nie przeszkadzaj
 
 „Nie przeszkadzaj do 14” (albo „przez godzinę”, „do rana”), „Koniec ciszy”, „Co mnie ominęło?”. Przypomnienia czekają do końca ciszy, a leki, budzik i minutnik dzwonią normalnie. O spotkaniach, które minęły, Miko mówi po ciszy. Telefon pilnuje tego także przy zamkniętej aplikacji, na komputerze Miko musi działać. Cisza dotyczy tylko urządzenia, na którym ją włączono (`src/quiet.js`, `src/skills/quiet.js`, `QuietEnd.java`).

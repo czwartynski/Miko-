@@ -63,6 +63,7 @@
 - Oszczędzanie baterii i pamięci grafiki, samoczynne odświeżenie na Androidzie po zamknięciu strony przez system
 - Mniejszy plik startowy (około 200 KB zamiast 344)
 - Wersja na Linuksa (.deb i AppImage); Mac tylko z procesorem Apple, dla Intela ostatnia jest 1.23.0
+- Budziki powtarzane w wybrane dni, z nazwą i własnym oknem; na telefonie w systemowym Zegarze (`src/skills/alarm.js`)
 
 ## Do zrobienia
 - Przesuwanie i odwoływanie spotkań w telefonie
@@ -110,6 +111,7 @@
 - Wysyłka pliku do VirusTotal z APK, głosy obcych języków w tłumaczu
 - Pogoda i Wikipedia na żywo (z chmury blokował je limit zapytań)
 - Wiadomości w PWA (GDELT)
+- Budziki powtarzane w Zegarze na prawdziwym telefonie
 - „Nie przeszkadzaj” na prawdziwym telefonie (przesuwanie powiadomień przy zamkniętym Miku, powiadomienie „Koniec ciszy”)
 - Zużycie baterii i pamięci oraz odświeżenie po zamknięciu strony przez system na prawdziwym telefonie
 - Instalacja i działanie na Linuksie na prawdziwym komputerze (.deb i AppImage, ikona przy zegarze, mikrofon)

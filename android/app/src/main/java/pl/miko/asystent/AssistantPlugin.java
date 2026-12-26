@@ -275,11 +275,16 @@ public class AssistantPlugin extends Plugin {
 
     @PluginMethod
     public void setAlarm(PluginCall call) {
-        open(call, new Intent(AlarmClock.ACTION_SET_ALARM)
-            .putExtra(AlarmClock.EXTRA_HOUR, call.getInt("hour", 7))
-            .putExtra(AlarmClock.EXTRA_MINUTES, call.getInt("minute", 0))
-            .putExtra(AlarmClock.EXTRA_MESSAGE, call.getString("label", ""))
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true));
+        open(call, alarm(call.getInt("hour", 7), call.getInt("minute", 0), call.getString("label", ""), call.getArray("days")));
+    }
+
+    // Dni z JavaScriptu: 0 to niedziela. Zegar liczy od 1.
+    static Intent alarm(int hour, int minute, String label, org.json.JSONArray days) {
+        Intent i = new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hour).putExtra(AlarmClock.EXTRA_MINUTES, minute)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, label).putExtra(AlarmClock.EXTRA_SKIP_UI, true);
+        java.util.ArrayList<Integer> list = new java.util.ArrayList<>();
+        for (int n = 0; days != null && n < days.length(); n++) { int d = days.optInt(n, -1); if (d >= 0 && d < 7) list.add(d + 1); }
+        return list.isEmpty() ? i : i.putIntegerArrayListExtra(AlarmClock.EXTRA_DAYS, list);
     }
 
     @PluginMethod

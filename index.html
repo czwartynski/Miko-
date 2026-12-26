@@ -53,6 +53,7 @@
   <div role="tabpanel" id="panel-codzienne" data-panel="codzienne" aria-labelledby="tab-codzienne">
     <h3>Plan</h3><div class="tiles">
       <button type="button" id="btn-rem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg>Przypomnienia</button>
+      <button type="button" id="btn-alarms"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="6.500"/><path d="M12 9.500V13l2.500 1.500M4 6.500 7 4M20 6.500 17 4"/></svg>Budziki</button>
       <button type="button" id="btn-event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 5.500h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1zM4.500 9.500h15M8.500 3.500v3.500m7-3.500v3.500M12 12v5m-2.500-2.500h5"/></svg>Spotkanie</button>
       <button type="button" id="btn-lists"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 1.500 1.500L8.500 5.500M4 16.500 5.500 18l3-3M12.500 7H20m-7.500 9.500H20"/></svg>Listy</button>
       <button type="button" id="btn-habits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="m8 12.500 2.800 2.800L16.200 9.500"/></svg>Nawyki</button>
@@ -229,6 +230,22 @@
     <div class="row"><button type="button" id="rem-test">Wypróbuj dźwięk</button><button type="button" id="rem-phone">Powiadomienia w telefonie</button><button type="button" id="rem-app">Bateria i aplikacja</button></div>
     <p id="rem-sound-info" role="status"></p>
   </div>
+</dialog>
+
+<dialog id="dlg-alarms">
+  <form method="dialog"><h2>Budziki</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <form id="al-form">
+    <label>Godzina<input id="al-time" type="time" value="06:30"></label>
+    <label>Kiedy<select id="al-kind"><option value="once">Raz, najbliższa taka godzina</option><option value="date">Raz, w wybranym dniu</option><option value="work">Od poniedziałku do piątku</option><option value="daily">Codziennie</option><option value="days">W wybrane dni tygodnia</option></select></label>
+    <div id="al-days" role="group" aria-label="Dni tygodnia"></div>
+    <label id="al-date-row">Data<input id="al-date" type="date"></label>
+    <label>Nazwa (niekonieczna)<input id="al-label" type="text" autocomplete="off" maxlength="40" placeholder="np. samolot"></label>
+    <p id="al-info" role="status"></p>
+    <button type="submit" class="plain primary">Ustaw budzik</button>
+  </form>
+  <button type="button" class="plain" id="al-clock" hidden>Otwórz budziki w Zegarze</button>
+  <p id="al-note"></p>
+  <div id="al-list"></div>
 </dialog>
 
 <dialog id="dlg-review">

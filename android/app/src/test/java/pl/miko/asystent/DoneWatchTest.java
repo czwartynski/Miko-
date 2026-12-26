@@ -61,5 +61,10 @@ public class DoneWatchTest {
         QuietEnd.set(c, now + 60 * MIN, "W tym czasie w kalendarzu: Dentysta, 13:00."); assertTrue(QuietEnd.on(c)); QuietEnd q = new QuietEnd(); q.onReceive(c, new Intent()); q.onReceive(c, new Intent());
         assertEquals(1, tray()); assertEquals("Koniec ciszy", nm.getActiveNotifications()[0].getNotification().extras.getString("android.title")); QuietEnd.set(c, 0, ""); assertFalse(QuietEnd.on(c));
     }
+    @Test public void budzikPodajeDniZegarowi() throws Exception {
+        Intent i = AssistantPlugin.alarm(6, 30, "Praca", new JSONArray("[1,5,0]"));
+        assertEquals(java.util.Arrays.asList(java.util.Calendar.MONDAY, java.util.Calendar.FRIDAY, java.util.Calendar.SUNDAY), i.getIntegerArrayListExtra("android.intent.extra.alarm.DAYS"));
+        assertEquals(6, i.getIntExtra("android.intent.extra.alarm.HOUR", 0)); assertFalse(AssistantPlugin.alarm(7, 0, "", new JSONArray()).hasExtra("android.intent.extra.alarm.DAYS"));
+    }
     @Test public void bezKontaNicNieRobi() { watch("[]"); assertEquals(0, check()); MikoWidget.save(c, "{}"); assertEquals(0, check()); }
 }

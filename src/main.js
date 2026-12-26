@@ -7,7 +7,8 @@ import { findSkills } from './skills/index.js';
 import { guess, splitCommands } from './skills/phrases.js';
 import { holdNative, quietOn, tellMissed, watchQuiet } from './quiet.js';
 import { untilText } from './skills/quiet.js';
-import { watchAlarms } from './skills/alarm.js';
+import { snoozeAlarm, watchAlarms } from './skills/alarm.js';
+import { createAlarms } from './alarms-view.js';
 import { canRetry, checkKey, aiAvailable, askAI, clearHistory, explainError, getHistory, remember, translateText, useClaudeSample } from './brain.js';
 import { createWait } from './wait.js';
 import { expand, putCommand } from './memory.js';
@@ -165,6 +166,7 @@ const notebook = createNotebook({
 });
 const listsView = createLists();
 const eventsView = createEvents({ native: isNative, onSaved: r => { interrupt(); answer('', r); } });
+const alarmsView = createAlarms();
 const remindersView = createReminders({ persistent: isNative || Boolean(desktop) });
 const safety = createSafety({
   aiReady: aiAvailable, askAi: t => { viaVoice = false; ask(`Czy ta wiadomość to oszustwo? Oceń ją.\n\n${t}`, null, 'straznik'); },
@@ -252,7 +254,7 @@ const ctx = {
   ...(isClaudeHost ? {} : { aiGuide }), aiChanged: () => { if ($('dlg-agents').open) showPick(); if ($('dlg-settings').open) { $('provider').value = settings.provider; showProvider(); loadFor(settings.provider); } },
   announce: text => ring(text),
   openTopics: q => topicsView.open(q),
-  openReminders: () => remindersView.open(), quietChanged: () => { applyAgent(); if (!talk) refreshMeetings().catch(console.warn); }, openAgents: () => showAgents(),
+  openReminders: () => remindersView.open(), openAlarms: () => alarmsView.open(), stopRing: () => $('dlg-alarm').close(), quietChanged: () => { applyAgent(); if (!talk) refreshMeetings().catch(console.warn); }, openAgents: () => showAgents(),
   openTranslator: o => translator.open(o),
   openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openBills: o => billsView.open(o), openWarranty: o => warView.open(o), openMeds: o => medsView.open(o), openCar: o => carView.open(o), openScan: () => scanView.open(), openMemory: () => memoryView.open(), ...(talk ? {} : { openHello: () => viaVoice ? interview.start(tellHello) : void helloView.open() }), openFile: () => fileView.open(),
   screen: on => on ? (screenView.available && screenView.open(), screenView.available) : screenView.stop(),
@@ -427,9 +429,9 @@ function settledElsewhere() { // potwierdzone albo odłożone na innym urządzen
 }
 function ring(text, noteId, due) {
   ringing = due?.ids.filter(Boolean) ?? []; if (ringing.length) { const ids = ringing; sync?.follow(() => ids.some(id => !settled(id))); }
-  interrupt(); $('alarm-text').textContent = text; $('alarm-stop').textContent = due?.ids.length ? due.ids.every(isBill) ? 'Zapłacone' : 'Zrobione' : due ? 'Dobrze' : 'Wyłącz'; $('alarm-later').hidden = !due?.ids.length; $('alarm-when').value = '10'; $('alarm-note').hidden = !noteId;
+  interrupt(); $('alarm-text').textContent = text; $('alarm-stop').textContent = due?.ids.length ? due.ids.every(isBill) ? 'Zapłacone' : 'Zrobione' : due && !due.alarm ? 'Dobrze' : 'Wyłącz'; $('alarm-later').hidden = !due?.ids.length && !due?.alarm; $('alarm-when').value = '10'; $('alarm-note').hidden = !noteId;
   $('alarm-stop').onclick = () => { $('dlg-alarm').close(); for (const id of due?.ids ?? []) markDone(id).then(t => { if (t) show('', t); }, e => show('', e.message)); };
-  $('alarm-snooze').onclick = () => { $('dlg-alarm').close(); const o = $('alarm-when').selectedOptions[0]; Promise.all(due.ids.map(id => moveReminder(id, Date.now() + o.value * 6e4))).then(() => show('', `Przypomnę: ${o.textContent.toLowerCase()}.`), e => show('', e.message)); };
+  $('alarm-snooze').onclick = () => { $('dlg-alarm').close(); const o = $('alarm-when').selectedOptions[0]; if (due.alarm) { snoozeAlarm(due.alarm, Number(o.value)); if ($('dlg-alarms').open) alarmsView.refresh(); return show('', `Zadzwonię: ${o.textContent.toLowerCase()}.`); } Promise.all(due.ids.map(id => moveReminder(id, Date.now() + o.value * 6e4))).then(() => show('', `Przypomnę: ${o.textContent.toLowerCase()}.`), e => show('', e.message)); };
   $('alarm-note').onclick = () => { $('dlg-alarm').close(); notebook.open(noteId); }; if (!$('dlg-alarm').open) $('dlg-alarm').showModal();
   clearInterval(bell); if (due?.quiet) return; // dotknięte powiadomienie już zadzwoniło
   android?.gesture('wave');
@@ -446,7 +448,7 @@ function ring(text, noteId, due) {
   clearInterval(bell); beep(); if (!due?.once) bell = setInterval(beep, 1200);
 }
 $('dlg-alarm').addEventListener('close', () => { clearInterval(bell); wake?.release?.(); });
-if (!talk) watchAlarms(text => ring(text));
+if (!talk) watchAlarms((text, alarm) => { desktop?.notify(text); ring(text, undefined, { ids: [], alarm }); if ($('dlg-alarms').open) alarmsView.refresh(); });
 if (!talk) { watchQuiet(m => { applyAgent(); if (!m?.items.some(i => i.meeting) || state !== 'idle') return; const t = `Koniec ciszy. ${tellMissed({ items: m.items.filter(i => i.meeting) })}`; desktop?.notify(t); show('', t); }); holdNative().catch(console.warn); } // przypomnienia po ciszy dzwonią same
 if (!talk) watchReminders({ onDue: d => ring(d.text, d.noteId, d), onOpen: text => show('', text), onMorning: () => { closeAll(); ask('Skrót dnia'); }, onWeekly: () => { closeAll(); ask('Podsumowanie tygodnia'); } }).catch(console.warn);
 const meetings = watchMeetings({ onDue: t => { if ($('dlg-alarm').open) return false; ring(t, undefined, { ids: [], once: true }); }, onData: () => widget.refresh?.() }); eventWatchers.push(() => meetings.load());
@@ -470,7 +472,7 @@ $('btn-history').onclick = () => {
 };
 $('btn-notes').onclick = () => notebook.open();
 setupMenu(gates);
-$('btn-lists').onclick = () => listsView.open(); $('btn-rem').onclick = () => remindersView.open(); $('btn-topics').onclick = () => topicsView.open(); $('btn-safe').onclick = () => safety.open(); $('btn-clients').onclick = () => clientsView.open(); $('btn-docs').onclick = () => docsView.open(); $('btn-mail').onclick = () => mailView.open(); $('btn-bill').onclick = scanBill; $('btn-event').onclick = () => eventsView.open(); $('btn-tr').onclick = () => translator.open();
+$('btn-lists').onclick = () => listsView.open(); $('btn-rem').onclick = () => remindersView.open(); $('btn-alarms').onclick = () => alarmsView.open(); $('btn-topics').onclick = () => topicsView.open(); $('btn-safe').onclick = () => safety.open(); $('btn-clients').onclick = () => clientsView.open(); $('btn-docs').onclick = () => docsView.open(); $('btn-mail').onclick = () => mailView.open(); $('btn-bill').onclick = scanBill; $('btn-event').onclick = () => eventsView.open(); $('btn-tr').onclick = () => translator.open();
 const greet = () => { if (speaker.muted) return 0; if (desktop) audio ??= new AudioContext(); return chirp(audio); };
 const hiddenTalk = createTalk({ greet, state: () => state, listen, stopListening: () => hearing.stop(), interrupt: () => interrupt(), ask: t => { viaVoice = false; ask(t); }, closeAll: () => closeAll() });
 let shown = true; desktop?.onVisible(v => { shown = v; });
