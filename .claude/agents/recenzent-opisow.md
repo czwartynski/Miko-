@@ -1,6 +1,6 @@
 ---
 name: recenzent-opisow
-description: Sprawdza opis wydania napisany przez redaktora, zanim trafi na GitHuba. Użyj po redaktorze, przed wysłaniem nowej wersji.
+description: "Sprawdza opis wydania napisany przez redaktora, zanim trafi na GitHuba. Użyj po redaktorze, przed wysłaniem nowej wersji."
 tools: Bash, Read, Grep, Glob
 model: sonnet
 effort: low

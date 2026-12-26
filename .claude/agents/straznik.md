@@ -1,6 +1,6 @@
 ---
 name: straznik
-description: Sprawdza, czy Miko działa po zmianach: testy, budowanie, próba w przeglądarce i ostatnie budowanie na GitHubie. Użyj po większej zmianie i przed wysłaniem na main.
+description: "Sprawdza, czy Miko działa po zmianach: testy, budowanie, próba w przeglądarce i ostatnie budowanie na GitHubie. Użyj po większej zmianie i przed wysłaniem na main."
 tools: Bash, Read, Grep, Glob
 model: haiku
 effort: low

@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Klika po Miku jak użytkownik, w widoku telefonu i na komputerze, i zgłasza, co nie działa. Użyj raz przed wydaniem nowej wersji albo gdy ktoś zgłosi, że coś nie działa.
+description: "Klika po Miku jak użytkownik, w widoku telefonu i na komputerze, i zgłasza, co nie działa. Użyj raz przed wydaniem nowej wersji albo gdy ktoś zgłosi, że coś nie działa."
 tools: Bash, Read, Grep, Glob, Write, Edit
 model: sonnet
 effort: medium

@@ -12,3 +12,12 @@ Głosowy asystent po polsku z postacią androida 3D. Jeden kod w `src/`, cztery 
 - Nowy numer wersji na `main` sam tworzy publiczne wydanie na GitHubie, więc podnoś go tylko po pełnym sprawdzeniu i z opisem w `docs/wydania/`. Zobacz `/wydanie`.
 - Ikony powstają z `brand/make.cjs`; nie poprawiaj plików PNG ręcznie.
 - Przed commitem uruchom `npm run check`. Czego nie sprawdzono na prawdziwym urządzeniu, zapisz w `docs/STATUS.md`.
+
+## Kto co robi
+
+Właściciel chce oszczędzać droższe modele. Najdroższy planuje, rozstrzyga trudne sprawy i przegląda, a resztę oddaje agentom z `.claude/agents/`:
+
+- `zwiadowca` (haiku) szuka miejsc w kodzie, `pomocnik` (haiku) robi zmiany na kilka wierszy, `pisarz-kodu` (sonnet) pisze funkcje według planu z listą plików i oczekiwanym zachowaniem.
+- `straznik`, `kronikarz`, `publikacja` (haiku) sprawdzają, notują i pilnują wydania. `redaktor`, `recenzent-opisow`, `instruktor`, `tester` (sonnet) przygotowują wydanie. `recenzent` (opus) przegląda większe zmiany raz, przed wysłaniem.
+- Zmiany, które obejmują klucze, logowanie, synchronizację albo format zapisanych danych, projektuje i sprawdza główny model.
+- Nie zlecaj tego, co szybciej zrobić samemu: każdy agent zaczyna od zera i też kosztuje. Dwóch agentów nie zmienia naraz tych samych plików.

@@ -1,6 +1,6 @@
 ---
 name: publikacja
-description: Pilnuje, żeby nowa wersja Mika trafiła na GitHuba jako publiczne wydanie z kompletem plików i sprawdzonym opisem. Użyj po wysłaniu nowej wersji na main albo na pytanie, czy wydanie jest gotowe.
+description: "Pilnuje, żeby nowa wersja Mika trafiła na GitHuba jako publiczne wydanie z kompletem plików i sprawdzonym opisem. Użyj po wysłaniu nowej wersji na main albo na pytanie, czy wydanie jest gotowe."
 tools: Bash, Read, Grep, Glob
 model: haiku
 effort: low

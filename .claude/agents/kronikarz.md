@@ -1,6 +1,6 @@
 ---
 name: kronikarz
-description: Aktualizuje docs/STATUS.md: co zrobione, co czeka, czego nie sprawdzono na prawdziwym sprzęcie. Użyj po skończeniu etapu albo na pytanie, na czym stoimy.
+description: "Aktualizuje docs/STATUS.md: co zrobione, co czeka, czego nie sprawdzono na prawdziwym sprzęcie. Użyj po skończeniu etapu albo na pytanie, na czym stoimy."
 tools: Bash, Read, Grep, Glob, Edit
 model: haiku
 effort: low

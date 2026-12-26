@@ -1,6 +1,6 @@
 ---
 name: recenzent
-description: Przegląda zmiany w Miku przed wysłaniem. Szuka błędów, wycieków danych i regresji na pozostałych platformach. Użyj przed commitem większej zmiany.
+description: "Przegląda zmiany w Miku przed wysłaniem. Szuka błędów, wycieków danych i regresji na pozostałych platformach. Użyj przed commitem większej zmiany."
 tools: Bash, Read, Grep, Glob
 model: opus
 effort: medium

@@ -41,7 +41,7 @@
 - Pytanie i przypomnienia prosto z widżetu (telefon i komputer)
 - Rozumienie mowy na komputerze bez klucza i internetu (`desktop/ear.cjs`) i „Hej Miko”, domyślnie wyłączone
 - Poranny skrót o wybranej godzinie (`src/morning.js`) i wydatki, także z paragonu (`src/expenses.js`), bez AI
-- Agent `tester` i próby `npm run proby`; agenci mają osobne modele i poziomy, żeby zużywać mniej
+- Agent `tester` i próby `npm run proby`; agenci mają osobne modele i poziomy, żeby zużywać mniej; kod piszą tańsi: `pisarz-kodu`, `pomocnik`, `zwiadowca`
 - Ważne daty i urodziny z życzeniami, nawyki z odhaczaniem, szukanie we wszystkim, pytania o PDF i Word, stany ofert z przypomnieniem, cztery nowe szablony
 - Lokalizacja SMS-em, 112, najbliższe miejsca z nawigacją; generator haseł we wtyczce
 - „Zrobione” i odłożenie na jednym urządzeniu wyciszają drugie, na telefonie także przy zamkniętym Miku (`DoneWatch.java`)

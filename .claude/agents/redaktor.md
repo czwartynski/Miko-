@@ -1,6 +1,6 @@
 ---
 name: redaktor
-description: Pisze ładny, zrozumiały opis nowej wersji Mika na stronę wydania. Użyj przed każdym wydaniem, po podniesieniu numeru wersji.
+description: "Pisze ładny, zrozumiały opis nowej wersji Mika na stronę wydania. Użyj przed każdym wydaniem, po podniesieniu numeru wersji."
 tools: Bash, Read, Grep, Glob, Write, Edit
 model: sonnet
 effort: low

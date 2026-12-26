@@ -1,6 +1,6 @@
 ---
 name: instruktor
-description: Aktualizuje instrukcję PDF Mika po zmianach w nowej wersji. Użyj przy każdym wydaniu, po opisie od redaktora, a przed commitem.
+description: "Aktualizuje instrukcję PDF Mika po zmianach w nowej wersji. Użyj przy każdym wydaniu, po opisie od redaktora, a przed commitem."
 tools: Bash, Read, Grep, Glob, Write, Edit
 model: sonnet
 effort: medium
