@@ -158,7 +158,7 @@ const translator = createTranslator({
 });
 const notebook = createNotebook({
   openTranslator: o => translator.open(o),
-  hearing, beforeDictation: () => interrupt(), aiReady: aiAvailable, explain: explainError,
+  hearing, beforeDictation: () => interrupt(), beforeFilm: () => { if (camera.on) closeCamera(); }, aiReady: aiAvailable, explain: explainError,
   record: !isClaudeHost, persistent: isNative || Boolean(desktop), noMic: NO_MIC,
   // Na telefonach mikrofon zwykle nie obsłuży naraz nagrywania i rozpoznawania mowy.
   both: !isNative && !isClaudeHost && !matchMedia('(pointer: coarse)').matches,
@@ -280,7 +280,7 @@ const ctx = {
   openEvent: o => eventsView.open(o),
   openSafety: () => safety.open(),
   openLists: k => listsView.open(k),
-  openNotebook: () => notebook.open(),
+  openNotebook: cat => notebook.open(undefined, cat),
   move: (list, view) => android?.perform(list, view),
   async keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch { /* nieobsługiwane */ } },
 };
@@ -296,6 +296,8 @@ async function ask(text, photo = null, agentId = null) {
     let r; try { r = await interview.answer(text); } catch (e) { console.warn(e); interview.stop(); r = { say: explainError(e), last: true }; }
     if (mine === turn) await ready(); if (r && mine === turn) { if (r.last) viaVoice = false; answer(text, r); } return;
   }
+  if (/^(?:(?:nagraj|nowa|zrób|dodaj|zapisz)(?: mi)? (?:notatk[aęe] )?(?:wideo|video|filmow[aąę]|filmik|film)|(?:wideo ?|video ?)notatka|notatka (?:wideo|video|filmowa)|nagraj (?:wideo|video) ?notatkę)[.!]?$/i.test(text)) return notebook.film();
+  if (/^(?:nagraj (?:notatkę głosową|głos|nagranie|dźwięk)|nowe nagranie)[.!]?$/i.test(text)) return notebook.tape();
   if (/^(nowa notatka|(po)?dyktuj(ę|e)? notatk[ęe]|(chcę |chce )?podyktować notatkę|nagraj notatkę|zrób notatkę|notatka głosowa)[.!]?$/i.test(text)) return notebook.dictate();
   if (/^(włącz|otwórz|uruchom|pokaż) (aparat|kamerę)|^co widzisz\??$/i.test(text) && !camera.on && !photo) return openCamera();
   if (/^(wyłącz|zamknij) (aparat|kamerę)/i.test(text)) { closeCamera(); return answer(text, { say: 'Aparat wyłączony.' }); }
@@ -496,7 +498,7 @@ const greet = () => { if (speaker.muted) return 0; if (desktop) audio ??= new Au
 const hiddenTalk = createTalk({ greet, state: () => state, listen, stopListening: () => hearing.stop(), interrupt: () => interrupt(), ask: t => { viaVoice = false; ask(t); }, closeAll: () => closeAll() });
 let shown = true; desktop?.onVisible(v => { shown = v; });
 const ear = createEar({
-  idle: () => state === 'idle' && !document.querySelector('#dlg-alarm[open]') && !notebook.dictating && !translator.dictating && !screenView.busy?.(),
+  idle: () => state === 'idle' && !document.querySelector('#dlg-alarm[open]') && !notebook.dictating && !notebook.filming && !translator.dictating && !screenView.busy?.(),
   onWake: q => { if (!shown) return hiddenTalk?.(q || undefined); closeAll(); if (q) { viaVoice = true; ask(q); } else setTimeout(() => { if (state === 'idle') listen(); }, greet()); },
 });
 const morningNow = () => ask('Skrót dnia');

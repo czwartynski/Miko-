@@ -4,7 +4,7 @@ import { desktop } from './native.js';
 import { earReady, hearLocal } from './ear.js';
 import { samples, toWavs } from './recorder.js';
 import { transcribe } from './gemini.js';
-export const RAW = /^Nagranie, \d+:\d\d$/; // notatka z nagraniem, którego nikt jeszcze nie zamienił na tekst
+export const RAW = /^(?:Nagranie|Film), \d+:\d\d$/; // notatka z nagraniem, którego nikt jeszcze nie zamienił na tekst
 export async function hearBlob(blob, { signal, info = () => {} } = {}) {
   if (earReady()) {
     info('Zamieniam nagranie na tekst.'); let pcm; try { pcm = await samples(blob); } catch (e) { console.warn(e); throw new Error('Nie umiem odczytać tego nagrania.'); }

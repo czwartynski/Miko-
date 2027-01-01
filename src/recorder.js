@@ -37,6 +37,14 @@ export const getAudio = id => run('readonly', s => s.get(id));
 export const deleteAudio = id => run('readwrite', s => s.delete(id));
 
 export const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia && globalThis.MediaRecorder);
+// Film: kamera jest włączona od podglądu, a nagrywa się dopiero na życzenie. H.264 otworzy każdy telefon i komputer.
+const FILM = ['video/mp4;codecs=avc1.42001f,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+export const openFilm = facing => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { max: 30 } } });
+export function recordFilm(stream) {
+  const type = FILM.find(t => MediaRecorder.isTypeSupported(t)), rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 1.5e6, audioBitsPerSecond: 64000 }), parts = [], at = Date.now();
+  rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); }; const ended = new Promise(ok => { rec.onstop = () => ok(new Blob(parts, { type: rec.mimeType.split(';')[0] })); }); rec.start(1000);
+  return { ended, seconds: () => Math.round((Date.now() - at) / 1000), stop() { if (rec.state !== 'inactive') rec.stop(); return ended; } };
+}
 export async function startRecording({ onLevel } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const type = ['audio/webm;codecs=opus', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));

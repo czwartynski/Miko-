@@ -18,7 +18,7 @@ const has = (text, s) => { const words = norm(text).split(/[^\p{L}\d]+/u); retur
 const part = (text, s) => { const flat = text.replace(/\s+/g, ' ').trim(), i = norm(flat).indexOf(s[0]); return flat.length < 130 ? flat : `${i > 50 ? '…' : ''}${flat.slice(Math.max(0, i - 50), Math.max(0, i - 50) + 120).trim()}…`; };
 export function search(q) {
   const s = stems(q); if (!s.length) return []; const out = [], add = (kind, text, small, go) => { if (has(`${text} ${small ?? ''}`, s)) out.push({ kind, text, small, go }); };
-  for (const n of allNotes().slice().reverse()) if (has(n.text, s)) out.push({ kind: { oferta: 'Oferta', rachunek: 'Rachunek' }[n.kind] ?? 'Notatka', text: titleOf(n), small: `${day(n.at)}. ${part(n.text, s)}`, go: 'notes', full: n.text });
+  for (const n of allNotes().slice().reverse()) if (has(n.cat ? `${n.text} ${n.cat}` : n.text, s)) out.push({ kind: { oferta: 'Oferta', rachunek: 'Rachunek' }[n.kind] ?? 'Notatka', text: titleOf(n), small: `${day(n.at)}. ${part(n.text, s)}`, go: 'notes', full: n.text });
   for (const l of ['zakupy', 'zadania']) for (const [k, end] of [['list', ''], ['done', ', zrobione']]) for (const t of store.get(`${k}-${l}`, [])) add(l === 'zakupy' ? 'Zakupy' : 'Zadanie', t, end.slice(2), l);
   for (const r of allReminders()) add('Przypomnienie', nameOf(r), r.repeat ? 'cykliczne' : day(r.at), 'reminders');
   for (const c of allClients()) add('Klient', c.name, [c.phone, c.email, c.info].filter(Boolean).join(', '), c);

@@ -14,7 +14,7 @@ const clean = o => JSON.parse(JSON.stringify(o)); // bez undefined
 
 export function snapshot(now = Date.now()) {
   const out = {};
-  for (const { id, text, kind, at, audio, client, offer } of allNotes()) out[`N:${id}`] = clean({ text, kind, at, audio, client, offer });
+  for (const { id, text, kind, at, audio, video, client, offer, cat } of allNotes()) out[`N:${id}`] = clean({ text, kind, at, audio, video, client, offer, cat });
   for (const { id, ...c } of allClients()) out[`C:${id}`] = clean(c);
   for (const { id, ...t } of store.get('templates', []).filter(x => !x.word)) out[`S:${id}`] = clean(t); // szablony Worda zostają w urządzeniu
   for (const l of LISTS) for (const [f, list] of [['o', store.get(`list-${l}`, [])], ['d', store.get(`done-${l}`, [])]]) for (const t of list) { const k = `L:${l}:${t}`; out[k] ??= { o: 0, d: 0 }; out[k][f]++; }
@@ -33,7 +33,7 @@ export async function applyChanges(changes, losers = []) {
     replaceNotes([...map.values()].sort((a, b) => a.at - b.at));
   }
   // Ta sama notatka zmieniona w dwóch miejscach: druga wersja zostaje jako osobna notatka.
-  for (const { key, value } of losers) if (key.startsWith('N:')) addNote(`${value.text}\n\n(Druga wersja tej notatki z innego urządzenia)`, value.kind);
+  for (const { key, value } of losers) if (key.startsWith('N:')) addNote(`${value.text}\n\n(Druga wersja tej notatki z innego urządzenia)`, value.kind, value.client, value.cat);
   for (const l of LISTS) {
     const mine = of('L:').filter(c => c.id.startsWith(`${l}:`)); if (!mine.length) continue;
     const want = new Map(mine.map(c => [c.id.slice(l.length + 1), c.value ?? { o: 0, d: 0 }]));
@@ -75,13 +75,13 @@ async function download() {
   const q = new URLSearchParams({ q: FIND, orderBy: 'createdTime', fields: 'files(id)', pageSize: '10' });
   const id = (await (await drive(`drive/v3/files?${q}`)).json()).files?.[0]?.id; if (!id) return { id: null, items: {} };
   const data = await (await drive(`drive/v3/files/${id}?alt=media`)).json();
-  if (!([1, 2, 3, 4, 5, 6].includes(data?.v)) || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
+  if (!([1, 2, 3, 4, 5, 6, 7].includes(data?.v)) || !data.items || typeof data.items !== 'object') throw new Error('Wspólne dane są w nowszej wersji. Zaktualizuj Mika na tym urządzeniu.');
   return { id, items: data.items };
 }
-// v: 2 od kartoteki klientów, 3 od wydatków, dat i czasu pracy, 4 od rachunków, leków i auta, 5 od pamięci, 6 od gwarancji i adresów domu i pracy. Starszy Miko odmówi zapisu, zamiast uznać nieznane wpisy za skasowane.
+// v: 2 od kartoteki klientów, 3 od wydatków, dat i czasu pracy, 4 od rachunków, leków i auta, 5 od pamięci, 6 od gwarancji i adresów domu i pracy, 7 dopiero gdy któraś notatka ma kategorię albo film. Starszy Miko odmówi zapisu, zamiast uznać nieznane wpisy za skasowane.
 async function save(id, items) {
   id ??= (await (await drive('drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FILE, appProperties: MARK, description: 'Notatki, listy, przypomnienia, wydatki, daty i czas pracy z Mika. Nie usuwaj ani nie zmieniaj zawartości.' }) })).json()).id;
-  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 6, items }) });
+  await drive(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: Object.entries(items).some(([k, i]) => k.startsWith('N:') && (i.v?.cat || i.v?.video)) ? 7 : 6, items }) });
 }
 // Pusty plik po przerwanym pierwszym zapisie traktuję jak brak danych.
 async function once() {

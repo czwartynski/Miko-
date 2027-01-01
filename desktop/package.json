@@ -1,7 +1,7 @@
 {
   "name": "miko",
   "productName": "Miko",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "private": true,
   "description": "Miko, osobisty asystent",
   "author": "Miko",
@@ -87,7 +87,7 @@
         "NSDesktopFolderUsageDescription": "Miko otwiera i zapisuje pliki, które wskażesz.",
         "NSDocumentsFolderUsageDescription": "Miko otwiera i zapisuje pliki, które wskażesz.",
         "NSDownloadsFolderUsageDescription": "Miko otwiera i zapisuje pliki, które wskażesz.",
-        "NSCameraUsageDescription": "Miko opisuje to, co pokażesz mu w kamerze.",
+        "NSCameraUsageDescription": "Miko opisuje to, co pokażesz mu w kamerze, i nagrywa notatki wideo.",
         "NSAppleEventsUsageDescription": "Miko odczytuje zaznaczoną wiadomość i otwiera okno odpowiedzi, gdy o to poprosisz."
       }
     },

@@ -2,7 +2,7 @@
 
 ## Zrobione
 - Rozmowa, postać z ruchami na prośbę, pogoda, waluty, wiadomości, budzik, minutnik, listy, 9 agentów AI, aparat
-- Notatnik: dyktowanie, nagrania z odsłuchem, oferty z luźnej rozmowy
+- Notatnik: dyktowanie, nagrania z odsłuchem, oferty z luźnej rozmowy, kategorie i notatki wideo (film tylko w urządzeniu, do 5 minut; niesprawdzone na prawdziwym telefonie)
 - Przypomnienia, także do notatek i ofert
 - Moje tematy: wiadomości na żądanie, bez AI
 - Dziennik błędów w ustawieniach

@@ -23,7 +23,7 @@ const TIMED = `(?:(?:za |o |od |jutro|dzisiaj|dzis|pojutrze|wieczorem|rano|codzi
 const FIRST = [
   ['co (?:ja )?(?:mam |powinienem |powinnam )?(?:na siebie )?(dzisiaj|dzis|jutro)? ?(?:zalozyc|na siebie wlozyc|ubrac)(?: na siebie)?(?: (dzisiaj|dzis|jutro))?', 'jak się $1$2 ubrać'],
   [`co (?:mam |ja mam )?(?:dzis|dzisiaj) (?:mam )?(?:do roboty|w planach?|na glowie|do ogarniecia)|co mam (?:do roboty|w planach|na glowie) (?:dzis|dzisiaj)|(?:opowiedz|powiedz)(?: mi)? o moim dniu|(?:podsumuj|omow|przedstaw)(?: mi)?(?: moj)? (?:dzien|dzisiaj|dzisiejszy dzien)|(?:jak wyglada|jaki jest) (?:moj )?(?:dzisiejszy )?(?:dzien|plan dnia)|(?:moj )?plan dnia`, 'co mnie dziś czeka'],
-  ['(?:zrob|stworz|dodaj|dopisz|zapisz|nowa) (?:mi )?(?:nowa |szybka )?notatk[ea](?: glosowa)?(?::| ze| o tresci)? (?!(?:o|dla|do|glosow\\p{L}*)$|(?:sluzbow\\p{L}*|dla|do|z) )(.+)', 'zapisz notatkę: $1'],
+  ['(?:zrob|stworz|dodaj|dopisz|zapisz|nowa) (?:mi )?(?:nowa |szybka )?notatk[ea](?: glosowa)?(?::| ze| o tresci)? (?!(?:o|dla|do|glosow\\p{L}*|wideo|video|filmow\\p{L}*)$|(?:w|do|pod) kategori|(?:sluzbow\\p{L}*|dla|do|z) )(.+)', 'zapisz notatkę: $1'],
   ['(?:nastaw|ustaw|wlacz|zrob|daj)?(?: mi)? ?(?:minutnik|odliczanie|timer)(?: na)? kwadrans', 'ustaw minutnik na 15 minut'],
   // godzina, listy i notatki, które inaczej brałaby wikipedia albo kalendarz
   ['daj (?:godzine|godzinke)|(?:sprawdz|pokaz|podaj)(?: mi)? (?:godzine|godzinke)', 'która godzina'], ['co to za dzien (?:dzisiaj|dzis)', 'jaki dziś dzień'],
@@ -61,7 +61,7 @@ const RULES = [
   ['co (?:ja )?mam (?:przypomniane|do przypomnienia)', 'pokaż przypomnienia'],
   ['(?:chce|chcialbym|chcialabym) (?:jutro )?wstac (?:jutro )?((?:o|na) \\d{1,2}(?::\\d{2})?)(?: rano)?', 'ustaw budzik $1'],
   ['(?:nastaw|ustaw|wlacz)(?: mi)? (?:czasomierz|czas) na (\\d+ (?:min|sek|godz)\\p{L}*)', 'ustaw minutnik na $1'], ['za (\\d+ (?:min|sek)\\p{L}*) (?:daj(?: mi)? znac|zawolaj mnie)', 'ustaw minutnik na $1'],
-  ['notatka ?: ?(.+)', 'zapisz notatkę: $1'],
+  ['notatka ?: ?(.+)', 'zapisz notatkę: $1'], ['(?:jakie|ktore) (?:sa |mam )?kategorie (?:w )?(?:notat\\p{L}+|notesie)|(?:pokaz|wymien) (?:mi )?(?:moje )?kategorie(?: notatek)?', 'jakie mam kategorie'], ['(?:pokaz|otworz)(?: mi)?(?: moj)? notes', 'otwórz notatnik'], ['co (?:ja )?mam zapisane w kategorii (.+)', 'pokaż notatki z kategorii $1'],
   // spotkania
   [`wpisz(?: mi)? (${APPT} .*\\d.*)`, 'dodaj do kalendarza $1'], [`(${WHEN} (?:o|na) \\d{1,2}(?::\\d{2})?) (?:mam|mamy) ((?:${APPT}|urodzin\\p{L}*)(?: (?:z|ze|u|w|do|na) .+)?)`, 'dodaj do kalendarza $2 $1'],
   // telefon i sms

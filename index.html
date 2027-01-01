@@ -332,21 +332,29 @@
   <form method="dialog"><h2>Notatnik</h2><button type="button" class="close" id="note-back" aria-label="Wróć" hidden><svg viewBox="0 0 24 24"><path d="M14.5 6 8.500 12l6 6"/></svg></button><button class="close" id="note-close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <div id="note-list-view">
     <label>Nowa notatka albo materiał na ofertę<textarea id="note-new" rows="5" placeholder="Wklej rozmowę z klientem, napisz albo podyktuj"></textarea></label>
+    <label>Kategoria<select id="note-cat"></select></label><label id="note-cat-row" hidden>Nazwa kategorii<input id="note-cat-new" type="text" maxlength="30" autocomplete="off"></label>
     <p id="note-info" role="status"></p>
-    <div class="row"><button type="button" id="note-mic" aria-pressed="false">Dyktuj</button><button type="button" id="note-rec" aria-pressed="false">Nagraj</button><button type="button" id="note-save">Zapisz notatkę</button><button type="button" id="note-offer" class="primary">Zrób ofertę</button></div>
+    <div class="row"><button type="button" id="note-mic" aria-pressed="false">Dyktuj</button><button type="button" id="note-rec" aria-pressed="false">Nagraj głos</button><button type="button" id="note-film">Nagraj wideo</button><button type="button" id="note-save">Zapisz notatkę</button><button type="button" id="note-offer" class="primary">Zrób ofertę</button></div>
     <details><summary>Moje dane do ofert</summary><label>Nazwa, telefon, e-mail, stałe warunki<textarea id="offerFrom" rows="3"></textarea></label></details>
     <h3>Zapisane</h3>
+    <div id="note-filter" role="group" aria-label="Pokaż notatki" hidden></div>
     <div id="notes"></div>
   </div>
   <div id="note-edit-view" hidden>
-    <audio id="note-audio" controls hidden aria-label="Nagranie"></audio>
+    <audio id="note-audio" controls hidden aria-label="Nagranie"></audio><video id="note-video" controls playsinline hidden aria-label="Film"></video>
     <textarea id="note-text" rows="14" aria-label="Treść notatki"></textarea>
     <p id="note-saved" role="status"></p>
-    <div class="row"><button type="button" id="note-copy" class="primary">Kopiuj</button><button type="button" id="note-hear">Zamień na tekst</button><button type="button" id="note-sum">Podsumuj rozmowę</button><button type="button" id="note-word">Plik Word</button><button type="button" id="note-share">Udostępnij</button><button type="button" id="note-tr">Przetłumacz</button><button type="button" id="note-offer2">Zrób ofertę</button><button type="button" id="note-del">Usuń</button></div>
-    <label id="note-state-row" hidden>Stan oferty<select id="note-state"><option value="">Robocza</option><option value="sent">Wysłana, przypomnij za 4 dni</option><option value="yes">Przyjęta</option><option value="no">Odrzucona</option></select></label><label id="note-client-row">Klient<select id="note-client"></select></label>
+    <div class="row"><button type="button" id="note-copy" class="primary">Kopiuj</button><button type="button" id="note-hear">Zamień na tekst</button><button type="button" id="note-sum">Podsumuj rozmowę</button><button type="button" id="note-word">Plik Word</button><button type="button" id="note-file">Zapisz plik</button><button type="button" id="note-share">Udostępnij</button><button type="button" id="note-tr">Przetłumacz</button><button type="button" id="note-offer2">Zrób ofertę</button><button type="button" id="note-del">Usuń</button></div>
+    <label id="note-state-row" hidden>Stan oferty<select id="note-state"><option value="">Robocza</option><option value="sent">Wysłana, przypomnij za 4 dni</option><option value="yes">Przyjęta</option><option value="no">Odrzucona</option></select></label><label>Kategoria<select id="note-cat2"></select></label><label id="note-cat2-row" hidden>Nazwa kategorii<input id="note-cat2-new" type="text" maxlength="30" autocomplete="off"></label><label id="note-client-row">Klient<select id="note-client"></select></label>
     <label>Przypomnij mi o tym<input id="note-when" type="datetime-local"></label>
     <div class="row"><button type="button" id="note-remind">Ustaw przypomnienie</button></div>
   </div>
+</dialog>
+
+<dialog id="dlg-film">
+  <form method="dialog"><h2>Notatka wideo</h2><button class="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <video id="film-view" muted playsinline></video><p id="film-info" role="status"></p>
+  <div class="row"><button type="button" id="film-go" class="primary">Nagrywaj</button><button type="button" id="film-flip">Zmień kamerę</button></div>
 </dialog>
 
 <dialog id="dlg-lists">
@@ -450,7 +458,7 @@
     <button type="button" class="plain" id="btn-google">Połącz kalendarz główny</button>
   </fieldset>
   <fieldset data-part="kopia" id="backup"><legend>Kopia zapasowa</legend><p>Notatki, klienci, szablony, listy, przypomnienia i podstawowe ustawienia w jednym pliku. Klucze i hasła do niego nie trafiają. Plik nie jest zaszyfrowany.</p>
-    <label class="check"><input id="bk-audio" type="checkbox">Dołącz nagrania</label>
+    <label class="check"><input id="bk-audio" type="checkbox">Dołącz nagrania głosu (bez filmów)</label>
     <div class="row"><button type="button" id="bk-make">Zrób kopię</button><button type="button" id="bk-load">Przywróć z pliku</button></div><input id="bk-pick" type="file" accept=".json,application/json" hidden><p id="bk-info" role="status"></p></fieldset>
   <fieldset data-part="pomoc"><legend>Pomoc</legend><p id="version"></p><div id="upd" hidden><label class="check"><input id="updates" type="checkbox">Sprawdzaj raz dziennie, czy jest nowa wersja</label><button type="button" class="plain" id="btn-update">Sprawdź teraz</button><p id="upd-info" role="status"></p></div><button type="button" class="plain" id="btn-widget" hidden>Pokaż widżet</button><button type="button" class="plain" id="btn-widget-icon" hidden>Ikonka Miko</button><button type="button" class="plain" id="btn-log">Dziennik błędów</button></fieldset>
 </dialog>

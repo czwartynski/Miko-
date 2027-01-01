@@ -129,6 +129,19 @@ test('notatnik i oferty', async () => {
   assert.deepEqual(allNotes().map(n => n.kind), ['oferta']);
   assert.deepEqual(first('Otwórz notatnik'), ['notatki', { action: 'open' }]);
 });
+test('kategorie notatek', async () => {
+  const N = await import('../src/notes-store.js'), { store } = await import('../src/settings.js'), { snapshot, applyChanges } = await import('../src/sync.js'), skill = (await import('../src/skills/notes.js')).default, before = store.get('notes', []); store.set('notes', []);
+  const is = (q, want) => { const [name, i] = first(q) ?? []; assert.equal(name, 'notatki', q); for (const k in want) assert.equal(i[k], want[k], `${q}: ${k}`); };
+  is('Zapisz w kategorii praca: spotkanie jutro o 10', { action: 'add', cat: 'Praca', text: 'spotkanie jutro o 10' }); is('Zanotuj w kategorii dom wymienić żarówkę', { cat: 'Dom', text: 'wymienić żarówkę' }); is('Dodaj notatkę w kategorii budowa: kupić cement', { cat: 'budowa', text: 'kupić cement' }); is('Notatka do domu: pomalować płot', { cat: 'Dom' });
+  is('Pokaż notatki z pracy', { action: 'list', cat: 'Praca' }); is('Moje notatki', { action: 'list', cat: undefined }); is('Przenieś ostatnią notatkę do kategorii pomysły', { action: 'move' }); is('Jakie mam kategorie', { action: 'cats' });
+  is('Zapisz notatkę jutro ma padać', { action: 'add', text: 'jutro ma padać' }); is('Zapisz notatkę: do domu, a potem do sklepu', { cat: undefined });
+  is('Usuń notatkę o mleku', { action: 'one' }); is('Usuń ostatnią notatkę', { action: 'last' }); is('Usuń notatki', { action: 'clear', ask: true }); is('Usuń notatki z kategorii praca', { action: 'clear', cat: 'Praca', ask: true });
+  skill.run({ action: 'add', cat: 'budowa', text: 'Cement' }, {}); skill.run({ action: 'add', cat: 'Budowa', text: 'Piasek' }, {}); skill.run({ action: 'add', text: 'Luźna' }, {}); assert.deepEqual(N.usedCats(), ['Budowa']); assert.equal(N.findCat('budowy'), 'Budowa'); assert.equal(N.findCat('samochód'), null);
+  assert.match(skill.run({ action: 'list', cat: 'budowy' }, {}).say, /masz 2 notatki: Cement; Piasek/); const moved = skill.run({ action: 'move', cat: 'pomysły' }, {}); assert.equal(N.allNotes().at(-1).cat, 'Pomysły'); moved.undo(); assert.equal(N.allNotes().at(-1).cat, undefined);
+  const snap = snapshot(), [k, v] = Object.entries(snap).find(([, x]) => x.text === 'Cement'); assert.equal(v.cat, 'Budowa'); await applyChanges([{ key: k, value: { ...v, cat: 'Dom' } }]); assert.equal(N.allNotes().find(n => n.text === 'Cement').cat, 'Dom');
+  const q = skill.run({ action: 'clear', cat: 'Budowa', ask: true }, {}); assert.match(q.say, /Usunąć 1 notatkę/); assert.equal(N.allNotes().length, 3); q.picks[0].run(); assert.deepEqual(N.allNotes().map(n => n.text), ['Cement', 'Luźna']);
+  N.markAudio(N.allNotes()[0].id, true); assert.ok(Object.values(snapshot()).some(x => x.video && x.audio)); store.set('notes', before);
+});
 test('przypomnienia', async () => {
   const { parseReminder } = await import('../src/skills/reminder.js'); const now = new Date(2026, 11, 23, 14, 0); // środa
   const c = (q, at, text) => { const r = parseReminder(q, now); assert.equal(r?.at, at, q); assert.equal(r.text, text, q); };

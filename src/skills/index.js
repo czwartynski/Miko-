@@ -58,6 +58,8 @@ const exact = text => skills.map(skill => ({ skill, input: skill.match(text) }))
 // Najpierw dosłownie, a gdy nikt nie rozumie, zdanie zamienione na prostsze (phrases.js).
 export function findSkills(said) {
   const text = spokenTime(said);
+  // „Zapisz notatkę: jutro ma padać” to notatka, a nie pytanie o pogodę.
+  if (/^(?:zapisz|dodaj|zanotuj|zrób|nowa)(?: mi| sobie)? (?:notatk[ęa]|(?:w|do) kategori[ię])(?=[\s:,])/iu.test(text)) { const input = notes.match(text); if (input?.action === 'add') return [{ skill: notes, input }]; }
   const better = text.length < 200 ? correct(text) : null; if (better) { const m = exact(better); if (m.length) return m; }
   const found = exact(text); if (found.length || text.length > 200) return found;
   for (const v of variants(text)) { const m = exact(v); if (m.length && !(m[0].skill.name === 'wikipedia' && v.startsWith('znajdź'))) return m; } return found;
