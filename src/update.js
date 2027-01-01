@@ -17,3 +17,5 @@ export async function checkUpdate({ now = false } = {}) {
 }
 // Znaleziona wcześniej nowa wersja, także po ponownym uruchomieniu. Po aktualizacji znika.
 export function waiting() { const u = (isNative || desktop) && settings.updates ? store.get('update-new') : null; return u && newer(u.version, __APP__) ? u : null; }
+// Telefon z Androidem sam pobiera i instaluje plik APK. Na komputerze zostaje link.
+export const canInstall = u => isNative && /\.apk$/i.test(u?.url ?? '');

@@ -29,9 +29,15 @@ public class UpdateWatchTest {
         String ok = "https://github.com/czwartynski/Miko-/releases/download/v99.0.0/Miko.apk";
         UpdateWatch.read(c, release("99.0.0", "https://zly.example/Miko.apk")); assertEquals("obcy adres", 0, tray());
         UpdateWatch.read(c, release("99.0.0", ok)); assertEquals(1, tray());
-        Intent open = Shadows.shadowOf(nm.getActiveNotifications()[0].getNotification().contentIntent).getSavedIntent(); assertEquals(ok, open.getDataString());
+        Intent open = Shadows.shadowOf(nm.getActiveNotifications()[0].getNotification().contentIntent).getSavedIntent(); assertEquals("update", open.getStringExtra(MikoWidget.COMMAND)); assertEquals(MainActivity.class.getName(), open.getComponent().getClassName());
         nm.cancelAll(); UpdateWatch.read(c, release("99.0.0", ok)); assertEquals("drugi raz cisza", 0, tray());
         UpdateWatch.read(c, release("99.1.0", ok)); assertEquals(1, tray()); UpdateWatch.read(c, new JSONObject()); assertEquals("99.1.0", UpdateWatch.known(c).optString("version")); assertEquals(ok, UpdateWatch.known(c).optString("url"));
+    }
+
+    @Test public void poInstalacjiMowiZeGotowe() {
+        UpdateWatch.updated(c); assertEquals("instalacja ręczna bez powiadomienia", 0, tray());
+        c.getSharedPreferences("update", Context.MODE_PRIVATE).edit().putBoolean("installing", true).commit(); new UpdateWatch().onReceive(c, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED)); assertEquals(1, tray());
+        nm.cancelAll(); new UpdateWatch().onReceive(c, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED)); assertEquals("tylko raz", 0, tray());
     }
 
     @Test public void razDziennieIWylaczenie() {

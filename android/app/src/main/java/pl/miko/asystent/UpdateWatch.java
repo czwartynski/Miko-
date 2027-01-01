@@ -35,8 +35,9 @@ public class UpdateWatch extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent i) {
-        Context c = context.getApplicationContext(); if (!prefs(c).getBoolean("on", false)) return;
-        if (i.getAction() != null) { set(c, true); if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) c.getSystemService(NotificationManager.class).cancel(NOTE); return; } // po restarcie telefonu i po aktualizacji
+        Context c = context.getApplicationContext(); if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) updated(c);
+        if (!prefs(c).getBoolean("on", false)) return;
+        if (i.getAction() != null) { set(c, true); return; } // po restarcie telefonu i po aktualizacji
         prefs(c).edit().putLong("last", System.currentTimeMillis()).apply(); PendingResult result = goAsync();
         new Thread(() -> { try { read(c, download()); } catch (Exception e) { android.util.Log.w("Miko", "sprawdzanie wersji: " + e.getClass().getSimpleName()); } finally { result.finish(); } }).start();
     }
@@ -65,6 +66,18 @@ public class UpdateWatch extends BroadcastReceiver {
     // Co znalazło sprawdzanie w tle, żeby Miko pokazał znak w menu.
     static JSONObject known(Context c) { try { return new JSONObject(prefs(c).getString("known", "{}")); } catch (org.json.JSONException e) { return new JSONObject(); } }
 
+    private static void channel(NotificationManager m) { if (Build.VERSION.SDK_INT >= 26) m.createNotificationChannel(new NotificationChannel(CHANNEL, "Nowe wersje Mika", NotificationManager.IMPORTANCE_DEFAULT)); }
+    private static Intent openMiko(Context c) { return new Intent(c, MainActivity.class).setAction("miko.update").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP); }
+
+    // Instalacja zamyka Mika, a Android nie pozwala mu otworzyć się samemu. Zostawiam więc powiadomienie.
+    static void updated(Context c) {
+        NotificationManager m = c.getSystemService(NotificationManager.class); m.cancel(NOTE);
+        if (!prefs(c).getBoolean("installing", false)) return; prefs(c).edit().remove("installing").apply();
+        String mine = ""; try { mine = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (android.content.pm.PackageManager.NameNotFoundException e) { /* to my, więc zawsze jest */ }
+        channel(m); m.notify(NOTE, new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("Miko jest zaktualizowany").setContentText("Masz wersję " + mine + ". Dotknij, aby otworzyć.")
+            .setContentIntent(PendingIntent.getActivity(c, NOTE + 1, openMiko(c), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).setAutoCancel(true).build());
+    }
+
     static synchronized void found(Context c, String version, String url) throws Exception {
         String mine = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; NotificationManager m = c.getSystemService(NotificationManager.class);
         if (!url.startsWith(OURS) || !newer(version, mine == null ? "0" : mine)) return;
@@ -72,9 +85,9 @@ public class UpdateWatch extends BroadcastReceiver {
         if (version.equals(prefs(c).getString("told", ""))) return;
         if (QuietEnd.on(c)) return; // powiem po ciszy
         if (Build.VERSION.SDK_INT >= 33 && !m.areNotificationsEnabled()) return; // bez zgody nie zapisuję, że powiedziałem
-        if (Build.VERSION.SDK_INT >= 26) m.createNotificationChannel(new NotificationChannel(CHANNEL, "Nowe wersje Mika", NotificationManager.IMPORTANCE_DEFAULT));
-        PendingIntent open = PendingIntent.getActivity(c, NOTE, new Intent(Intent.ACTION_VIEW, Uri.parse(url)), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        m.notify(NOTE, new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("Jest nowa wersja: Miko " + version).setContentText("Dotknij, aby ją pobrać.").setContentIntent(open).setAutoCancel(true).build());
+        channel(m);
+        PendingIntent open = PendingIntent.getActivity(c, NOTE, Updater.ours(url) ? openMiko(c).putExtra(MikoWidget.COMMAND, "update") : new Intent(Intent.ACTION_VIEW, Uri.parse(url)), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        m.notify(NOTE, new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("Jest nowa wersja: Miko " + version).setContentText(Updater.ours(url) ? "Dotknij, aby pobrać i zaktualizować." : "Dotknij, aby ją pobrać.").setContentIntent(open).setAutoCancel(true).build());
         prefs(c).edit().putString("told", version).apply();
     }
 }

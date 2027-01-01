@@ -432,6 +432,44 @@ public class AssistantPlugin extends Plugin {
         try { UpdateWatch.found(getContext(), call.getString("version", ""), call.getString("url", "")); call.resolve(); } catch (Exception e) { call.reject("Nie mogę pokazać powiadomienia."); }
     }
 
+    // Pobranie i instalacja nowej wersji. Wynik: „zgoda” (trzeba zezwolić na instalowanie), „system” (resztę robi Android) albo błąd z opisem.
+    private PluginCall updating; private Intent updateScreen;
+
+    @PluginMethod
+    public void updateInstall(PluginCall call) {
+        if (!Updater.ours(call.getString("url"))) { call.reject("Nieznany adres pliku."); return; }
+        if (updating != null) { call.reject("Aktualizacja już trwa."); return; }
+        if (Updater.allowed(getContext())) { startUpdate(call); return; }
+        if (!Boolean.TRUE.equals(call.getBoolean("ask", true))) { call.resolve(new JSObject().put("step", "zgoda")); return; }
+        try { startActivityForResult(call, new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName())), "installAllowed"); }
+        catch (ActivityNotFoundException e) { call.reject("Ten telefon nie pozwala instalować aplikacji spoza sklepu."); }
+    }
+
+    @ActivityCallback
+    private void installAllowed(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (Updater.allowed(getContext())) startUpdate(call); else call.resolve(new JSObject().put("step", "zgoda"));
+    }
+
+    private void startUpdate(PluginCall call) {
+        updating = call; android.content.Context c = getContext().getApplicationContext(); String url = call.getString("url");
+        Updater.listener = new Updater.Listener() {
+            @Override public void progress(int p) { notifyListeners("updateProgress", new JSObject().put("percent", p)); }
+            @Override public void confirm(Intent screen) { getActivity().runOnUiThread(() -> { updateScreen = screen; if (onTop) showUpdate(); }); }
+            @Override public void failed(String why) { notifyListeners("updateFailed", new JSObject().put("why", why)); }
+        };
+        new Thread(() -> {
+            String bad = null; try { Updater.run(c, url); } catch (Exception e) { android.util.Log.w("Miko", "aktualizacja", e); String m = e.getMessage(); bad = e instanceof IOException && m != null && m.matches("(Serwer|Plik|Pobieranie|Pobrany|Masz).*") ? m : "Nie udało się pobrać aktualizacji. Sprawdź internet i spróbuj jeszcze raz."; }
+            updating = null; if (bad == null) call.resolve(new JSObject().put("step", "system")); else call.reject(bad);
+        }).start();
+    }
+
+    // Okno instalacji wolno pokazać tylko z widocznej aplikacji, dlatego schowany Miko czeka z nim do powrotu.
+    private volatile boolean onTop = true;
+    private void showUpdate() { Intent i = updateScreen; updateScreen = null; if (i != null) try { getActivity().startActivity(i); } catch (RuntimeException e) { notifyListeners("updateFailed", new JSObject().put("why", "Telefon nie otworzył okna instalacji.")); } }
+    @Override protected void handleOnResume() { super.handleOnResume(); onTop = true; showUpdate(); }
+    @Override protected void handleOnPause() { super.handleOnPause(); onTop = false; }
+
     // Co w telefonie może uciszyć przypomnienia.
     @PluginMethod
     public void reminderState(PluginCall call) {

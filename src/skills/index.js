@@ -1,3 +1,4 @@
+import { spokenTime } from './clock.js';
 // Rejestr umiejętności. Nowa umiejętność = nowy plik + jeden wpis tutaj:
 //   name, description, inputSchema  -> tak widzi ją Claude (narzędzie)
 //   match(text) -> dane wejściowe albo null (szybka ścieżka, działa bez AI)
@@ -55,7 +56,8 @@ import smalltalk from './smalltalk.js';
 export const skills = [quiet, control, home, place, work, car, meds, bills, expense, weekly, morning, find, offers, habit, warranty, gift, important, remember, security, phone, office, clients, dates, bits, meeting, event, translate, reminder, topics, briefing, time, weather, calendar, solve, calculator, currency, alarm, timer, lists, notes, units, recalled, open, capitals, news, wiki, move, smalltalk];
 const exact = text => skills.map(skill => ({ skill, input: skill.match(text) })).filter(m => m.input);
 // Najpierw dosłownie, a gdy nikt nie rozumie, zdanie zamienione na prostsze (phrases.js).
-export function findSkills(text) {
+export function findSkills(said) {
+  const text = spokenTime(said);
   const better = text.length < 200 ? correct(text) : null; if (better) { const m = exact(better); if (m.length) return m; }
   const found = exact(text); if (found.length || text.length > 200) return found;
   for (const v of variants(text)) { const m = exact(v); if (m.length && !(m[0].skill.name === 'wikipedia' && v.startsWith('znajdź'))) return m; } return found;

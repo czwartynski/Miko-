@@ -34,7 +34,7 @@ import { createScreen, showPermissions } from './screen.js';
 import { readBill } from './summary.js';
 import { makeBackup, restoreBackup } from './backup.js';
 import { putFile } from './files.js';
-import { checkUpdate, newer, waiting } from './update.js';
+import { canInstall, checkUpdate, newer, waiting } from './update.js';
 import { setupMenu, onlyPart, markUpdate } from './menu.js';
 import { cleanNumber } from './skills/phone.js';
 import { localDate } from './skills/util.js';
@@ -211,15 +211,34 @@ async function tellUpdate(u) {
   if (isNative) { const { LocalNotifications: N } = await import('@capacitor/local-notifications'); if ((await N.checkPermissions()).display === 'prompt') await N.requestPermissions(); return Assistant.updateFound(u); }
   if (store.get('update-told') !== u.version) { store.set('update-told', u.version); desktop?.notify(`Jest nowa wersja: Miko ${u.version}. Pobierzesz ją w menu Mika.`); }
 }
+const installButton = u => Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Pobierz i zaktualizuj', onclick: () => install(u) });
+function offerUpdate(u) { const can = canInstall(u); show('', `Jest nowa wersja: Miko ${u.version}.`, can ? [] : [{ url: u.url, title: 'Pobierz' }]); if (can) $('links').append(installButton(u)); }
+// Telefon: pobranie i instalacja jednym dotknięciem. Przy pierwszym razie Android pyta o zgodę na instalowanie z Mika i może wtedy zamknąć aplikację, dlatego zapisuję, że trzeba wrócić do aktualizacji.
+let installing = false;
+async function install(u, ask = true) {
+  if (!u || installing) return; if (!canInstall(u)) return offerUpdate(u); installing = true; closeAll(); interrupt(); const say = t => show('', t), done = () => { installing = false; store.remove('update-go'); };
+  const failed = why => { done(); show('', why, [{ url: u.url, title: 'Pobierz w przeglądarce' }]); $('links').prepend(Object.assign(installButton(u), { textContent: 'Spróbuj ponownie' })); };
+  const on = await Promise.all([Assistant.addListener('updateProgress', p => say(p.percent < 100 ? `Pobieram Miko ${u.version}: ${p.percent}%` : 'Przygotowuję instalację.')), Assistant.addListener('updateFailed', p => { failed(p.why); off(); })]), off = () => on.forEach(l => l.remove());
+  store.set('update-go', Date.now()); say(`Pobieram Miko ${u.version}.`);
+  try {
+    const r = await Assistant.updateInstall({ url: u.url, ask });
+    if (r.step === 'zgoda') { off(); done(); show('', 'Aby zaktualizować Mika, zezwól mu na instalowanie aplikacji.'); $('links').append(installButton(u)); return; }
+    store.remove('update-go'); installing = false; if (!$('links').childElementCount) say('Pobrane. Potwierdź instalację, jeśli telefon o to zapyta. Miko się zamknie, a potem dostaniesz powiadomienie.');
+  } catch (e) { console.warn(e); off(); failed(e.message); }
+}
 async function update(now) {
   try {
     const u = await checkUpdate({ now }); markUpdate(waiting()); if (!u) return;
-    $('upd-info').replaceChildren(u.version ? Object.assign(document.createElement('a'), { href: u.url, target: '_blank', rel: 'noopener', textContent: `Pobierz Miko ${u.version}` }) : 'Masz najnowszą wersję.');
-    if (u.version && !now && !quietOn()) { if (state === 'idle') show('', `Jest nowa wersja: Miko ${u.version}.`, [{ url: u.url, title: 'Pobierz' }]); tellUpdate(u).catch(console.warn); }
+    $('upd-info').replaceChildren(u.version ? canInstall(u) ? installButton(u) : Object.assign(document.createElement('a'), { href: u.url, target: '_blank', rel: 'noopener', textContent: `Pobierz Miko ${u.version}` }) : 'Masz najnowszą wersję.');
+    if (u.version && !now && !quietOn()) { if (state === 'idle') offerUpdate(u); tellUpdate(u).catch(console.warn); }
   } catch (e) { console.warn(e); if (now) $('upd-info').textContent = explainError(e); }
 }
-const watchUpdates = () => { markUpdate(waiting()); if (isNative && !talk) Assistant.updateWatch({ on: settings.updates }).then(u => { if (u?.version && newer(u.version, waiting()?.version ?? __APP__)) { store.set('update-new', { version: u.version, url: u.url }); markUpdate(waiting()); } }).catch(console.warn); }; // telefon mógł ją znaleźć przy zamkniętym Miku
-$('upd').hidden = !isNative && !desktop; $('updates').checked = settings.updates; $('updates').onchange = e => { saveSettings({ updates: e.target.checked }); watchUpdates(); }; watchUpdates();
+const watchUpdates = async () => { markUpdate(waiting()); if (isNative && !talk) await Assistant.updateWatch({ on: settings.updates }).then(u => { if (u?.version && newer(u.version, waiting()?.version ?? __APP__)) { store.set('update-new', { version: u.version, url: u.url }); markUpdate(waiting()); } }).catch(console.warn); }; // telefon mógł ją znaleźć przy zamkniętym Miku
+$('upd').hidden = !isNative && !desktop; $('updates').checked = settings.updates; $('updates').onchange = e => { saveSettings({ updates: e.target.checked }); watchUpdates(); }; const known = watchUpdates();
+if (isNative) $('menu-new').addEventListener('click', e => { const u = waiting(); if (canInstall(u)) { e.preventDefault(); install(u); } });
+// „Zaktualizuj się” i dotknięcie powiadomienia
+const updateNow = async () => { await known; let u = waiting(); if (!u) try { u = await checkUpdate({ now: true }); markUpdate(waiting()); } catch (e) { return show('', explainError(e)); } if (!u?.version) return show('', isNative || desktop ? 'Masz najnowszą wersję.' : 'W przeglądarce masz zawsze najnowszą wersję.'); return install(u); };
+if (isNative && !talk && Date.now() - store.get('update-go', 0) < 6e5) known.then(() => install(waiting(), false)); else if (!talk) store.remove('update-go');
 $('btn-update').onclick = () => { $('upd-info').textContent = 'Sprawdzam.'; update(true); };
 if (!talk) { setTimeout(() => update(false), 8000); setInterval(() => update(false), 36e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) update(false); }); } // komputer: Miko bywa włączony tygodniami
 function interrupt() {
@@ -254,7 +273,7 @@ const ctx = {
   ...(isClaudeHost ? {} : { aiGuide }), aiChanged: () => { if ($('dlg-agents').open) showPick(); if ($('dlg-settings').open) { $('provider').value = settings.provider; showProvider(); loadFor(settings.provider); } },
   announce: text => ring(text),
   openTopics: q => topicsView.open(q),
-  openReminders: () => remindersView.open(), openAlarms: () => alarmsView.open(), hey: m => { if (!ear.available) return null; if (!earReady()) { if (m) command('ear'); return 'none'; } ear.listenFor(m); return 'ok'; }, stopRing: () => $('dlg-alarm').close(), quietChanged: () => { applyAgent(); if (!talk) refreshMeetings().catch(console.warn); }, openAgents: () => showAgents(),
+  openReminders: () => remindersView.open(), openAlarms: () => alarmsView.open(), update: () => updateNow(), hey: m => { if (!ear.available) return null; if (!earReady()) { if (m) command('ear'); return 'none'; } ear.listenFor(m); return 'ok'; }, stopRing: () => $('dlg-alarm').close(), quietChanged: () => { applyAgent(); if (!talk) refreshMeetings().catch(console.warn); }, openAgents: () => showAgents(),
   openTranslator: o => translator.open(o),
   openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openBills: o => billsView.open(o), openWarranty: o => warView.open(o), openMeds: o => medsView.open(o), openCar: o => carView.open(o), openScan: () => scanView.open(), openMemory: () => memoryView.open(), ...(talk ? {} : { openHello: () => viaVoice ? interview.start(tellHello) : void helloView.open() }), openFile: () => fileView.open(),
   screen: on => on ? (screenView.available && screenView.open(), screenView.available) : screenView.stop(),
@@ -511,7 +530,7 @@ document.addEventListener('visibilitychange', () => showing(!document.hidden)); 
 addEventListener('miko-pamiec', () => { if (!visible) { clearTimeout(freeing); android?.free(true); } });
 const closeAll = () => { for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'dlg-alarm') d.close(); };
 const typeNow = () => { closeAll(); $('text').focus(); if (isNative) Assistant.keyboard().catch(console.warn); };
-const command = c => ({ listen: () => listen(), note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open(), type: typeNow, ear: () => { closeAll(); $('btn-settings').click(); ear.open(); }, mail: () => { closeAll(); mailView.open('', true); }, screen: () => { closeAll(); screenView.open(); }, screenstop: () => screenView.stop() })[c]?.();
+const command = c => ({ listen: () => listen(), note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open(), type: typeNow, update: () => updateNow(), ear: () => { closeAll(); $('btn-settings').click(); ear.open(); }, mail: () => { closeAll(); mailView.open('', true); }, screen: () => { closeAll(); screenView.open(); }, screenstop: () => screenView.stop() })[c]?.();
 desktop?.onCommand(command); const gotText = t => { const got = parseList(t); if (!got) return mailView.open(t); closeAll(); interrupt(); answer('', offerList(got, ctx)); }; // tekst udostępniony z innej aplikacji
 $('text').addEventListener('paste', e => { const t = e.clipboardData?.getData('text/plain') ?? '', got = parseList(t); if (got && !$('text').value) { e.preventDefault(); gotText(t); } });
 desktop?.onText?.(gotText);

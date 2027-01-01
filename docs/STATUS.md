@@ -41,6 +41,8 @@
 - Pytanie i przypomnienia prosto z widżetu (telefon i komputer)
 - Rozumienie mowy na komputerze bez klucza i internetu (`desktop/ear.cjs`) i „Hej Miko”, domyślnie wyłączone; nasłuch na czas lub na stałe z menu przy zegarze (`scripts/proby/nasluch.cjs`)
 - Ponad 500 nowych zdań bez AI w `test/dane/zdania.txt`, około 25 nowych tematów rozmowy i poważna odpowiedź z numerami pomocy w kryzysie (`src/skills/smalltalk.js`)
+- Aktualizacja na Androidzie jednym dotknięciem (`Updater.java`, `scripts/proby/aktualizacja.cjs`); niesprawdzona na prawdziwym telefonie. Przed publikacją w sklepie Play usunąć uprawnienia `REQUEST_INSTALL_PACKAGES` i `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
+- Godziny mówione słowami i w różnych zapisach (`src/skills/clock.js`)
 - Poranny skrót o wybranej godzinie (`src/morning.js`) i wydatki, także z paragonu (`src/expenses.js`), bez AI
 - Agent `tester` i próby `npm run proby`; agenci mają osobne modele i poziomy, żeby zużywać mniej; kod piszą tańsi: `pisarz-kodu`, `pomocnik`, `zwiadowca`
 - Ważne daty i urodziny z życzeniami, nawyki z odhaczaniem, szukanie we wszystkim, pytania o PDF i Word, stany ofert z przypomnieniem, cztery nowe szablony

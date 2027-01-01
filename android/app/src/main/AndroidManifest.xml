@@ -61,6 +61,9 @@
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
         </receiver>
 
+        <!-- wynik instalacji nowej wersji -->
+        <receiver android:name=".Updater" android:exported="false" />
+
         <receiver android:name=".QuietEnd" android:exported="false" />
 
         <receiver android:name=".MikoIcon" android:exported="false" android:label="@string/widget_icon_name">
@@ -82,6 +85,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- „Pobierz i zaktualizuj”: telefon i tak pyta o zgodę. Przed publikacją w sklepie Play usunąć obie linie. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- przypomnienia co do minuty; od Androida 13 bez osobnej zgody -->

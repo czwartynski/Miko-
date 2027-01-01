@@ -108,7 +108,7 @@ Zwykłe zdania też działają bez AI: „Skończyło się mleko”, „O 17 prz
 - **Poczta i teksty**: na komputerze skopiuj mail i naciśnij Ctrl+Alt+K (Mac: Control+Option+K), na Androidzie zaznacz tekst i wybierz „Pomóż z tekstem”. Z Apple Mail i klasycznego Outlooka Miko sam pobiera zaznaczoną wiadomość (`desktop/mail.cjs`), a do Gmaila i Outlooka w przeglądarce jest [wtyczka](wtyczka/README.md).
 - **Zadzwoń do…**: APK dzwoni z kontaktów po trzech sekundach na rozmyślenie się. Moduł AI nie może dzwonić sam.
 - **Kopia zapasowa**: Menu → Ustawienia → Kopia zapasowa.
-- **Nowa wersja**: APK i aplikacje na komputer raz dziennie porównują swoją wersję z najnowszym wydaniem (Releases) w tym repozytorium, bez wysyłania danych użytkownika. Dają jedno powiadomienie na wersję (Android także przy zamkniętym Miku, komputer gdy Miko działa), kropkę przy przycisku menu i pasek w menu z linkiem. Niczego same nie instalują. Wyłącznik: Ustawienia → Pomoc. PWA aktualizuje się sama (`src/update.js`, `UpdateWatch.java`).
+- **Nowa wersja**: APK i aplikacje na komputer raz dziennie porównują swoją wersję z najnowszym wydaniem (Releases) w tym repozytorium, bez wysyłania danych użytkownika. Dają jedno powiadomienie na wersję (Android także przy zamkniętym Miku, komputer gdy Miko działa), kropkę przy przycisku menu i pasek w menu. Na Androidzie „Pobierz i zaktualizuj” pobiera APK z tego repozytorium i przekazuje go instalatorowi systemu (`Updater.java`), na komputerze jest link. Bez dotknięcia nic się nie instaluje. Wyłącznik: Ustawienia → Pomoc. PWA aktualizuje się sama (`src/update.js`, `UpdateWatch.java`).
 
 ## Widżety i ikona
 

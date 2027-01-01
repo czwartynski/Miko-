@@ -6,6 +6,7 @@ import { PROVIDERS, QWEN, aiName, aiOrder, hasAI, modelOf, orderPatch, readyAIs 
 // Polecenia do samej aplikacji: głos, wygląd, okna, latarka. Zawsze od ręki, bez AI.
 const theme = t => /ciemn|nocn/.test(t) ? 'ciemny' : /jasn|dzienn/.test(t) ? 'jasny' : THEMES.find(([, name]) => t.includes(core(name)))?.[1] ?? null;
 const RULES = [
+  [/^(zaktualizuj( sie| mika| aplikacje)?|(pobierz|zainstaluj|sprawdz) (aktualizacje|nowa wersje)|(czy )?(jest|masz|sa) (jakas |jakies )?(nowa wersja|aktualizacja|aktualizacje))$/, { k: 'update' }],
   [/^(wlacz|uruchom|rozpocznij|aktywuj) (ten |swoj )?(nasluch|nasluchiwanie|sluchanie)( na)?( hej( miko)?| mikrofonu)?( caly czas)?$|^nasluchuj( mnie)?$|^(nasluchuj|sluchaj)( mnie)? (caly czas|ciagle|stale)$|^(reaguj|czekaj) na hej( miko)?$/, { k: 'hey', minutes: -1 }],
   [/^(wylacz|zakoncz|zatrzymaj|przerwij) (ten |swoj )?(nasluch|nasluchiwanie|sluchanie|mikrofon)( na)?( hej( miko)?| mikrofonu)?$|^(przestan|nie) (mnie )?(nasluchiwac|sluchac|nasluchuj|sluchaj|podsluchuj|podsluchiwac)( mnie)?$|^koniec (nasluchu|nasluchiwania)$/, { k: 'hey', minutes: 0 }],
   [/^(mow |badz )?(troche |duzo )?(glosniej|podglosnij|podglos)( sie)?$/, { k: 'volume', step: 1 }],
@@ -46,6 +47,7 @@ export default {
     const name = theme(t); return name ? { k: 'theme', name } : /^(zmien|ustaw|inny)|^(motyw|kolory|kolor)$/.test(t) ? { k: 'themes' } : null;
   },
   async run({ k, step, on, what, name, to, names, minutes }, ctx) {
+    if (k === 'update') { setTimeout(() => ctx.update?.(), 600); return { say: 'Sprawdzam, czy jest nowa wersja.' }; }
     if (k === 'hey') {
       const r = ctx.hey?.(minutes); if (!r) return { say: minutes ? 'Na „Hej Miko” reaguję tylko w aplikacji na komputerze. Tutaj dotknij mikrofonu.' : 'Tutaj nie nasłuchuję. Mikrofon działa tylko po dotknięciu.' };
       if (r === 'none') return { say: minutes ? 'Najpierw pobierz rozumienie mowy. Otwieram ustawienia.' : 'Nasłuch jest wyłączony.' };

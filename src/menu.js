@@ -1,5 +1,6 @@
 // Menu w trzech zakładkach i ustawienia otwierane po jednej części.
 import { settings, saveSettings } from './settings.js';
+import { canInstall } from './update.js';
 const $ = id => document.getElementById(id), MAX = 6;
 // Ulubione: kopie kafelków na samej górze. Tryb wyboru przypina i odpina dotknięciem.
 let picking = false;
@@ -38,5 +39,5 @@ export function setupMenu(before) {
 // Nowa wersja: kropka przy przycisku menu i pasek w menu, dopóki Miko nie zostanie zaktualizowany.
 export function markUpdate(u) {
   $('btn-menu').classList.toggle('new', Boolean(u)); $('btn-menu').setAttribute('aria-label', u ? 'Menu, jest nowa wersja' : 'Menu');
-  const a = $('menu-new'); a.hidden = !u; if (u) { a.href = u.url; a.textContent = `Jest nowa wersja ${u.version}. Pobierz`; }
+  const a = $('menu-new'); a.hidden = !u; if (u) { a.href = u.url; a.textContent = `Jest nowa wersja ${u.version}. ${canInstall(u) ? 'Pobierz i zaktualizuj' : 'Pobierz'}`; }
 }
