@@ -100,7 +100,7 @@ Zwykłe zdania też działają bez AI: „Skończyło się mleko”, „O 17 prz
 - **Skan paragonu**: „Zeskanuj fakturę”. Potrzebny moduł AI.
 - **Wydatki**: „Wydałem 50 zł na paliwo”, „Ile wydałem w tym miesiącu?”. Działa bez AI, a zeskanowany paragon dolicza się po zatwierdzeniu. Po zalogowaniu kontem Google wydatki są wspólne na urządzeniach.
 - **Rachunki**: „Prąd 180 zł do 15 stycznia”, także co miesiąc. Miko przypomina przed terminem, a „Zapłacone” dopisuje kwotę do wydatków (`src/bills.js`).
-- **Zapas leków**: „Mam 30 tabletek Euthyroxu”. Każde „Zrobione” odejmuje dawkę, a na tydzień przed końcem lek trafia na listę zakupów (`src/meds.js`).
+- **Apteczka**: leki na stałe i doraźne, data ważności z przypomnieniem, zakupy z ceną i sumą. „Mam 30 tabletek Euthyroxu”, „Wziąłem ibuprofen”. Każde „Zrobione” odejmuje dawkę, a na tydzień przed końcem lek trafia na listę zakupów (`src/meds.js`).
 - **Dziennik auta**: tankowania, spalanie, wymiana oleju i naprawy, na razie dla jednego auta (`src/car.js`).
 - **Skan do PDF**: prostuje zdjęcia kartek i składa je w jeden plik, bez AI i internetu (`src/scan.js`, `src/scan-image.js`).
 - **Poranny skrót**: „Poranny skrót codziennie o 7:30” albo godzina w ustawieniach. Komputer mówi sam, telefon wysyła powiadomienie. Bez AI.

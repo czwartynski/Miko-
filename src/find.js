@@ -24,7 +24,7 @@ export function search(q) {
   for (const c of allClients()) add('Klient', c.name, [c.phone, c.email, c.info].filter(Boolean).join(', '), c);
   for (const d of allDates()) add('Ważna data', line(d), '', 'dates');
   for (const b of openBills()) add('Rachunek', billLine(b), '', 'bills');
-  for (const m of allMeds()) add('Lek', medLine(m), '', 'meds');
+  for (const m of allMeds()) add('Lek', `${medLine(m)}${m.use ? `, ${m.use}` : ''}`, '', 'meds');
   for (const w of allWar()) add('Gwarancja', warLine(w), w.shop ?? '', 'warranty');
   for (const f of allFacts()) add('Pamięć', factText(f), f.phone ?? '', 'memory');
   for (const e of allCar()) add('Auto', describe(e), day(e.at), 'car');

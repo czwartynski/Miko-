@@ -20,7 +20,7 @@
 - Dodawanie spotkań: APK wprost do kalendarza telefonu, na komputerze i w PWA wprost do Kalendarza Google (bez zgody gotowy link)
 - Przesuwanie i odwoływanie spotkań na komputerze i w PWA, głosem i z listy, z cofnięciem (`src/skills/meeting.js`)
 - Pamięć: osoby z rodziny, fakty, własne polecenia i pytania na start, bez AI (`src/memory.js`, `src/hello.js`). Wybór z prawdziwych kontaktów telefonu nie był sprawdzony na urządzeniu
-- Rachunki do zapłaty, zapas leków, dziennik auta z naprawami, bez AI (`src/bills.js`, `src/meds.js`, `src/car.js`)
+- Rachunki do zapłaty, Apteczka (zapas, ważność, opisy, koszty), dziennik auta z naprawami, bez AI (`src/bills.js`, `src/meds.js`, `src/car.js`)
 - Skan dokumentów do PDF, także na Dysk Google (`src/scan.js`, `src/scan-drive.js`)
 - Windows i Mac: okno, zasobnik, autostart
 - Kartoteka klientów: notatki, oferty, nagrania, przypomnienia i spotkania pod jednym nazwiskiem

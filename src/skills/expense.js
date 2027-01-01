@@ -1,5 +1,6 @@
 // „Wydałem 50 zł na paliwo”, „Ile wydałem w tym miesiącu?”, „Pokaż wydatki”.
 import { core, norm, addDays } from './util.js';
+import { isMedCost } from '../meds.js';
 import { addExpense, allExpenses, money, removeExpense, total } from '../expenses.js';
 const CUR = [[/^(zl|zlot|pln)/, 'PLN'], [/^(eur|€)/, 'EUR'], [/^(dol|usd|\$)/, 'USD'], [/^(funt|gbp|£)/, 'GBP']];
 const stem = w => norm(w).slice(0, Math.max(4, norm(w).length - 2));
@@ -27,7 +28,7 @@ export default {
       const e = addExpense({ amount, currency, what, at: period === 'yesterday' ? addDays(new Date(), -1).getTime() + 432e5 : Date.now() }), [a, b] = range('month');
       return { say: `Zapisałem wydatek: ${money(e.amount, e.currency)}${what ? `, ${what}` : ''}. W tym miesiącu razem ${total(allExpenses().filter(x => x.at >= a && x.at < b))}.`, data: e, undo: async () => { removeExpense(e.id); return 'Wydatek usunięty.'; } };
     }
-    const [a, b, label] = range(period) ?? range('month'), hit = allExpenses().filter(e => e.at >= a && e.at < b && (!what || norm(e.what).split(' ').some(w => what.split(' ').some(q => w.startsWith(stem(q)))))).sort((x, y) => y.at - x.at);
+    const [a, b, label] = range(period) ?? range('month'), hit = allExpenses().filter(e => e.at >= a && e.at < b && (!what || /^(?:lek(?:i|ow)|lekarstwa?|apteke|aptece)$/.test(norm(what)) && isMedCost(e) || norm(e.what).split(' ').some(w => what.split(' ').some(q => w.startsWith(stem(q)))))).sort((x, y) => y.at - x.at);
     if (!hit.length) return { say: `Nie mam zapisanych wydatków ${label}${what ? ` na ${what}` : ''}. Powiedz na przykład „Wydałem 50 zł na paliwo”.` };
     const f = new Intl.DateTimeFormat('pl', { day: 'numeric', month: 'short' }), last = hit[0];
     return { say: `Wydatki ${label}${what ? ` na ${what}` : ''}: ${total(hit)}.`, lines: hit.slice(0, 30).map(e => `${f.format(e.at)}: ${money(e.amount, e.currency)}${e.what ? `, ${e.what}` : ''}`), data: { suma: total(hit), wydatki: hit.slice(0, 30) }, picks: [{ label: 'Usuń najnowszy', ask: true, run: () => removeExpense(last.id) }] };

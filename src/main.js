@@ -67,7 +67,7 @@ import { createWarranty, planWar } from './warranty.js';
 import { placeOf, putPlace } from './places.js';
 import { pointFor } from './skills/home.js';
 import { createBills, isBill, planBills } from './bills.js';
-import { createMeds } from './meds.js';
+import { createMeds, planMeds } from './meds.js';
 import { createCar, planCar } from './car.js';
 import { createTalk, talk } from './talk.js';
 
@@ -506,7 +506,7 @@ if (!talk) watchMorning({ idle: () => state === 'idle' && !quietOn(), tell: morn
 const findView = createFind({ go: w => w === 'notes' ? notebook.open() : w === 'reminders' ? remindersView.open() : w === 'dates' ? datesView.open() : w === 'docs' ? docsView.open() : w === 'bills' ? billsView.open() : w === 'meds' ? medsView.open() : w === 'car' ? carView.open() : w === 'warranty' ? warView.open() : w === 'memory' ? memoryView.open() : typeof w === 'string' ? listsView.open(w) : clientsView.open(w) });
 const datesView = createDates({ onWish: () => ask('Napisz życzenia urodzinowe') }), habitsView = createHabits(), fileView = lazy(async () => (await import('./ask-file.js')).createAskFile({ ready: aiAvailable, explain: explainError, before: () => interrupt() }));
 $('btn-find').onclick = () => findView.open(); $('btn-dates').onclick = () => datesView.open(); $('btn-habits').onclick = () => habitsView.open(); $('btn-file').onclick = () => fileView.open();
-const planAll = () => { for (const f of [planDates, planBills, planCar, planWar]) f().catch(console.warn); }; if (!talk) { planAll(); setInterval(planAll, 6 * 36e5); let soon = 0; store.watch(k => { if (k === 'facts') { clearTimeout(soon); soon = setTimeout(() => planDates().catch(console.warn), 1500); } }); } // nowa podpowiedź prezentu zmienia przypomnienie
+const planAll = () => { for (const f of [planDates, planBills, planCar, planWar, planMeds]) f().catch(console.warn); }; if (!talk) { planAll(); setInterval(planAll, 6 * 36e5); let soon = 0; store.watch(k => { if (k === 'facts') { clearTimeout(soon); soon = setTimeout(() => planDates().catch(console.warn), 1500); } }); } // nowa podpowiedź prezentu zmienia przypomnienie
 const warView = createWarranty(); $('btn-war').onclick = () => warView.open();
 const billsView = createBills(), medsView = createMeds(), carView = createCar(), scanView = lazy(async () => (await import('./scan.js')).createScan()); $('btn-bills').onclick = () => billsView.open(); $('btn-meds').onclick = () => medsView.open(); $('btn-car').onclick = () => carView.open(); $('btn-scan').onclick = () => scanView.open();
 const helloView = createHello({ tell: say => answer('', { say, gesture: 'wave' }) }); $('hi-voice').hidden = isClaudeHost; $('hi-voice').onclick = () => { $('dlg-hello').close(); interrupt(); viaVoice = hearing.available; answer('', interview.start(tellHello)); }; $('mem-hello').onclick = () => { $('dlg-memory').close(); helloView.open(); };
