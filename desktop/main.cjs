@@ -91,11 +91,22 @@ function talkTo(text) {
   if (!win || win.webContents.isLoading()) { show(); return; }
   if (wstate.icon) openBubble(); tell('talk', text ?? true);
 }
+// Nasłuch „Hej Miko”: okno mówi, czy słucha (hey), a stąd włącza się go i wyłącza. Poza tym mikrofon jest zamknięty.
+let hey = { step: 'no', on: false, till: 0, minutes: 0 };
+const HEY = [['Wyłączony', 0], ['Przez 15 minut', 15], ['Przez godzinę', 60], ['Cały czas', -1]];
+const clock = t => new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+function heyMenu() {
+  if (hey.step === 'no') return [];
+  if (hey.step !== 'ready') return [{ label: 'Włącz nasłuch „Hej Miko”…', click: () => show('ear') }]; // najpierw trzeba pobrać rozumienie mowy
+  return [{ label: `Nasłuch „Hej Miko”${!hey.on ? '' : hey.till ? `: do ${clock(hey.till)}` : ': włączony'}`, submenu: HEY.map(([label, m]) => ({ label, type: 'radio', checked: m === (hey.on ? hey.till ? hey.minutes : -1 : 0), click: () => tell('hey', m) })) }];
+}
+const tip = () => tray?.setToolTip(capture.recording() ? 'Miko nagrywa ekran' : hey.on ? 'Miko czeka na „Hej Miko”' : 'Miko');
 function menu() {
   const login = app.getLoginItemSettings().openAtLogin;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Pokaż Mika', click: () => show() },
     { label: 'Mów do Mika', click: () => show('listen') },
+    ...heyMenu(),
     { label: 'Nowa notatka', click: () => show('note') },
     { label: 'Moje listy', click: () => show('lists') },
     { label: 'Przypomnienia', click: () => show('rem') },
@@ -132,7 +143,8 @@ app.whenReady().then(() => {
     done(true);
   });
   ear.setup({ ipcMain, own, tell });
-  capture.setup({ ipcMain, session: session.defaultSession, own, onChange: () => { if (!tray) return; tray.setToolTip(capture.recording() ? 'Miko nagrywa ekran' : 'Miko'); menu(); } });
+  capture.setup({ ipcMain, session: session.defaultSession, own, onChange: () => { if (!tray) return; tip(); menu(); } });
+  ipcMain.on('hey-state', (e, s) => { if (!own(e.senderFrame?.url)) return; hey = { step: String(s?.step), on: s?.on === true, till: Number(s?.till) || 0, minutes: Number(s?.minutes) || 0 }; if (tray) { tip(); menu(); } });
   ipcMain.on('hide', e => { if (own(e.senderFrame?.url)) win.hide(); });
   ipcMain.handle('fetch-text', async (e, url) => {
     const u = new URL(url);
@@ -166,7 +178,7 @@ app.whenReady().then(() => {
   ipcMain.on('widget-show', (e, icon) => { if (own(e.senderFrame?.url)) showWidget(true, icon === true); });
   let grab = null; // przeciąganie ikonki; samo dotknięcie włącza rozmowę
   ipcMain.on('widget-drag', (e, on) => { if (!mine(e) || !wstate.icon) return; clearInterval(grab); if (!on) return; const p = screen.getCursorScreenPoint(), [x, y] = widget.getPosition(), end = Date.now() + 30000; grab = setInterval(() => { if (!widget || Date.now() > end) return clearInterval(grab); const c = screen.getCursorScreenPoint(); widget.setBounds({ x: x + c.x - p.x, y: y + c.y - p.y, width: 104, height: 104 }); }, 16); });
-  ipcMain.on('widget-menu', e => { if (mine(e)) Menu.buildFromTemplate([{ label: 'Mów do Mika', click: () => talkTo() }, { label: 'Otwórz Mika', click: () => show() }, { label: 'Pokaż plan dnia', click: () => showWidget(true, false) }, { type: 'separator' }, { label: 'Schowaj ikonkę', click: () => showWidget(false) }]).popup({ window: widget }); });
+  ipcMain.on('widget-menu', e => { if (mine(e)) Menu.buildFromTemplate([{ label: 'Mów do Mika', click: () => talkTo() }, ...heyMenu(), { label: 'Otwórz Mika', click: () => show() }, { label: 'Pokaż plan dnia', click: () => showWidget(true, false) }, { type: 'separator' }, { label: 'Schowaj ikonkę', click: () => showWidget(false) }]).popup({ window: widget }); });
   const ours = e => mine(e) || (bubble && e.sender === bubble.webContents);
   ipcMain.on('widget-command', (e, c) => {
     if (!ours(e)) return;
@@ -178,7 +190,7 @@ app.whenReady().then(() => {
   if (app.isPackaged) app.setAsDefaultProtocolClient('miko');
   if (!MAC) Menu.setApplicationMenu(null);
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icons', MAC ? 'trayTemplate.png' : 'tray.png')));
-  tray.setToolTip('Miko'); menu();
+  tip(); menu();
   if (!MAC) tray.on('click', toggle);
   const hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
   create(hidden); if (hidden && MAC) app.dock.hide();

@@ -203,7 +203,7 @@ Wszystko działa bez AI.
 
 ## Mowa na komputerze i „Hej Miko”
 
-Ustawienia → Głos → „Rozumienie mowy bez klucza”. Miko pobiera raz około 490 MB i sprawdza sumę kontrolną, a potem rozumie mowę bez internetu. Silnik: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), model: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) firmy NVIDIA (CC BY 4.0), wykrywanie mowy: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Kod: `desktop/ear.cjs`, `desktop/ear-host.cjs`, `src/ear.js`. „Hej Miko” jest domyślnie wyłączone.
+Ustawienia → Głos → „Rozumienie mowy bez klucza”. Miko pobiera raz około 490 MB i sprawdza sumę kontrolną, a potem rozumie mowę bez internetu. Silnik: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), model: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) firmy NVIDIA (CC BY 4.0), wykrywanie mowy: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT). Kod: `desktop/ear.cjs`, `desktop/ear-host.cjs`, `src/ear.js`. „Hej Miko” jest domyślnie wyłączone. Nasłuch włącza się w ustawieniach, głosem albo w menu przy zegarze: na 15 minut, na godzinę lub na stałe. Po wyłączeniu mikrofon jest zamykany.
 
 ## Bateria i pamięć
 

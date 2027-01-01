@@ -254,7 +254,7 @@ const ctx = {
   ...(isClaudeHost ? {} : { aiGuide }), aiChanged: () => { if ($('dlg-agents').open) showPick(); if ($('dlg-settings').open) { $('provider').value = settings.provider; showProvider(); loadFor(settings.provider); } },
   announce: text => ring(text),
   openTopics: q => topicsView.open(q),
-  openReminders: () => remindersView.open(), openAlarms: () => alarmsView.open(), stopRing: () => $('dlg-alarm').close(), quietChanged: () => { applyAgent(); if (!talk) refreshMeetings().catch(console.warn); }, openAgents: () => showAgents(),
+  openReminders: () => remindersView.open(), openAlarms: () => alarmsView.open(), hey: m => { if (!ear.available) return null; if (!earReady()) { if (m) command('ear'); return 'none'; } ear.listenFor(m); return 'ok'; }, stopRing: () => $('dlg-alarm').close(), quietChanged: () => { applyAgent(); if (!talk) refreshMeetings().catch(console.warn); }, openAgents: () => showAgents(),
   openTranslator: o => translator.open(o),
   openClients: c => clientsView.open(c), openDocs: o => docsView.open(o), openMail: (t, fetch) => mailView.open(t, fetch), scanBill, backup, openFind: q => findView.open(q), openDates: () => datesView.open(), openHabits: () => habitsView.open(), openWork: w => workView.open(w), openBills: o => billsView.open(o), openWarranty: o => warView.open(o), openMeds: o => medsView.open(o), openCar: o => carView.open(o), openScan: () => scanView.open(), openMemory: () => memoryView.open(), ...(talk ? {} : { openHello: () => viaVoice ? interview.start(tellHello) : void helloView.open() }), openFile: () => fileView.open(),
   screen: on => on ? (screenView.available && screenView.open(), screenView.available) : screenView.stop(),
@@ -511,7 +511,7 @@ document.addEventListener('visibilitychange', () => showing(!document.hidden)); 
 addEventListener('miko-pamiec', () => { if (!visible) { clearTimeout(freeing); android?.free(true); } });
 const closeAll = () => { for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'dlg-alarm') d.close(); };
 const typeNow = () => { closeAll(); $('text').focus(); if (isNative) Assistant.keyboard().catch(console.warn); };
-const command = c => ({ listen: () => listen(), note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open(), type: typeNow, mail: () => { closeAll(); mailView.open('', true); }, screen: () => { closeAll(); screenView.open(); }, screenstop: () => screenView.stop() })[c]?.();
+const command = c => ({ listen: () => listen(), note: () => notebook.dictate(), rem: () => remindersView.open(), safe: () => safety.open(), lists: () => listsView.open(), topics: () => topicsView.open(), type: typeNow, ear: () => { closeAll(); $('btn-settings').click(); ear.open(); }, mail: () => { closeAll(); mailView.open('', true); }, screen: () => { closeAll(); screenView.open(); }, screenstop: () => screenView.stop() })[c]?.();
 desktop?.onCommand(command); const gotText = t => { const got = parseList(t); if (!got) return mailView.open(t); closeAll(); interrupt(); answer('', offerList(got, ctx)); }; // tekst udostępniony z innej aplikacji
 $('text').addEventListener('paste', e => { const t = e.clipboardData?.getData('text/plain') ?? '', got = parseList(t); if (got && !$('text').value) { e.preventDefault(); gotText(t); } });
 desktop?.onText?.(gotText);

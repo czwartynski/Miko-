@@ -39,7 +39,8 @@
 - Polecenia do aplikacji bez AI: głos, kolory, okna, latarka; listy i notatki mówione potocznie
 - Dźwięk przypomnień: własny dzwonek, dwa kanały powiadomień, próba i podpowiedź, co wycisza telefon
 - Pytanie i przypomnienia prosto z widżetu (telefon i komputer)
-- Rozumienie mowy na komputerze bez klucza i internetu (`desktop/ear.cjs`) i „Hej Miko”, domyślnie wyłączone
+- Rozumienie mowy na komputerze bez klucza i internetu (`desktop/ear.cjs`) i „Hej Miko”, domyślnie wyłączone; nasłuch na czas lub na stałe z menu przy zegarze (`scripts/proby/nasluch.cjs`)
+- Ponad 500 nowych zdań bez AI w `test/dane/zdania.txt`, około 25 nowych tematów rozmowy i poważna odpowiedź z numerami pomocy w kryzysie (`src/skills/smalltalk.js`)
 - Poranny skrót o wybranej godzinie (`src/morning.js`) i wydatki, także z paragonu (`src/expenses.js`), bez AI
 - Agent `tester` i próby `npm run proby`; agenci mają osobne modele i poziomy, żeby zużywać mniej; kod piszą tańsi: `pisarz-kodu`, `pomocnik`, `zwiadowca`
 - Ważne daty i urodziny z życzeniami, nawyki z odhaczaniem, szukanie we wszystkim, pytania o PDF i Word, stany ofert z przypomnieniem, cztery nowe szablony

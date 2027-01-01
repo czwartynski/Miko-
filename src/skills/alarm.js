@@ -97,6 +97,7 @@ export default {
     if (/budzik|budziki/.test(t) && /(wylacz|usun|anuluj|skasuj)/.test(t)) { const at = parseTime(text); return { action: 'cancel', ...(at ?? {}) }; }
     if (/^(?:(?:otworz|pokaz)(?: mi)? )?(?:moje )?budziki[.]?$|^(?:nowy|dodaj|ustaw) budzik[.]?$/.test(t)) return { action: 'open' };
     if (/(jakie|pokaz|sprawdz|czy mam|na ktora mam)\b.*budzik/.test(t)) return { action: 'list' };
+    if (/\bnie (?:ustawiaj|nastawiaj|wlaczaj|dodawaj|rob|budz|obudz|chce|potrzebuj\w*)\b|\b(?:obudzil|zbudzil)/.test(t)) return null; // „Nie budź mnie o 7”, „Budzik mnie obudził o 6”
     if (!/budzik|obudz|zbudz|\bbudz (?:mnie|nas)\b|\bbudzic\b|^pobudka (?:we? |codziennie|od )/.test(t)) return null;
     if (/\bco (?:drugi|trzeci|dwa|trzy|\d+) (?:dzien|dni|tydzien|tygodni\w*)\b/.test(t)) return { action: 'unsupported' };
     const rel = t.match(/\bza (?:(\d+) )?(min\w*|godz\w*|kwadrans|pol godziny)/);

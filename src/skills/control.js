@@ -6,6 +6,8 @@ import { PROVIDERS, QWEN, aiName, aiOrder, hasAI, modelOf, orderPatch, readyAIs 
 // Polecenia do samej aplikacji: głos, wygląd, okna, latarka. Zawsze od ręki, bez AI.
 const theme = t => /ciemn|nocn/.test(t) ? 'ciemny' : /jasn|dzienn/.test(t) ? 'jasny' : THEMES.find(([, name]) => t.includes(core(name)))?.[1] ?? null;
 const RULES = [
+  [/^(wlacz|uruchom|rozpocznij|aktywuj) (ten |swoj )?(nasluch|nasluchiwanie|sluchanie)( na)?( hej( miko)?| mikrofonu)?( caly czas)?$|^nasluchuj( mnie)?$|^(nasluchuj|sluchaj)( mnie)? (caly czas|ciagle|stale)$|^(reaguj|czekaj) na hej( miko)?$/, { k: 'hey', minutes: -1 }],
+  [/^(wylacz|zakoncz|zatrzymaj|przerwij) (ten |swoj )?(nasluch|nasluchiwanie|sluchanie|mikrofon)( na)?( hej( miko)?| mikrofonu)?$|^(przestan|nie) (mnie )?(nasluchiwac|sluchac|nasluchuj|sluchaj|podsluchuj|podsluchiwac)( mnie)?$|^koniec (nasluchu|nasluchiwania)$/, { k: 'hey', minutes: 0 }],
   [/^(mow |badz )?(troche |duzo )?(glosniej|podglosnij|podglos)( sie)?$/, { k: 'volume', step: 1 }],
   [/^(mow |badz )?(troche |duzo )?(ciszej|scisz|przycisz)( sie)?$/, { k: 'volume', step: -1 }],
   [/^mow (troche |duzo )?(wolniej|powoli)$|^(troche )?wolniej$|^zwolnij$/, { k: 'rate', step: -0.15 }],
@@ -37,12 +39,18 @@ export default {
   description: 'Steruje aplikacją.', inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   match(text) {
     const t = core(text), hit = RULES.find(([re]) => re.test(t)); if (hit) return hit[1];
+    const ear = t.match(/^(?:(?:wlacz|uruchom) (?:nasluch|nasluchiwanie|sluchanie)|nasluchuj|sluchaj)(?: mnie)? (?:przez |na )(?:(\d{1,3}) )?(minut\w*|godzin\w*|kwadrans|pol godziny)$/); if (ear) { const m = ear[2] === 'kwadrans' ? 15 : ear[2].startsWith('pol') ? 30 : Number(ear[1] ?? 1) * (ear[2].startsWith('godz') ? 60 : 1); if (m > 0 && m <= 1440) return { k: 'hey', minutes: m }; }
     const ai = PICK.exec(t)?.[1], who = ai && AIS.find(([, re]) => re.test(ai)); if (who) return { k: 'provider', name: who[0] };
     const names = ORDER.exec(t)?.[1].split(/,\s*|\s+(?:a )?(?:potem|pozniej|nastepnie|i|dalej|a na koncu|na koncu)\s+/).map(x => x.replace(/^(?:pytaj |uzywaj |uzyj )/, '').trim()).filter(Boolean).map(x => AIS.find(([, re]) => re.test(x))?.[0]); if (names?.length && names.every(Boolean)) return { k: 'order', names };
     if (!/^(?:(?:zmien|wlacz|ustaw|daj|przelacz)(?: na)? )?(?:(?:tryb|motyw|kolor|kolory|wyglad)\b.*|(?:ciemny|jasny|nocny) (?:tryb|motyw|wyglad))$/.test(t)) return null;
     const name = theme(t); return name ? { k: 'theme', name } : /^(zmien|ustaw|inny)|^(motyw|kolory|kolor)$/.test(t) ? { k: 'themes' } : null;
   },
-  async run({ k, step, on, what, name, to, names }, ctx) {
+  async run({ k, step, on, what, name, to, names, minutes }, ctx) {
+    if (k === 'hey') {
+      const r = ctx.hey?.(minutes); if (!r) return { say: minutes ? 'Na „Hej Miko” reaguję tylko w aplikacji na komputerze. Tutaj dotknij mikrofonu.' : 'Tutaj nie nasłuchuję. Mikrofon działa tylko po dotknięciu.' };
+      if (r === 'none') return { say: minutes ? 'Najpierw pobierz rozumienie mowy. Otwieram ustawienia.' : 'Nasłuch jest wyłączony.' };
+      return { say: !minutes ? 'Nasłuch wyłączony. Mikrofon włączę dopiero, gdy go dotkniesz.' : minutes < 0 ? 'Słucham. Zawołaj „Hej Miko”.' : `Słucham przez ${minutes === 60 ? 'godzinę' : minutes % 60 ? `${minutes} min` : `${minutes / 60} godz.`}. Zawołaj „Hej Miko”, a potem sam wyłączę mikrofon.`, gesture: 'nod' };
+    }
     if (k === 'style') { const was = settings.style; saveSettings({ style: to }); return { say: { short: 'Dobrze, będę mówił krótko.', long: 'Dobrze, będę odpowiadał dokładniej.', '': 'Dobrze, wracam do zwykłych odpowiedzi.' }[to], gesture: 'nod', undo: () => { saveSettings({ style: was }); return 'Cofnięte.'; } }; }
     if (k === 'byName') { saveSettings({ byName: on }); return { say: !on ? 'Dobrze, nie będę zwracał się po imieniu.' : settings.userName ? `Dobrze, ${settings.userName}.` : 'Chętnie, tylko nie wiem jeszcze, jak masz na imię. Powiedz „Mam na imię”, a potem swoje imię.', gesture: 'nod' }; }
     if (k === 'rate') {

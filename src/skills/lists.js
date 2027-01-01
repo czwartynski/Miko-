@@ -21,7 +21,7 @@ export default {
     const buy = low.match(/^(?:miko[, ]+)?(?:kup(?: mi)?|(?:trzeba|muszę|musimy|mam|pamiętaj,? żeby) (?:jeszcze )?kupić)\s+(.+)$/iu);
     if (buy && buy[1].split(' ').length <= 8 && !/\b(czy|jaki|jaka|jakie|gdzie|ile|ale|bo|przypomnij|jutro|o \d+)\b/.test(norm(buy[1]))) return { list: 'zakupy', action: 'add', items: split(buy[1]) };
     const put = low.match(/^(?:dopisz|dodaj|wpisz|zapisz)\s+(?:mi\s+)?(?:(?:na|do) (?:liście|listy|listę) (?:zakupów )?(.+)|(.+?) (?:na|do) (?:listy|listę|liście))$/iu);
-    if (put && !/\b(zada[nń]|zadania)\b/i.test(low)) return { list: 'zakupy', action: 'add', items: split(put[1] ?? put[2]) };
+    if (put && !/\b(zada[nń]|zadania)\b/i.test(low) && !/\b(do|na) list\w* (gosci|zyczen|prezentow|obecnosci|kontaktow|plac|ksiazek|filmow)\b/.test(norm(low))) return { list: 'zakupy', action: 'add', items: split(put[1] ?? put[2]) };
     const todo = low.match(/^(?:(?:dodaj|dopisz|zapisz|nowe) zadanie|mam do zrobienia)\s*:?\s+(.+)$/iu); if (todo) return { list: 'zadania', action: 'add', items: [todo[1]] };
     const off = low.match(/^(?:odhacz|skreśl|usuń|skasuj|wykreśl|kupiłem|kupiłam|zrobiłem|zrobiłam)\s+(.+?)(?:\s+z\s+(?:listy|zakupów|zadań).*)?$/iu);
     if (off) { const items = split(off[1]), k = ['zakupy', 'zadania'].find(n => items.some(i => has(n, i))); if (k) return { list: k, action: 'done', items }; if (/ z (listy|zakupow|zadan)/.test(norm(low)) || /^(skresl|wykresl) /.test(norm(low))) return { list: /zadan/.test(norm(low)) ? 'zadania' : 'zakupy', action: 'done', items }; }

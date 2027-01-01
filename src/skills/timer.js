@@ -10,7 +10,7 @@ export default {
   match(text) {
     const t = norm(text);
     if (/(anuluj|wylacz|zatrzymaj|usun).*(minutnik|timer)/.test(t)) return { cancel: true };
-    if (!/minutnik|timer|odlicz|stoper/.test(t)) return null;
+    if (!/minutnik|timer|odlicz|stoper/.test(t) || /\bnie (?:ustawiaj|nastawiaj|wlaczaj|odliczaj|chce|potrzebuj\w*)\b/.test(t)) return null;
     const m = t.match(/(\d+)\s*(sek|min|godz)/), w = Object.keys(WORDS).reverse().find(k => t.includes(k));
     if (!m && !w) return null;
     const unit = m?.[2] ?? (w === 'pol godziny' ? 'min' : t.match(/sek|min|godz/)?.[0] ?? 'min');
